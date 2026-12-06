@@ -1,62 +1,62 @@
 {
-  "batch": "BL-BACKEND-REVIEW",
-  "spec": "docs/specs/BL-BACKEND-REVIEW-spec.md",
+  "batch": "BL-BACKEND-FIX-SECURITY-DATA",
+  "spec": "docs/specs/BL-BACKEND-FIX-SECURITY-DATA-spec.md",
   "features": [
     {
       "id": "F001",
-      "title": "S1 写入链路审核：用量与配额批量入库、项目设备去重、输入清洗",
+      "title": "修复 B-01 [P0]：OpenCode streaming 与同毫秒游标永久丢数",
       "priority": "high",
-      "executor": "evaluator",
-      "status": "completed",
-      "acceptance": "覆盖 spec 列出的 S1 文件；每条发现含 file:line、触发路径、复现（门控探针或 EXPLAIN）、影响量化与修复方案；P0/P1 经独立对抗复核。"
+      "executor": "generator",
+      "status": "pending",
+      "acceptance": "ParserCursor 新增可选 opencodeLastTimeUpdated 与 opencodeSeenIdsAtWatermark 保持向后兼容；parseOpenCodeUsage 改为基于 coalesce(nullif(time_updated, 0), time_created) >= cutoff 查询并在发出有效 tokenized assistant 事件后才推进水位与同毫秒已见集合；streaming total=0 或非 assistant 行不推进游标，后续 time_updated 更新后可被补采且空轮询不重复；单测覆盖 streaming 补采、同毫秒新消息、乱序完成与旧 cursor 升级。"
     },
     {
       "id": "F002",
-      "title": "S2 读取与聚合审核：summaries、时间分桶、批次成本、配额最新值、事件游标",
+      "title": "修复 B-02 & B-03 [P1]：用量批量入库边界清洗/行级隔离与 ensureProject 并发唯一性（含迁移）",
       "priority": "high",
-      "executor": "evaluator",
-      "status": "completed",
-      "acceptance": "覆盖 spec 列出的 S2 文件；热点查询在约 50 万合成事件上给出 EXPLAIN ANALYZE 证据；每条发现含复现与修复方案；P0/P1 经独立对抗复核。"
+      "executor": "generator",
+      "status": "pending",
+      "acceptance": "normalizeTokenCount/computeTotalTokens 钳制 INT4 上限 2147483647；stripNullBytesDeep 清洗对象键与值且 ensureDevice/ensureProject/detect 均消费预清洗字段；/api/usage/events/batch 对畸形 JSON 或缺失 device/events 返回 400；ingestUsageEvents 行级隔离无效 occurredAt/非 string 必需字段并在 costUsd 越界/NaN/非数字串时安全置 null；ensureProject 并发 repoKey P2002 回查、(userId, workspacePath) upsert 不覆盖规范名称、纯名称分支限定 repoKey=null 并捕获 P2002；新增去重+部分唯一索引迁移 20261207000000_unique_name_only_project；单测全绿。"
     },
     {
       "id": "F003",
-      "title": "S3 Harness 控制面审核：上报差分、心跳、模式意图、闸门决策与通知",
+      "title": "修复 B-06 & B-25 [P1]：ModelPrice 白名单限流防注入及 pricing scan 重试 failed/detected",
       "priority": "high",
-      "executor": "evaluator",
-      "status": "completed",
-      "acceptance": "覆盖 spec 列出的 S3 文件；重点核查事务锁时长、TOCTOU、重放与签名边界、写放大；每条发现含复现与修复方案；P0/P1 经独立对抗复核。"
+      "executor": "generator",
+      "status": "pending",
+      "acceptance": "定义并导出 isValidTrackableModelKey（<=128 且匹配安全字符集）；detect 过滤非法 key、用 hasOwnProperty 查静态表、单批 ingest 最多新增 5 条；lookupPriceViaLLM 校验 key 并使用 system/user(JSON) 分离防注入；runPriceLookups 与 trigger 限流每轮最多 25 key / 5 次 LLM 调用且超限行保持可重试状态；POST /api/admin/pricing/scan 将既有 failed/detected 合法 key 一并纳入待查触发并在 dryRun summary 体现；单测全绿。"
     },
     {
       "id": "F004",
-      "title": "S4 鉴权、设备注册、管理端与定价管线审核",
+      "title": "修复 B-05 & B-24 [P1]：Harness 上报跨项目 dispatch:<taskId> 碰撞隔离与重提闸门旧 decisionSig 复位",
       "priority": "high",
-      "executor": "evaluator",
-      "status": "completed",
-      "acceptance": "覆盖 spec 列出的 S4 文件；重点核查越权、令牌比较、外部调用超时与失败处理；每条发现含复现与修复方案；P0/P1 经独立对抗复核。"
+      "executor": "generator",
+      "status": "pending",
+      "acceptance": "POST /api/harness/report 在 relayedAt!=null 或 decisionAction!=null 且请求明确携带更新 gate.raisedAt > existing.raisedAt 时复位全部决策/签名/中继与通知 claim；未传 raisedAt 或未前进时幂等保留；dispatch_usage 物化改用 dispatch:<harnessProjectId>:<taskId>，仅当 legacy dispatch:<taskId> 同 repoKey（或 repoKey=null 且同 projectId）时兼容复用旧 key；model:null 回填 updateMany 约束在同项目范围；单测全绿。"
     },
     {
       "id": "F005",
-      "title": "S5 数据模型、索引、保留策略与运维配置审核",
+      "title": "修复 B-04 & B-21 [P1]：/api/summary* 使用用户时区与 /api/events take 参数边界钳制",
       "priority": "high",
-      "executor": "evaluator",
-      "status": "completed",
-      "acceptance": "覆盖 schema、迁移、cleanup、连接池与部署运行期配置；索引对位以实际查询形状和 EXPLAIN 为据；每条发现含复现与修复方案；P0/P1 经独立对抗复核。"
+      "executor": "generator",
+      "status": "pending",
+      "acceptance": "GET /api/summary 与 GET /api/summary/daily 先解析 await getUserTimezone(userId) 并传入 getDailySummary；GET /api/events 对缺失/非数/<=0 的 take 统一回退 100，正数截断并封顶 500；路由单测全绿。"
     },
     {
       "id": "F006",
-      "title": "S6 Agent 端审核：采集、游标队列、同步重试、配额 Provider、解析器",
+      "title": "全量 L1 验证与状态切换（building -> verifying）",
       "priority": "high",
-      "executor": "evaluator",
-      "status": "completed",
-      "acceptance": "覆盖 src/cli、src/parsers、src/quota；重点核查游标与队列一致性、内存峰值、重试风暴、并发；每条发现含复现与修复方案；P0/P1 经独立对抗复核。"
+      "executor": "generator",
+      "status": "pending",
+      "acceptance": "npm run lint（0 error/warning）、npm run verify、env -u BACKEND_REVIEW_DB_URL npm test 与无 AUTH_SECRET 的 npm run build 全部退出码 0；AGENT_FEATURE_VERSION=9 与 agent-releases 1.6.0 未变更；progress.json 切换至 verifying 并填写简洁 generator_handoff。"
     },
     {
       "id": "F007",
-      "title": "汇总去重、修复方案与审核报告签收",
+      "title": "独立隔离 Evaluator 真库迁移演练与 9 项 P0/P1 回归验收",
       "priority": "high",
       "executor": "evaluator",
-      "status": "completed",
-      "acceptance": "机械合并各切片与复核结论（不改写判定），产出 backend-code-review-2026-12-07.md 与符合 schema 的 verdict.json；全量 L1 与基线一致；产品代码零改动；临时 PostgreSQL 已销毁。"
+      "status": "pending",
+      "acceptance": "隔离上下文 Evaluator 对全部 9 项（B-01..B-06, B-21, B-24, B-25）完成代码核查与真实临时 PostgreSQL 16 迁移+端到端探针回归验证；验证后销毁容器并停止 colima；重跑 L1 全绿；产出 signoff 报告与 verdict JSON 并更新 status。"
     }
   ]
 }

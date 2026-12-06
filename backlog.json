@@ -189,5 +189,25 @@
     ],
     "confirmed_at": "2026-08-10T18:35:00Z",
     "priority": "low"
+  },
+  {
+    "id": "BL-BACKEND-FIX-PERF-INDEX",
+    "title": "后端 P1 性能与并发修复：热路径索引治理、冗余扫描消除与 mode-intents 事务重试（B-13..B-18, B-22）",
+    "description": "来源 docs/test-reports/backend-code-review-2026-12-07.md（批次 2，聚焦 7 项 P1；配套 P2 B-60..B-66 暂缓待按需再议）：B-18 清理 7 个冗余索引（~163MB）并补复合/部分索引、B-17 /events 游标分页去 OR + (userId, occurredAt, id) 索引、B-15 /models/[model] 9 查询合并 + (userId, model, occurredAt) 索引、B-16 loadPhaseUsage 标量时间界 + (userId, repoKey, occurredAt) 索引、B-13 消除 summaries.ts 2x–3x 重复扫描、B-14 日图合并单次扫描、B-22 mode-intents 补 retrySerializableTransaction 与指数退避抖动。需独立 CONCURRENTLY 索引迁移；建议与 BL-COST-PERF 协调；无需升级 AGENT_FEATURE_VERSION。",
+    "decisions": [
+      "用户 2026-12-07 裁决将批次 1/2/3 列入排期，先集中解决 P0 与 P1 问题；批次 1 立即启动，本批排第 2 位。"
+    ],
+    "confirmed_at": "2026-12-07T07:00:00Z",
+    "priority": "high"
+  },
+  {
+    "id": "BL-BACKEND-FIX-AGENT-RELIABILITY",
+    "title": "Agent 端 P1 可靠性与解析修复：队列防丢、流式 JSONL、git 缓存/锁与解析器一致性（B-07..B-12, B-19, B-20, B-23）",
+    "description": "来源 docs/test-reports/backend-code-review-2026-12-07.md（批次 3，聚焦 9 项 P1；配套 Agent P2 B-47..B-57 暂缓待按需再议）：B-07 runOnce/collect/sync 队列竞态防丢、B-19 writeQueue O(N^2) 改 ack sidecar/定期压缩、B-20 JSONL 解析器流式寻址替代整文件驻留、B-08 git.ts 缓存作用域化与超时、B-09 applyHarnessDecisions 文件锁与 git commit 失败回滚、B-10 readRegistry 修复 tool-integrations/1/subagent/a2a 识别、B-11 Codex 跨文件 highWater 持久化、B-12 Aider 截断碰撞与增量游标、B-23 顶层 new ProxyAgent() 异常保护。零数据库迁移；发版时一并评估将 AGENT_FEATURE_VERSION / MIN_AGENT_FEATURE_VERSION 从 9 升至 10 并切新 Agent Release（连同批次 1 的 B-01 修复一起推送给常驻 daemon）。",
+    "decisions": [
+      "用户 2026-12-07 裁决将批次 1/2/3 列入排期，先集中解决 P0 与 P1 问题；本批排第 3 位。"
+    ],
+    "confirmed_at": "2026-12-07T07:00:00Z",
+    "priority": "high"
   }
 ]
