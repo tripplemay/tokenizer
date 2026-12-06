@@ -1,12 +1,12 @@
 {
-  "status": "building",
+  "status": "verifying",
   "user_goal": "新增对 xAI Grok Build CLI 与已被 xAI 收购并内置 Grok 模型的 Cursor CLI/IDE 的完整支持（增量用量采集、CLI 与控制台来源展示、xAI 模型归一化与定价映射、Grok/Cursor 订阅剩余配额采集与首页多 Provider 配额卡展示），顺带修复 public/install.sh 无运行中 Agent 提前退出 Bug 并迭代 Agent v1.6.0。",
   "total_features": 8,
   "completed_features": 7,
   "fix_rounds": 0,
   "current_sprint": "BL-GROK-SUPPORT",
   "dashboard_url": null,
-  "last_updated": "2026-12-07T00:29:15Z",
+  "last_updated": "2026-12-07T00:30:00Z",
   "reference_docs": [
     "docs/test-reports/BL-ANTIGRAVITY-SUPPORT-signoff-2026-12-06.md",
     "docs/test-reports/BL-ANTIGRAVITY-SUPPORT-verdict.json"
@@ -19,9 +19,31 @@
   },
   "role_assignments": null,
   "evaluator_feedback": null,
-  "generator_handoff": null,
+  "generator_handoff": {
+    "task_id": "local-BL-GROK-SUPPORT-20261206T173000Z",
+    "agent": "main",
+    "transport": "local",
+    "outcome": "COMPLETED",
+    "implementation_commits": [
+      "6b75d32fef165ab537f87e458aecf11f63935d2e",
+      "67d0e009d93db8fbd4bd2f7027a2de5df9d7a24c",
+      "1b6d98123abbdd34f170b756497075a1f1d508c0",
+      "ed22b723d0e5fa24b0bbb45abfc84b9a7f19d4b9",
+      "750ebc7af6b8716cd16817543528756f65df1cf1",
+      "64233fc5e3d16cc4228c60a61bc012254df05dd4",
+      "15146f7c3a7d83e930fee2bb80ccf21b7e6239b9",
+      "384c0032d13f96aaba29ce5bf3f06fc2aaa57edb"
+    ],
+    "verification": {
+      "lint": "PASS (No ESLint warnings or errors)",
+      "typecheck": "PASS (prisma generate && tsc --noEmit exit 0)",
+      "test": "PASS (117 files passed | 7 skipped (124), 1533 passed | 20 skipped (1553))",
+      "build": "PASS (env -u AUTH_SECRET DATABASE_URL=... next build 15.5.18 exit 0)"
+    }
+  },
   "session_notes": {
-    "planning": "【BL-GROK-SUPPORT planning->building，2026-12-07，0/8】用户已批准 Spec Lock（确认执行）。覆盖 F001-F007（Grok Build 解析器、Cursor 官方 stop hook 采集与增量解析、CLI/图表接线、xAI 模型归一化与定价映射、Grok+Cursor 只读配额 Provider 与多卡 SubscriptionCard、install.sh return 0 修复、v1.6.0 发版与 L1）及 F008（隔离 Evaluator 独立验收）。零 DB schema 改动、保持 AGENT_FEATURE_VERSION=9、零 Keychain 弹窗、零静默改动 ~/.cursor/hooks.json，全量保留本地提交不 push。"
+    "planning": "【BL-GROK-SUPPORT planning->building，2026-12-07，0/8】用户已批准 Spec Lock（确认执行）。覆盖 F001-F007（Grok Build 解析器、Cursor 官方 stop hook 采集与增量解析、CLI/图表接线、xAI 模型归一化与定价映射、Grok+Cursor 只读配额 Provider 与多卡 SubscriptionCard、install.sh return 0 修复、v1.6.0 发版与 L1）及 F008（隔离 Evaluator 独立验收）。零 DB schema 改动、保持 AGENT_FEATURE_VERSION=9、零 Keychain 弹窗、零静默改动 ~/.cursor/hooks.json，全量保留本地提交不 push。",
+    "building": "【BL-GROK-SUPPORT building 完成，2026-12-07，7/8 -> verifying】F001 Grok Build 解析器=`6b75d32`；F002 Cursor hook/解析器=`67d0e00`；F003 CLI/图表=`1b6d981`；F004 xAI 定价/归一化=`ed22b72`；F005 配额 Provider/SubscriptionCard=`750ebc7`+`15146f7`；F006 install.sh return 0=`64233fc`；F007 v1.6.0+L1=`384c003`。全量 L1：lint 0 warning/error、verify exit 0、117 files passed/7 skipped (1533 passed/20 skipped)、无 AUTH_SECRET build exit 0。保留本地未 push，交隔离 Evaluator 执行 F008。"
   },
   "features": [],
   "pending_gate": null,
