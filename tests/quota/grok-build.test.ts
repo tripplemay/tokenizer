@@ -146,12 +146,14 @@ describe("mapGrokBillingToSnapshots", () => {
     ]);
   });
 
-  it("falls back to used / limit ratio when creditUsagePercent is omitted", () => {
+  it("falls back to used / limit ratio when creditUsagePercent is omitted and omits odd limit_window_seconds", () => {
     const rows = mapGrokBillingToSnapshots(
       {
         config: {
           weeklyLimit: { val: 1000 },
           used: { val: 250 },
+          billingPeriodStart: "2026-12-01T00:00:00Z",
+          billingPeriodEnd: "2026-12-07T23:59:59Z",
         },
       },
       "acct-1"
@@ -165,6 +167,7 @@ describe("mapGrokBillingToSnapshots", () => {
         usedRaw: 250,
         limitRaw: 1000,
         unit: "percent",
+        resetsAt: "2026-12-07T23:59:59.000Z",
         rawJson: { used: 250, limit: 1000 },
       },
     ]);

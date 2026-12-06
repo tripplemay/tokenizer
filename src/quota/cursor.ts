@@ -65,7 +65,7 @@ function computeWindowSeconds(start: unknown, end: unknown): number | undefined 
   const eIso = normalizeCursorTimestamp(end);
   if (!sIso || !eIso) return undefined;
   const diffSeconds = Math.round((Date.parse(eIso) - Date.parse(sIso)) / 1000);
-  if (!Number.isSafeInteger(diffSeconds) || diffSeconds <= 0) return undefined;
+  if (!Number.isSafeInteger(diffSeconds) || diffSeconds <= 0 || diffSeconds % 3600 !== 0) return undefined;
   return diffSeconds;
 }
 

@@ -100,7 +100,9 @@ function computeWindowSeconds(start: unknown, end: unknown): number | undefined 
   const endIso = normalizeIsoTimestamp(end);
   if (!startIso || !endIso) return undefined;
   const diffSeconds = Math.round((Date.parse(endIso) - Date.parse(startIso)) / 1000);
-  if (!Number.isSafeInteger(diffSeconds) || diffSeconds <= 0) return undefined;
+  // Only emit limit_window_seconds when exact integer hour/day/week boundary so
+  // e.g. 23:59:59 billing periods don't render awkward "604,799 seconds" labels.
+  if (!Number.isSafeInteger(diffSeconds) || diffSeconds <= 0 || diffSeconds % 3600 !== 0) return undefined;
   return diffSeconds;
 }
 
