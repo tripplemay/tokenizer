@@ -1,64 +1,54 @@
 {
-  "batch": "BL-HOMEPAGE-FRESHNESS",
-  "spec": "docs/specs/BL-HOMEPAGE-FRESHNESS-spec.md",
+  "batch": "BL-ANTIGRAVITY-SUPPORT",
+  "spec": "docs/specs/BL-ANTIGRAVITY-SUPPORT-spec.md",
   "features": [
     {
       "id": "F001",
-      "title": "首页 refresh 串行化：one-shot timer + transition pending + visibility catch-up",
+      "title": "Google Antigravity 用量解析器 + 增量 UTF-8 byte cursor + 工作区映射 + 诊断",
       "priority": "high",
       "executor": "generator",
-      "status": "completed",
-      "acceptance": "最多一个 router.refresh 在途；完成后才重新计时；hidden/visible/unmount 行为有测试且首页布局不变。"
+      "status": "pending",
+      "acceptance": "扫描 antigravity-cli/app/ide 三端 transcript.jsonl 统一归入 source=antigravity（rawJson.surface 区分）；inputTokens=input_tokens+cache_read_tokens+cacheWriteTokens；CHECKPOINT 跨增量边界继承最近 PLANNER_RESPONSE.model；rawJson 不含对话正文与 thinking；conversation_summaries.db file:// URI 归属及缺表/锁异常优雅降级；UTF-8 append/skip/shrink/partial line 与 diagnoseAntigravity 测试全绿。"
     },
     {
       "id": "F002",
-      "title": "事件上传 25 条小批次 + newest-first + per-batch progress callback",
+      "title": "CLI 采集与诊断接线、控制台来源展示与推理档位模型归一化",
       "priority": "high",
       "executor": "generator",
-      "status": "completed",
-      "acceptance": "大队列最新事件先到达；每批不超过 25 条；空批、重试、聚合结果与 remaining callback 均有回归。"
+      "status": "pending",
+      "acceptance": "UsageSource 与 TokenizerConfig.sources.antigravity（旧配置自动回填 true）接线完成；collectEvents 与 tokenizer diagnose antigravity 可用；DailySourceChart/SourceCardGrid/SourcePill 配置 #0EA5E9/sky 配色；normalizeModelKey 剥离 -(xhigh|high|medium|low)$ 且不破坏既有模型键与定价逻辑。"
     },
     {
       "id": "F003",
-      "title": "durable queue/cursor 顺序与逐批剩余队列 checkpoint",
+      "title": "Antigravity 订阅配额 Provider（agy usage --json）与注册表集成",
       "priority": "high",
       "executor": "generator",
-      "status": "completed",
-      "acceptance": "queue-before-cursor；每批成功后持久化 unsent tail；任意后续失败不清空未确认事件，CLI 与 daemon 语义一致。"
+      "status": "pending",
+      "acceptance": "无 shell 调用 agy usage --json 并转换 remaining_fraction -> utilization；1970-01-01T00:00:00Z 哨兵置空 resetsAt；精确写入 limit_window_seconds（weekly/5h 等），未知周期不猜测；使用非敏感 installation_id（回退 default）；注册入 DEFAULT_PROVIDERS 且失败完全隔离不影响 codex-chatgpt。"
     },
     {
       "id": "F004",
-      "title": "Codex/Claude/Kimi append-only JSONL UTF-8 byte cursor",
+      "title": "首页 SubscriptionCard 多 Provider 展示（Codex + Antigravity）与双语 i18n",
       "priority": "high",
       "executor": "generator",
-      "status": "completed",
-      "acceptance": "增长文件只 emit cursor 后记录并保留上下文；same-size touch 跳过、shrink 重放、UTF-8/partial-line/stream continuation 有测试。"
+      "status": "pending",
+      "acceptance": "单 Provider 保持既有单卡 DOM（不含 lg:grid-cols-2）；Codex 与 Antigravity 共存时双列渲染；Antigravity 按 group 分组复用 RateLimitRow 与 15 分钟 freshness 保护；en.json 与 zh-CN.json 键与占位符完全对称，既有 Codex 测试零回归。"
     },
     {
       "id": "F005",
-      "title": "首页 freshness 独立回归、生产部署与浏览器验证",
+      "title": "Agent 发布台账 v1.5.0 更新与全量 L1 自检",
       "priority": "high",
-      "executor": "evaluator",
-      "status": "completed",
-      "acceptance": "独立验收 F001-F004；L1 全绿；生产 SHA/Deploy 健康；首页两个轮询周期内无需硬刷新即可追上新事件；固定 verdict/signoff 落盘。"
+      "executor": "generator",
+      "status": "pending",
+      "acceptance": "src/shared/agent-releases.json 追加 1.5.0（agent_feature_version 维持 9，中英 highlights 对称）；全量 npm run lint、npm run verify、npm test、无 AUTH_SECRET npm run build 全部通过；保持本地提交不自动 push main。"
     },
     {
       "id": "F006",
-      "title": "用户批准热修复：Codex 额度周期按实际时长显示",
+      "title": "独立验收、本机真实 Antigravity 数据实测与签收",
       "priority": "high",
-      "executor": "generator",
-      "status": "completed",
-      "spec": "docs/specs/BL-CODEX-QUOTA-WINDOW-spec.md",
-      "source_batch": "BL-CODEX-QUOTA-WINDOW",
-      "acceptance": "回流独立批次 F001 的周期标签修复及 F002 的 Kimi 验收产物；秒优先、旧分钟兼容、未知周期不猜测；保持百分比、账号隔离、freshness 和布局。原 F005 保持 pending，不因本次热修复而签收。"
-    },
-    {
-      "id": "F007",
-      "title": "用户批准热修复：登录会话脱敏、SSR 直传与防连接池打爆",
-      "priority": "high",
-      "executor": "generator",
-      "status": "completed",
-      "acceptance": "callbacks.session 仅返回白名单字段（不含 sessionToken）；getRequestSession 请求级去重；RootLayout 直传 session 至 AuthProvider（key 随身份切换且关闭窗口聚焦重拉）；Navbar 区分 loading 与 unauthenticated 并禁用动态导航预取；app 容器 DATABASE_URL 配连接池参数。原 F005 保持 pending，不因本次热修复而签收。"
+      "executor": "evaluator",
+      "status": "pending",
+      "acceptance": "隔离 Evaluator 独立核验 F001-F005 并编写 tests/evaluator/bl-antigravity-support.test.ts 边界探针；HEAD 全量 L1 全绿；本机只读实测 diagnose antigravity、真实 ~/.gemini/antigravity* 解析 dry-run 与真实 agy usage --json 抓取 dry-run 通过；落盘 verdict 与 signoff（标注云端部署与 L2 同步待用户授权 push）。"
     }
   ]
 }
