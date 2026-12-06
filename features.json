@@ -31,7 +31,7 @@
       "title": "首页 SubscriptionCard 多 Provider 展示（Codex + Antigravity）与双语 i18n",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "单 Provider 保持既有单卡 DOM（不含 lg:grid-cols-2）；Codex 与 Antigravity 共存时双列渲染；Antigravity 按 group 分组复用 RateLimitRow 与 15 分钟 freshness 保护；en.json 与 zh-CN.json 键与占位符完全对称，既有 Codex 测试零回归。"
     },
     {

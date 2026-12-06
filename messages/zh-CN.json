@@ -448,6 +448,14 @@
       "resetPassed": "重置时间已过：{time}",
       "resetTimeUnknown": "重置时间未知"
     },
+    "antigravity": {
+      "title": "Google Antigravity",
+      "accountLabel": "安装实例：{account}",
+      "latestSnapshot": "最近上报的配额快照",
+      "otherAccounts": "其他安装实例快照（{count}）",
+      "windowTimesHint": "各配额窗口采集时间独立；此处为上报快照，不代表当前连接状态。",
+      "defaultGroup": "模型配额"
+    },
     "empty": {
       "title": "未检测到 Codex CLI",
       "hint": "安装后这里会显示你的 ChatGPT 订阅状态",

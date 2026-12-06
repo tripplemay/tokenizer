@@ -17,12 +17,35 @@ export async function SubscriptionCard({ userId }: { userId: string }) {
     latest.accountsByProvider?.["codex-chatgpt"] ?? (legacyCodex ? [legacyCodex] : []),
     now
   );
+  const legacyAntigravity = latest.byProvider["antigravity"];
+  const antigravityAccounts = orderQuotaAccounts(
+    latest.accountsByProvider?.["antigravity"] ?? (legacyAntigravity ? [legacyAntigravity] : []),
+    now
+  );
 
-  if (codexAccounts.length === 0) {
+  if (codexAccounts.length === 0 && antigravityAccounts.length === 0) {
     return <EmptyStateCard t={t} />;
   }
+  if (codexAccounts.length > 0 && antigravityAccounts.length === 0) {
+    return <CodexSubscriptionCard accounts={codexAccounts} t={t} tz={tz} locale={locale} now={now} />;
+  }
+  if (antigravityAccounts.length > 0 && codexAccounts.length === 0) {
+    return <AntigravitySubscriptionCard accounts={antigravityAccounts} t={t} tz={tz} locale={locale} now={now} />;
+  }
   return (
-    <Card extra="p-6">
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+      <CodexSubscriptionCard accounts={codexAccounts} t={t} tz={tz} locale={locale} now={now} />
+      <AntigravitySubscriptionCard accounts={antigravityAccounts} t={t} tz={tz} locale={locale} now={now} />
+    </div>
+  );
+}
+
+type Translator = (key: string, values?: Record<string, string | number>) => string;
+type SnapshotContext = { t: Translator; tz: string; locale: string; now: number };
+
+function CodexSubscriptionCard({ accounts, t, tz, locale, now }: { accounts: QuotaLatestProvider[] } & SnapshotContext) {
+  return (
+    <Card extra="p-6" data-provider="codex-chatgpt">
       <div className="mb-4 flex items-center gap-2">
         <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-brand-500/10 text-brand-500">
           <MdBolt className="h-5 w-5" />
@@ -31,14 +54,14 @@ export async function SubscriptionCard({ userId }: { userId: string }) {
       </div>
       <p className="mb-2 text-xs font-medium text-gray-600 dark:text-gray-400">{t("subscription.codex.latestSnapshot")}</p>
       <p className="mb-4 text-xs text-gray-500 dark:text-gray-400">{t("subscription.codex.windowTimesHint")}</p>
-      <AccountSnapshot codex={codexAccounts[0]} t={t} tz={tz} locale={locale} now={now} />
-      {codexAccounts.length > 1 && (
+      <AccountSnapshot codex={accounts[0]} t={t} tz={tz} locale={locale} now={now} />
+      {accounts.length > 1 && (
         <details className="mt-5 border-t border-gray-200 pt-4 dark:border-white/10">
           <summary className="cursor-pointer text-sm font-medium text-navy-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500 dark:text-white">
-            {t("subscription.codex.otherAccounts", { count: codexAccounts.length - 1 })}
+            {t("subscription.codex.otherAccounts", { count: accounts.length - 1 })}
           </summary>
           <div className="mt-4 space-y-5">
-            {codexAccounts.slice(1).map((codex) => (
+            {accounts.slice(1).map((codex) => (
               <AccountSnapshot key={codex.accountKey} codex={codex} t={t} tz={tz} locale={locale} now={now} />
             ))}
           </div>
@@ -48,8 +71,104 @@ export async function SubscriptionCard({ userId }: { userId: string }) {
   );
 }
 
-type Translator = (key: string, values?: Record<string, string | number>) => string;
-type SnapshotContext = { t: Translator; tz: string; locale: string; now: number };
+const ANTIGRAVITY_GROUP_ORDER = ["Gemini Models", "Claude and GPT models"];
+const UNIT_ORDER_SECONDS = { second: 1, minute: 60, hour: 3600, day: 86400, week: 604800 } as const;
+
+function windowSortSeconds(window: QuotaLatestWindow): number {
+  const duration = getQuotaWindowDuration(window.rawJson);
+  if (!duration) return Number.POSITIVE_INFINITY;
+  return duration.value * UNIT_ORDER_SECONDS[duration.unit];
+}
+
+function groupAntigravityWindows(windows: QuotaLatestWindow[], defaultGroup: string) {
+  const grouped = new Map<string, QuotaLatestWindow[]>();
+  for (const w of windows) {
+    const raw = w.rawJson as { group?: unknown } | null;
+    const group = typeof raw?.group === "string" && raw.group.trim() ? raw.group.trim() : defaultGroup;
+    const list = grouped.get(group) ?? [];
+    list.push(w);
+    grouped.set(group, list);
+  }
+  const rank = (name: string) => {
+    const idx = ANTIGRAVITY_GROUP_ORDER.indexOf(name);
+    return idx >= 0 ? idx : ANTIGRAVITY_GROUP_ORDER.length;
+  };
+  return Array.from(grouped.entries())
+    .sort(([a], [b]) => {
+      const ra = rank(a);
+      const rb = rank(b);
+      if (ra !== rb) return ra - rb;
+      return a < b ? -1 : a > b ? 1 : 0;
+    })
+    .map(([group, rows]) => ({
+      group,
+      windows: [...rows].sort((a, b) => {
+        const sa = windowSortSeconds(a);
+        const sb = windowSortSeconds(b);
+        if (sa !== sb) return sa - sb;
+        return a.windowKey < b.windowKey ? -1 : a.windowKey > b.windowKey ? 1 : 0;
+      }),
+    }));
+}
+
+function AntigravitySubscriptionCard({ accounts, t, tz, locale, now }: { accounts: QuotaLatestProvider[] } & SnapshotContext) {
+  return (
+    <Card extra="p-6" data-provider="antigravity">
+      <div className="mb-4 flex items-center gap-2">
+        <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-sky-500/10 text-sky-500">
+          <MdBolt className="h-5 w-5" />
+        </span>
+        <h3 className="text-lg font-bold text-navy-700 dark:text-white">{t("subscription.antigravity.title")}</h3>
+      </div>
+      <p className="mb-2 text-xs font-medium text-gray-600 dark:text-gray-400">{t("subscription.antigravity.latestSnapshot")}</p>
+      <p className="mb-4 text-xs text-gray-500 dark:text-gray-400">{t("subscription.antigravity.windowTimesHint")}</p>
+      <AntigravityAccountSnapshot account={accounts[0]} t={t} tz={tz} locale={locale} now={now} />
+      {accounts.length > 1 && (
+        <details className="mt-5 border-t border-gray-200 pt-4 dark:border-white/10">
+          <summary className="cursor-pointer text-sm font-medium text-navy-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500 dark:text-white">
+            {t("subscription.antigravity.otherAccounts", { count: accounts.length - 1 })}
+          </summary>
+          <div className="mt-4 space-y-5">
+            {accounts.slice(1).map((account) => (
+              <AntigravityAccountSnapshot key={account.accountKey} account={account} t={t} tz={tz} locale={locale} now={now} />
+            ))}
+          </div>
+        </details>
+      )}
+    </Card>
+  );
+}
+
+function AntigravityAccountSnapshot({ account, t, tz, locale, now }: { account: QuotaLatestProvider } & SnapshotContext) {
+  const reportedAt = getQuotaFreshness({ capturedAt: account.capturedAt }, now).capturedAt;
+  const reportedTime = reportedAt != null ? formatQuotaTimestamp(reportedAt, locale, tz) : t("subscription.codex.timeUnknown");
+  const groups = groupAntigravityWindows(account.windows, t("subscription.antigravity.defaultGroup"));
+
+  return (
+    <section data-account-key={account.accountKey}>
+      <p className="mb-3 break-all text-xs text-gray-500">
+        {t("subscription.antigravity.accountLabel", { account: account.accountKey })}
+      </p>
+      <div className="space-y-4">
+        {groups.map(({ group, windows }) => (
+          <div key={group} className="space-y-2.5">
+            <h4 className="text-xs font-semibold uppercase tracking-wide text-gray-600 dark:text-gray-300">{group}</h4>
+            <div className="space-y-3">
+              {windows.map((w) => (
+                <RateLimitRow key={w.windowKey} window={w} t={t} tz={tz} locale={locale} now={now} />
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+      <p className="mt-4 break-words text-xs text-gray-500 dark:text-gray-400">
+        {account.capturedBy?.name
+          ? t("subscription.footer.viaDevice", { device: account.capturedBy.name, time: reportedTime })
+          : t("subscription.footer.reportedAt", { time: reportedTime })}
+      </p>
+    </section>
+  );
+}
 
 function EmptyStateCard({ t }: { t: Translator }) {
   return (

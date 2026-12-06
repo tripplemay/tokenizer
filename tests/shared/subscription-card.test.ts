@@ -308,3 +308,99 @@ describe("SubscriptionCard account rendering", () => {
     }
   });
 });
+
+describe("SubscriptionCard Antigravity & multi-provider rendering", () => {
+  afterEach(() => vi.useRealTimers());
+
+  function agyProvider(capturedAt = "2026-12-06T11:55:00.000Z"): QuotaLatestProvider {
+    return {
+      accountKey: "install-uuid-1",
+      capturedAt,
+      capturedBy: { id: "dev-1", name: "MacBook-Air" },
+      windows: [
+        {
+          windowKey: "gemini-weekly",
+          capturedAt,
+          utilization: 0.06301,
+          usedRaw: null,
+          limitRaw: null,
+          unit: "percent",
+          resetsAt: "2026-12-13T01:21:37.000Z",
+          rawJson: { group: "Gemini Models", limit_window_seconds: 604800 },
+        },
+        {
+          windowKey: "gemini-5h",
+          capturedAt,
+          utilization: 0.078109,
+          usedRaw: null,
+          limitRaw: null,
+          unit: "percent",
+          resetsAt: "2026-12-06T12:15:00.000Z",
+          rawJson: { group: "Gemini Models", limit_window_seconds: 18000 },
+        },
+        {
+          windowKey: "3p-5h",
+          capturedAt,
+          utilization: 0,
+          usedRaw: null,
+          limitRaw: null,
+          unit: "percent",
+          resetsAt: null,
+          rawJson: { group: "Claude and GPT models", limit_window_seconds: 18000 },
+        },
+      ],
+    };
+  }
+
+  it.each([
+    { locale: "en", messages: JSON.parse(readFileSync("messages/en.json", "utf8")) },
+    { locale: "zh-CN", messages: JSON.parse(readFileSync("messages/zh-CN.json", "utf8")) },
+  ])("renders grouped Antigravity card alone without lg:grid-cols-2 ($locale)", async ({ locale, messages }) => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-06T12:00:00.000Z"));
+    mocks.getLocale.mockResolvedValue(locale);
+    mocks.getUserTimezone.mockResolvedValue("Asia/Shanghai");
+    mocks.getTranslations.mockResolvedValue(createTranslator({ locale, messages, onError: (e) => { throw e; } }));
+    mocks.getQuotaLatest.mockResolvedValue({
+      byProvider: { antigravity: agyProvider() },
+      accountsByProvider: { antigravity: [agyProvider()] },
+    });
+
+    const html = await render();
+    expect(html).toContain("Google Antigravity");
+    expect(html).not.toContain("lg:grid-cols-2");
+    expect(html).toContain("Gemini Models");
+    expect(html).toContain("Claude and GPT models");
+    expect(html).toContain("94%");
+    expect(html).toContain("92%");
+    expect(html).toContain("100%");
+    expect(html).toContain("MacBook-Air");
+    expect(html).not.toMatch(/Awaiting refresh|待刷新/);
+  });
+
+  it("renders Codex and Antigravity side-by-side inside lg:grid-cols-2 and marks stale Antigravity rows as awaiting refresh", async () => {
+    const enMessages = JSON.parse(readFileSync("messages/en.json", "utf8"));
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-06T12:00:00.000Z"));
+    mocks.getLocale.mockResolvedValue("en");
+    mocks.getUserTimezone.mockResolvedValue("UTC");
+    mocks.getTranslations.mockResolvedValue(createTranslator({ locale: "en", messages: enMessages, onError: (e) => { throw e; } }));
+    mocks.getQuotaLatest.mockResolvedValue({
+      byProvider: {
+        "codex-chatgpt": account("acct-codex", "2026-12-06T11:58:00.000Z"),
+        antigravity: agyProvider("2026-12-06T11:30:00.000Z"),
+      },
+      accountsByProvider: {
+        "codex-chatgpt": [account("acct-codex", "2026-12-06T11:58:00.000Z")],
+        antigravity: [agyProvider("2026-12-06T11:30:00.000Z")],
+      },
+    });
+
+    const html = await render();
+    expect(html).toContain("lg:grid-cols-2");
+    expect(html).toContain("Codex / ChatGPT");
+    expect(html).toContain("Google Antigravity");
+    expect(html).toContain("75%");
+    expect(html).toContain("Awaiting refresh");
+  });
+});

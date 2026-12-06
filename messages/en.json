@@ -448,6 +448,14 @@
       "resetPassed": "Reset time passed: {time}",
       "resetTimeUnknown": "Reset time unknown"
     },
+    "antigravity": {
+      "title": "Google Antigravity",
+      "accountLabel": "Installation: {account}",
+      "latestSnapshot": "Most recently reported quota snapshot",
+      "otherAccounts": "Other installation snapshots ({count})",
+      "windowTimesHint": "Each quota bucket has its own capture time. These are reported snapshots, not live connection status.",
+      "defaultGroup": "Model quota"
+    },
     "empty": {
       "title": "Codex CLI not detected",
       "hint": "Install it and your ChatGPT subscription status will show up here",
