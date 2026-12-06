@@ -1,0 +1,198 @@
+{
+  "generatedAt": "2026-12-06T19:27:53.737Z",
+  "anchor": "2026-12-06T19:00:00.000Z",
+  "windowStart": "2026-06-09T19:00:00.000Z",
+  "seconds": 43,
+  "counts": {
+    "User": 4,
+    "VerificationToken": 4,
+    "Account": 4,
+    "Session": 12,
+    "ModelPrice": 36,
+    "Project": 130,
+    "Device": 6,
+    "EnrollmentToken": 30,
+    "DeviceToken": 12,
+    "CollectorState": 102,
+    "UsageEvent": 503239,
+    "QuotaSnapshot": 124417,
+    "HarnessProject": 12,
+    "HarnessTransition": 4062,
+    "HarnessBatchArchive": 750,
+    "HarnessGate": 1751,
+    "HarnessModeIntent": 96,
+    "HarnessDispatchRun": 4063
+  },
+  "usageByUser": [
+    {
+      "userId": "review-seed-heavy",
+      "rows": 481494,
+      "min": "2026-06-09T19:26:07.480Z",
+      "max": "2026-12-06T18:59:28.453Z"
+    },
+    {
+      "userId": "review-seed-light-1",
+      "rows": 7033,
+      "min": "2026-06-09T19:10:39.142Z",
+      "max": "2026-12-06T18:59:46.620Z"
+    },
+    {
+      "userId": "review-seed-light-2",
+      "rows": 7884,
+      "min": "2026-06-13T02:17:11.875Z",
+      "max": "2026-12-06T18:17:52.857Z"
+    },
+    {
+      "userId": "review-seed-light-3",
+      "rows": 6828,
+      "min": "2026-06-09T19:34:19.394Z",
+      "max": "2026-12-06T18:34:47.232Z"
+    }
+  ],
+  "unpricedModelsInUsage": [
+    "composer-2",
+    "gemini-3.5-flash-exp",
+    "gpt-5.6-codex-preview",
+    "kimi-k3-preview",
+    "openrouter/mistralai/devstral-medium-2",
+    "qwen3-coder-plus"
+  ],
+  "users": [
+    {
+      "id": "review-seed-heavy",
+      "email": "heavy@seed.review.invalid",
+      "role": "admin",
+      "timezone": "Asia/Bangkok",
+      "devices": [
+        "seed-dev-heavy-mbp",
+        "seed-dev-heavy-wsl",
+        "seed-dev-heavy-srv"
+      ]
+    },
+    {
+      "id": "review-seed-light-1",
+      "email": "light1@seed.review.invalid",
+      "role": "user",
+      "timezone": "America/Los_Angeles",
+      "devices": [
+        "seed-dev-light-1"
+      ]
+    },
+    {
+      "id": "review-seed-light-2",
+      "email": "light2@seed.review.invalid",
+      "role": "user",
+      "timezone": "Europe/Berlin",
+      "devices": [
+        "seed-dev-light-2"
+      ]
+    },
+    {
+      "id": "review-seed-light-3",
+      "email": "light3@seed.review.invalid",
+      "role": "user",
+      "timezone": null,
+      "devices": [
+        "seed-dev-light-3"
+      ]
+    }
+  ],
+  "harnessProjects": [
+    {
+      "id": "seed-hp-00",
+      "deviceId": "seed-dev-heavy-mbp",
+      "repoKey": "gitlab.com/seedcorp/d-heavy/repo-000",
+      "projectId": "seed-prj-0000",
+      "status": "done",
+      "batch": "BL-SEED0-065"
+    },
+    {
+      "id": "seed-hp-01",
+      "deviceId": "seed-dev-heavy-mbp",
+      "repoKey": "github.com/seeddev/d-heavy-repo-001",
+      "projectId": "seed-prj-0001",
+      "status": "building",
+      "batch": "BL-SEED1-065"
+    },
+    {
+      "id": "seed-hp-02",
+      "deviceId": "seed-dev-heavy-mbp",
+      "repoKey": "github.com/seeddev/d-heavy-repo-002",
+      "projectId": "seed-prj-0002",
+      "status": "done",
+      "batch": "BL-SEED2-063"
+    },
+    {
+      "id": "seed-hp-03",
+      "deviceId": "seed-dev-heavy-mbp",
+      "repoKey": "github.com/seeddev/d-heavy-repo-003",
+      "projectId": "seed-prj-0003",
+      "status": "done",
+      "batch": "BL-SEED3-064"
+    },
+    {
+      "id": "seed-hp-04",
+      "deviceId": "seed-dev-heavy-mbp",
+      "repoKey": "github.com/seeddev/d-heavy-repo-004",
+      "projectId": "seed-prj-0004",
+      "status": "planning",
+      "batch": "BL-SEED4-059"
+    },
+    {
+      "id": "seed-hp-05",
+      "deviceId": "seed-dev-heavy-mbp",
+      "repoKey": "github.com/seedcorp/d-heavy-repo-005",
+      "projectId": "seed-prj-0005",
+      "status": "building",
+      "batch": "BL-SEED5-065"
+    },
+    {
+      "id": "seed-hp-06",
+      "deviceId": "seed-dev-heavy-mbp",
+      "repoKey": "github.com/seeddev/d-heavy-repo-006",
+      "projectId": "seed-prj-0006",
+      "status": "building",
+      "batch": "BL-SEED6-061"
+    },
+    {
+      "id": "seed-hp-07",
+      "deviceId": "seed-dev-heavy-mbp",
+      "repoKey": "github.com/seeddev/d-heavy-repo-007",
+      "projectId": "seed-prj-0007",
+      "status": "building",
+      "batch": "BL-SEED7-061"
+    },
+    {
+      "id": "seed-hp-08",
+      "deviceId": "seed-dev-heavy-srv",
+      "repoKey": "github.com/seeddev/d-heavy-repo-008",
+      "projectId": "seed-prj-0008",
+      "status": "done",
+      "batch": "BL-SEED8-063"
+    },
+    {
+      "id": "seed-hp-09",
+      "deviceId": "seed-dev-heavy-srv",
+      "repoKey": "github.com/seeddev/d-heavy-repo-009",
+      "projectId": "seed-prj-0009",
+      "status": "done",
+      "batch": "BL-SEED9-064"
+    },
+    {
+      "id": "seed-hp-10",
+      "deviceId": "seed-dev-heavy-wsl",
+      "repoKey": "gitlab.com/seedcorp/d-heavy/repo-000",
+      "projectId": "seed-prj-0000",
+      "status": "building",
+      "batch": "BL-SEED10-065"
+    },
+    {
+      "id": "seed-hp-11",
+      "deviceId": "seed-dev-heavy-wsl",
+      "repoKey": "github.com/seeddev/d-heavy-repo-001",
+      "projectId": "seed-prj-0001",
+      "status": "building",
+      "batch": "BL-SEED11-061"
+    }
+  ]
+}

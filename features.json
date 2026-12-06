@@ -7,7 +7,7 @@
       "title": "S1 写入链路审核：用量与配额批量入库、项目设备去重、输入清洗",
       "priority": "high",
       "executor": "evaluator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "覆盖 spec 列出的 S1 文件；每条发现含 file:line、触发路径、复现（门控探针或 EXPLAIN）、影响量化与修复方案；P0/P1 经独立对抗复核。"
     },
     {
@@ -15,7 +15,7 @@
       "title": "S2 读取与聚合审核：summaries、时间分桶、批次成本、配额最新值、事件游标",
       "priority": "high",
       "executor": "evaluator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "覆盖 spec 列出的 S2 文件；热点查询在约 50 万合成事件上给出 EXPLAIN ANALYZE 证据；每条发现含复现与修复方案；P0/P1 经独立对抗复核。"
     },
     {
@@ -23,7 +23,7 @@
       "title": "S3 Harness 控制面审核：上报差分、心跳、模式意图、闸门决策与通知",
       "priority": "high",
       "executor": "evaluator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "覆盖 spec 列出的 S3 文件；重点核查事务锁时长、TOCTOU、重放与签名边界、写放大；每条发现含复现与修复方案；P0/P1 经独立对抗复核。"
     },
     {
@@ -31,7 +31,7 @@
       "title": "S4 鉴权、设备注册、管理端与定价管线审核",
       "priority": "high",
       "executor": "evaluator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "覆盖 spec 列出的 S4 文件；重点核查越权、令牌比较、外部调用超时与失败处理；每条发现含复现与修复方案；P0/P1 经独立对抗复核。"
     },
     {
@@ -39,7 +39,7 @@
       "title": "S5 数据模型、索引、保留策略与运维配置审核",
       "priority": "high",
       "executor": "evaluator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "覆盖 schema、迁移、cleanup、连接池与部署运行期配置；索引对位以实际查询形状和 EXPLAIN 为据；每条发现含复现与修复方案；P0/P1 经独立对抗复核。"
     },
     {
@@ -47,7 +47,7 @@
       "title": "S6 Agent 端审核：采集、游标队列、同步重试、配额 Provider、解析器",
       "priority": "high",
       "executor": "evaluator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "覆盖 src/cli、src/parsers、src/quota；重点核查游标与队列一致性、内存峰值、重试风暴、并发；每条发现含复现与修复方案；P0/P1 经独立对抗复核。"
     },
     {
@@ -55,7 +55,7 @@
       "title": "汇总去重、修复方案与审核报告签收",
       "priority": "high",
       "executor": "evaluator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "机械合并各切片与复核结论（不改写判定），产出 backend-code-review-2026-12-07.md 与符合 schema 的 verdict.json；全量 L1 与基线一致；产品代码零改动；临时 PostgreSQL 已销毁。"
     }
   ]

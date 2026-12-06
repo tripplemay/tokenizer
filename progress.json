@@ -1,12 +1,12 @@
 {
-  "status": "verifying",
+  "status": "done",
   "user_goal": "后端代码全量审核（服务端 + 本机 Agent 端），重点审核性能缺陷与隐藏 bug，并对每条发现给出可复现证据与修复方案；审完只交报告，由用户逐条裁决后再排期修复批次。",
   "total_features": 7,
-  "completed_features": 0,
+  "completed_features": 7,
   "fix_rounds": 0,
   "current_sprint": "BL-BACKEND-REVIEW",
   "dashboard_url": null,
-  "last_updated": "2026-12-07T02:00:00Z",
+  "last_updated": "2026-12-07T04:01:00Z",
   "reference_docs": [
     "docs/test-reports/frontend-code-review-2026-08-10.md",
     "docs/test-reports/BL-SECURITY-P1-security-audit-2026-08-22.md",
@@ -15,14 +15,21 @@
   "docs": {
     "spec": "docs/specs/BL-BACKEND-REVIEW-spec.md",
     "test_cases": null,
-    "signoff": null,
+    "signoff": "docs/test-reports/backend-code-review-2026-12-07.md",
     "framework_reviewed": true
   },
   "role_assignments": null,
-  "evaluator_feedback": null,
+  "evaluator_feedback": {
+    "summary": "F001–F007 隔离审核全部完成（evaluator-only）：7 切片 3 轮扫描 + 37 项 P0/P1 独立对抗复核 + 4 项真重复去重，确认 97 项发现（P0 1、P1 24、P2 68、P3 4；0 证伪，11 项从 P1 降 P2），66 个门控探针（184 tests）在 503,239 合成事件临时库上 100% 复现通过；默认 L1 全绿，产品代码零改动，临时 PG 容器与 colima 已清理；全部产物本地提交待用户裁决后入 backlog。",
+    "pass_count": 4,
+    "partial_count": 4,
+    "fail_count": 93,
+    "issues": []
+  },
   "generator_handoff": null,
   "session_notes": {
-    "planning": "【BL-BACKEND-REVIEW planning->verifying，2026-12-07，0/7】用户 /plan 选定「后端代码全量审核（性能缺陷 + 隐藏 bug + 修复方案）」，裁决：纳入 Agent 端（S6）、审完只交报告不自动修复、合成数据约 50 万 UsageEvent 不放大。Evaluator-only 批次直接进入 verifying：F001–F006 切片审核（S6 由两个子代理分担）+ F007 汇总；Workflow 编排 fan-out → P0/P1 对抗复核 → loop-until-dry 查漏 → 汇总。基线 efa13f5，临时 PostgreSQL 跑在本机 colima profile tokenizer-homepage-repair-20261025，验后销毁容器并停止该 profile。零产品代码改动，本地提交不 push。"
+    "planning": "【BL-BACKEND-REVIEW planning->verifying，2026-12-07，0/7】用户 /plan 选定「后端代码全量审核（性能缺陷 + 隐藏 bug + 修复方案）」，裁决：纳入 Agent 端（S6）、审完只交报告不自动修复、合成数据约 50 万 UsageEvent 不放大。Evaluator-only 批次直接进入 verifying：F001–F006 切片审核（S6 由两个子代理分担）+ F007 汇总；Workflow 编排 fan-out → P0/P1 对抗复核 → loop-until-dry 查漏 → 汇总。基线 efa13f5，临时 PostgreSQL 跑在本机 colima profile tokenizer-homepage-repair-20261025，验后销毁容器并停止该 profile。零产品代码改动，本地提交不 push。",
+    "evaluator": "【BL-BACKEND-REVIEW verifying->done，2026-12-07，7/7，evaluator-only】基线 efa13f5，7 切片 3 轮无报错完成 + 37 项 P0/P1 对抗复核，产出 docs/test-reports/backend-code-review-2026-12-07.md（97 项发现 B-01..B-97：P0=1 B-01 OpenCode streaming 游标丢数、P1=24、P2=68、P3=4，附 7 个建议修复批次）与 verdict JSON（97 条，FAIL=93/PARTIAL=4）。66 个门控探针文件（132 suite / 184 tests）--no-file-parallelism 全 pass；默认 L1 全绿（npm test 118 passed / 73 skipped, build exit 0）；产品代码 diff 为空；backend-review-pg 容器已删除且 colima 已停止。只交报告未改 backlog.json，待用户逐条裁决排期。"
   },
   "features": [],
   "pending_gate": null,

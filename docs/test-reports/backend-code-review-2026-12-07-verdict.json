@@ -1,0 +1,590 @@
+{
+  "batch_id": "BL-BACKEND-REVIEW",
+  "fix_round": 0,
+  "created_at": "2026-12-06T20:59:15Z",
+  "waiting": null,
+  "verdicts": [
+    {
+      "feature_id": "B-01",
+      "result": "FAIL",
+      "evidence": "[P0] (S6b-R1-01) parseOpenCodeUsage permanently loses streaming/in-flight assistant turns when cursor advances past time_created | Locations: src/parsers/opencode.ts:97-130, src/parsers/opencode.ts:192, src/cli/cursor.ts:19. | Observed (probe): PASS (reproduces S6b-R1-01): tick1 emitted 0 events, advanced cursor.opencodeLastTimeCreated to 1700000001000, and tick2 after updating tokens.total=1950 emitted 0 events. | Falsification (confirmed -> P0): Confirmed at P0. In src/parsers/opencode.ts:118-130 and 192, `parseOpenCodeUsage` queries `WHERE m.time_created > ?` and updates `maxTimeCreated` at line 124 before filtering `message.role !== \"assistant\"` (line 127) and `totalTokens === 0` (line 130). In the production `runOnce()` loop (`src/cli/ag | Sequential probe run: s6b-r1-parsers-correctness.probe.test.ts: passed (5 passed), falsify-s6b-r1-01-opencode-cursor.probe.test.ts: passed (2 passed)",
+      "steps_to_reproduce": "Trigger path: tokenizer agent daemon tick -> runOnce() -> collectEvents() -> parseOpenCodeUsage() ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s6b-r1-parsers-correctness.probe.test.ts"
+    },
+    {
+      "feature_id": "B-02",
+      "result": "FAIL",
+      "evidence": "[P1] (S1-R1-01) ingestUsageEvents lacks runtime field bounds and full NUL-byte sanitization, allowing one bad event to abort the entire batch | Locations: app/api/usage/events/batch/route.ts:14-18, src/server/ingest.ts:17-30, src/server/ingest.ts:113-135, src/server/ingest.ts:138-179, src/server/ingest.ts:199-202, src/server/ingest.ts:218-258, src/shared/input-sanitization.ts:28-36, src/shared/usage.ts:72-85. | Observed (probe): 11 passed (11), including reproduces S1-R1-01a..S1-R1-01e | Falsification (confirmed -> P1): All 8 failure modes in S1-R1-01 were verified at HEAD (7927e8e) via direct code inspection and real-Postgres HTTP-boundary tests through `POST /api/usage/events/batch`. The only nuance found during falsification is that raw JS `number` `NaN`/`Infinity` becomes `null` under `JSON.stringify`, so it ca | Sequential probe run: s1-r1-write-path.probe.test.ts: passed (11 passed), falsify-s1-r1-01.probe.test.ts: passed (7 passed)",
+      "steps_to_reproduce": "Trigger path: POST /api/usage/events/batch -> ingestUsageEvents -> ensureDevice / ensureProject / toRow / prisma.usageEvent.createMany / detectAndTrackUnpricedModels ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s1-r1-write-path.probe.test.ts"
+    },
+    {
+      "feature_id": "B-03",
+      "result": "FAIL",
+      "evidence": "[P1] (S1-R1-04) ensureProject creates duplicate name-only Project rows under concurrency and clobbers canonical repoKey names | Locations: src/server/ingest.ts:62-111, src/server/ingest.ts:156-165, prisma/schema.prisma:84-102. | Observed (probe): Passed reproduces S1-R1-04a (>=2 duplicate Project rows) and S1-R1-04b (Project.name overwritten from canonical-repo to local-folder) | Falsification (confirmed -> P1): All three data-integrity defects in ensureProject (src/server/ingest.ts:62-111) and ingestUsageEvents (src/server/ingest.ts:156-165) are real, reachable in production, and directly reproduced against PostgreSQL. (1) The name-only branch (lines 108-110) uses non-atomic findFirst + create with no uniq | Sequential probe run: s1-r1-write-path.probe.test.ts: passed (11 passed), falsify-S1-R1-04.probe.test.ts: passed (2 passed)",
+      "steps_to_reproduce": "Trigger path: POST /api/usage/events/batch -> ingestUsageEvents -> ensureProject ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s1-r1-write-path.probe.test.ts"
+    },
+    {
+      "feature_id": "B-04",
+      "result": "FAIL",
+      "evidence": "[P1] (S2-R1-07) /api/summary and /api/summary/daily ignore User.timezone and hardcode Asia/Shanghai | Locations: app/api/summary/route.ts:13, app/api/summary/daily/route.ts:16. | Observed (probe): PASS (bug reproduced): `/api/summary/daily` and `/api/summary` bucketed a `2026-12-06T18:00:00Z` event for an `America/Los_Angeles` user under `[\"2026-12-07\"]`. | Falsification (confirmed -> P1): Finding S2-R1-07 holds as stated and could not be disproved. Neither app/api/summary/route.ts:13 nor app/api/summary/daily/route.ts:16 resolves User.timezone via getUserTimezone() before calling getDailySummary(), causing getDailySummaryImpl (src/server/summaries.ts:912) to fall back to \"Asia/Shangh | Sequential probe run: s2-r1-read-path.probe.test.ts: passed (10 passed), falsify-s2-r1-07.probe.test.ts: passed (2 passed)",
+      "steps_to_reproduce": "Trigger path: GET /api/summary, GET /api/summary/daily ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s2-r1-read-path.probe.test.ts"
+    },
+    {
+      "feature_id": "B-05",
+      "result": "FAIL",
+      "evidence": "[P1] (S3-R3-01) Cross-project dispatch taskId collision in POST /api/harness/report drops second project UsageEvent and mutates first project model | Locations: app/api/harness/report/route.ts:837-898, prisma/schema.prisma:218, prisma/schema.prisma:536, framework/templates/claude/autonomous/gate-arbiter.workflow.js:402-413. | Observed (probe): Passed (3/3 tests, 476ms): `reproduces S3-R3-01` verified 2 HarnessDispatchRun rows, 0 UsageEvents for Repo B, and Repo A's UsageEvent.model mutated from null to \"gpt-5.4\". | Falsification (confirmed -> P1): Falsification failed: the defect is real and holds at P1. Both code inspection and end-to-end execution from agent `scanHarnessDispatchRuns` through `POST /api/harness/report` and `getBatchCost` confirm that `UsageEvent` materialization keys solely on `(deviceId, source, \"dispatch:\" + taskId)` while | Sequential probe run: s3-r3-dispatch-collision-and-report-bounds.probe.test.ts: passed (3 passed), falsify-s3-r3-01.probe.test.ts: passed (1 passed)",
+      "steps_to_reproduce": "Trigger path: Agent runHarnessSync -> reportHarnessState -> POST /api/harness/report with dispatchRuns[].usageCapture = \"materialize\" across two repositories on the same device ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s3-r3-dispatch-collision-and-report-bounds.probe.test.ts"
+    },
+    {
+      "feature_id": "B-06",
+      "result": "FAIL",
+      "evidence": "[P1] (S4-R1-02) POST /api/admin/pricing/scan never retries existing 'failed' or 'detected' ModelPrice rows | Locations: app/api/admin/pricing/scan/route.ts:25-51, src/server/pricing/detect.ts:35, src/shared/model-price.ts:33-38, src/server/pricing/trigger.ts:16-17. | Observed (probe): PASS (reproduces S4-R1-02): scan returned summary.toDetect=0, excluded pre-existing failed/detected keys, and scheduled 0 after() lookup tasks. | Falsification (confirmed -> P1): Finding S4-R1-02 could not be disproved and is confirmed at P1. POST /api/admin/pricing/scan filters out all existing ModelPrice keys before planning and only triggers maybeTriggerPriceLookup() for newly inserted detectedKeys, so pre-existing 'failed' rows and 'detected' backlog rows (e.g., from dar | Sequential probe run: s4-r1-pricing-pipeline.probe.test.ts: passed (6 passed), falsify-s4-r1-02.probe.test.ts: passed (2 passed)",
+      "steps_to_reproduce": "Trigger path: POST /api/admin/pricing/scan (dryRun=false) / Scan now button on /admin/pricing ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s4-r1-pricing-pipeline.probe.test.ts"
+    },
+    {
+      "feature_id": "B-07",
+      "result": "FAIL",
+      "evidence": "[P1] (S6a-R1-01) Overlapping runOnce/collect/sync clobbers queue.jsonl after cursor.json advances, permanently losing events | Locations: src/cli/agent.ts:54-72, src/cli/index.ts:49-72, src/cli/collect.ts:72-75, src/cli/sync.ts:11-21, src/cli/sync.ts:92-117. | Observed (probe): PASS (reproduces S6a-R1-01): `syncedByServer` received only `[\"codex-e1\"]`, `queue.jsonl` became empty (`[]`), `cursor.json` stayed at size 200, and a subsequent `runOnce()` collected 0 events. | Falsification (confirmed -> P1): Confirmed at P1. `acquireAgentLock()` only guards `runAgent()`, while `runOnce()` (`tokenizer run` / cron fallback), `tokenizer collect`, and `tokenizer sync` read/write `queue.jsonl` and `cursor.json` without `withFileLock()` or a sync coordination lock. Adversarial check nuance: `tokenizer collect | Sequential probe run: s6a-r1-sync-queue-and-fetch.probe.test.ts: passed (5 passed), falsify-S6a-R1-01-concurrency.probe.test.ts: passed (1 passed)",
+      "steps_to_reproduce": "Trigger path: `tokenizer agent` (`runAgent` -> `runOnce`) or cron `tokenizer run` overlapping with manual `tokenizer run` / `tokenizer collect` / `tokenizer sync` ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s6a-r1-sync-queue-and-fetch.probe.test.ts"
+    },
+    {
+      "feature_id": "B-08",
+      "result": "FAIL",
+      "evidence": "[P1] (S6a-R1-02) Unbounded module-level git.ts cache freezes gitBranch, gitCommit, and null repo lookups for daemon lifetime | Locations: src/cli/git.ts:13, src/cli/git.ts:15-21, src/cli/git.ts:34-58, src/cli/agent.ts:55. | Observed (probe): PASS (2/2 in `s6a-r1-git-cache.probe.test.ts`): after `git checkout -b feat/new-work` + new commit, `enrichEventsWithGit` returned `gitBranch=\"main\"` and `firstCommit`; after `git init` + remote add, `repoKey` and `gitCommit` stayed `null`. | Falsification (confirmed -> P1): Confirmed as P1. `src/cli/git.ts:13,34-58` caches `GitInfo | null` indefinitely in an unbounded module-level `Map` keyed by `pathCacheKey(workspacePath)` with no TTL, size bound, or invalidation, and `src/cli/git.ts:15-21` calls `execFileSync(\"git\", ...)` without a `timeout`. In the long-running `to | Sequential probe run: s6a-r1-git-cache.probe.test.ts: passed (2 passed), falsify-s6a-r1-02-git-cache.probe.test.ts: passed (2 passed)",
+      "steps_to_reproduce": "Trigger path: `tokenizer agent` (`runAgent` -> `tick` -> `sync` -> `runOnce` -> `collectEvents` -> `enrichEventsWithGit`) ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s6a-r1-git-cache.probe.test.ts"
+    },
+    {
+      "feature_id": "B-09",
+      "result": "FAIL",
+      "evidence": "[P1] (S6a-R1-04) applyHarnessDecisions lacks file lock, bypasses harnessInFlight in runOnce, and swallows git commit failures | Locations: src/cli/agent.ts:101, src/cli/agent.ts:228-243, src/cli/harness.ts:127-133, src/cli/harness.ts:230-231, src/cli/harness.ts:523-601. | Observed (probe): PASS (reproduces S6a-R1-04): with `.git/index.lock` present, `applyHarnessDecisions` returned `applied: 1, issues: []`, left `progress.json` dirty (`M progress.json`), `HEAD` remained `init`, and `buildReport` emitted `gate: null`. | Falsification (confirmed -> P1): All three compounding defects in S6a-R1-04 are verified in source and reproduced by independent execution at HEAD (7927e8e). (1) `applyHarnessDecisions` (`src/cli/harness.ts:523-602`) acquires no `withFileLock` around `git status -> readJson(progress.json) -> writeFileAtomic -> git add -> git commit | Sequential probe run: s6a-r1-harness-relay-and-scan.probe.test.ts: passed (3 passed), falsify-s6a-r1-04.probe.test.ts: passed (3 passed)",
+      "steps_to_reproduce": "Trigger path: `runAgent` (`tick` harness sync or `runOnce` -> `runHarnessSync`) or `tokenizer harness` -> `applyHarnessDecisions` ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s6a-r1-harness-relay-and-scan.probe.test.ts"
+    },
+    {
+      "feature_id": "B-10",
+      "result": "FAIL",
+      "evidence": "[P1] (S6a-R2-01) readRegistry in harness-dispatch.ts mis-derives tool-integrations/1 agent IDs and drops subagent/a2a dispatch runs and usage | Locations: src/cli/harness-dispatch.ts:167-179, src/cli/harness-dispatch.ts:394-395, framework/templates/claude/dispatch/tool-catalog.py:1388, framework/templates/claude/dispatch/tool-catalog.py:1423, framework/templates/claude/dispatch/tool-catalog.py:1490. | Observed (probe): reproduces S6a-R2-01 passed (5 passed / 5 total in 844ms): scanHarnessDispatchRuns returned [] for valid local-cli--codex-heavy--generator, subagent--codex-heavy--evaluator, and a2a--remote-kimi--evaluator run-meta files. | Falsification (confirmed -> P1): Confirmed at P1. readRegistry() in src/cli/harness-dispatch.ts:167-179 keys tool-integrations/1 local-cli targets on integration.tool instead of integration.id and omits both subagent--<integration.id>--<role> bridges and a2a--<target.id>--<role> targets from registry.a2a_targets. Real tool-catalog. | Sequential probe run: s6a-r2-cli-daemon.probe.test.ts: passed (5 passed), falsify-s6a-r2-01.probe.test.ts: passed (1 passed)",
+      "steps_to_reproduce": "Trigger path: runAgent / runOnce / tokenizer harness -> runHarnessSync -> reportHarnessState -> buildReport -> scanHarnessDispatchRuns -> readRegistry ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s6a-r2-cli-daemon.probe.test.ts"
+    },
+    {
+      "feature_id": "B-11",
+      "result": "FAIL",
+      "evidence": "[P1] (S6b-R1-03) parseCodexUsage loses cross-file highWater state when prior rollout files are skipped by cursor | Locations: src/parsers/codex.ts:34-37, src/parsers/codex.ts:74-89. | Observed (probe): PASS (reproduces S6b-R1-03): incrementalTick emitted 1 event with totalTokens=150 and sourceEventId matching Turn 2 (50 tokens), whereas cold parse emitted [100, 50]. | Falsification (confirmed -> P1): All attempts to disprove S6b-R1-03 failed; end-to-end execution against parseCodexUsage and ingestUsageEvents on PostgreSQL confirms both cross-file highWater loss under incremental cursor runs and silent billing-row overwrite via correctStaleDuplicates. The precondition (multiple rollout files shar | Sequential probe run: s6b-r1-parsers-correctness.probe.test.ts: passed (5 passed), falsify-s6b-r1-03.probe.test.ts: passed (3 passed)",
+      "steps_to_reproduce": "Trigger path: tokenizer agent daemon tick -> runOnce() -> collectEvents() -> parseCodexUsage() -> /api/usage/events/batch ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s6b-r1-parsers-correctness.probe.test.ts"
+    },
+    {
+      "feature_id": "B-12",
+      "result": "FAIL",
+      "evidence": "[P1] (S6b-R1-04) parseAiderUsage collides sourceEventId on history truncation, re-emits full history on append, and advances cursor on read error | Locations: src/parsers/aider.ts:84-91, src/parsers/aider.ts:121, src/parsers/aider.ts:146-148. | Observed (probe): PASS (reproduces S6b-R1-04): append re-emitted 2 events including oldId; truncation reused oldId with model='gpt-5' and totalTokens=10887. | Falsification (confirmed -> P1): All three defects in S6b-R1-04 are real, reachable on the default agent sync path, and verified end-to-end against both the parser and real PostgreSQL ingest: (1) line-number-only `sourceEventId` collides on `.aider.chat.history.md` truncation/rotation and causes `correctStaleDuplicates` (active for | Sequential probe run: s6b-r1-parsers-correctness.probe.test.ts: passed (5 passed), falsify-s6b-r1-04.probe.test.ts: passed (2 passed)",
+      "steps_to_reproduce": "Trigger path: tokenizer agent daemon tick -> runOnce() -> collectEvents() -> parseAiderUsage() -> /api/usage/events/batch ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s6b-r1-parsers-correctness.probe.test.ts"
+    },
+    {
+      "feature_id": "B-13",
+      "result": "FAIL",
+      "evidence": "[P1] (S2-R1-04) Redundant full-user UsageEvent scans across getBreakdown(\"model\"), getDeviceDetail, getProjectDetail, getDeviceSummary, and getSummary | Locations: src/server/summaries.ts:104-129, src/server/summaries.ts:177-189, src/server/summaries.ts:248-293, src/server/summaries.ts:795-824, src/server/summaries.ts:1048-1064. | Observed (probe): PASS (bug reproduced): `getBreakdown(\"model\")` calls `groupBy` with `[\"model\"]` and `[\"model\", \"model\"]`; `getDeviceDetail` and `getProjectDetail` each execute 3 `groupBy([\"model\"])` calls; `fallbackFromModel IS NOT NULL` runs Parallel Seq Scan (204.782 ms, Rows Removed by Filter: 167459 x 3). | Falsification (confirmed -> P1): Adversarial review confirms S2-R1-04 at P1. All four redundant-scan patterns exist verbatim at HEAD: (1) `getBreakdownImpl(tenantId, \"model\")` executes both `groupBy([\"model\"])` and `groupBy([\"model\", \"model\"])` (verified SQL `GROUP BY \"public\".\"UsageEvent\".\"model\", \"public\".\"UsageEvent\".\"model\"`),  | Sequential probe run: s2-r1-read-path.probe.test.ts: passed (10 passed), falsify-s2-r1-04.probe.test.ts: passed (1 passed)",
+      "steps_to_reproduce": "Trigger path: app/page.tsx, app/api/summary/route.ts, app/devices/[id]/page.tsx, app/projects/[id]/page.tsx ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s2-r1-read-path.probe.test.ts"
+    },
+    {
+      "feature_id": "B-14",
+      "result": "FAIL",
+      "evidence": "[P1] (S2-R1-05) Daily chart queries force Seq Scan + external disk merge sorts and scan the same 180d window 3-4 times separately | Locations: src/server/summaries.ts:633-645, src/server/summaries.ts:682-695, src/server/summaries.ts:917-929, src/server/summaries.ts:968-980, src/server/summaries.ts:1018-1027. | Observed (explain): Seq Scan on \"UsageEvent\" (481,494 rows) -> Sort Method: external merge Disk: 14176kB -> GroupAggregate; Execution Time: 777.022 ms. Also reproduced by probe S2-R1-05. | Falsification (confirmed -> P1): Adversarial verification confirms S2-R1-05 at P1. All five daily chart aggregators in src/server/summaries.ts group by the unindexed AT TIME ZONE expression, causing PostgreSQL to misestimate group cardinality (~479k instead of 181-15k), reject HashAggregate, Seq Scan ~481k rows (or Index Scan on 30 | Sequential probe run: s2-r1-read-path.probe.test.ts: passed (10 passed), falsify-s2-r1-05.probe.test.ts: passed (4 passed)",
+      "steps_to_reproduce": "Trigger path: app/page.tsx:283, 344, 359, 510; app/devices/page.tsx:131; app/devices/[id]/page.tsx:89 ; Run: DOCKER_HOST=unix:///Users/yixingzhou/.colima/tokenizer-homepage-repair-20261025/docker.sock docker exec backend-review-pg psql -U review -d backend_review -c \"EXPLAIN (ANALYZE, BUFFERS) SELECT date_trunc('day', (\\\"occurredAt\\\" AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Bangkok')::date AS date, SUM(\\\"totalTokens\\\")::bigint FROM \\\"UsageEvent\\\" WHERE \\\"occurredAt\\\" >= '2026-06-09T19:00:00'::timestamp AND \\\"userId\\\" = 'review-seed-heavy' GROUP BY 1 ORDER BY 1 ASC;\""
+    },
+    {
+      "feature_id": "B-15",
+      "result": "FAIL",
+      "evidence": "[P1] (S2-R2-02) getModelDetail and getDailyForModel execute 9 unindexed queries per /models/[model] load, scanning ~360 MB of heap blocks per query with external disk sorts | Locations: src/server/summaries.ts:404-451, src/server/summaries.ts:575-614, app/models/[model]/page.tsx:66-70, prisma/schema.prisma:220-230. | Observed (explain): Bitmap Heap Scan on UsageEvent_model_idx (actual rows=93644, Heap Blocks: exact=46030, Buffers: shared hit=10449 read=35662, temp read=299 written=300), Sort Method: external merge Disk: 2392kB, Execution Time: 417.449 ms; vitest probe confirmed UsageEvent_model_idx + external merge. | Falsification (confirmed -> P1): Adversarial verification confirms S2-R2-02 at P1. Both the missing (userId, model, occurredAt) composite index and the 9 concurrent UsageEvent queries on the identical predicate reproduce on HEAD against the 503k-row seeded database: 8 of the 9 queries perform ~46,111-block (~360 MB, 86% of the 417  | Sequential probe run: falsify-S2-R2-02.probe.test.ts: passed (3 passed), s2-r2-read-edge-cases.probe.test.ts: passed (5 passed)",
+      "steps_to_reproduce": "Trigger path: GET /models/[model] (app/models/[model]/page.tsx:66-70) -> getModelDetail() + getDailyForModel() ; Run: DOCKER_HOST=unix:///Users/yixingzhou/.colima/tokenizer-homepage-repair-20261025/docker.sock docker exec backend-review-pg psql -U review -d backend_review -c \"EXPLAIN (ANALYZE, BUFFERS) SELECT to_char(date_trunc('week', (\\\"occurredAt\\\" AT TIME ZONE 'UTC') AT TIME ZONE 'Asia/Bangkok'), 'YYYY-MM-DD') AS bucket, SUM(\\\"totalTokens\\\")::bigint AS \\\"totalTokens\\\" FROM \\\"UsageEvent\\\" WHERE \\\"occurredAt\\\" >= '2026-06-09T19:00:00Z' AND \\\"occurredAt\\\" < '2026-12-06T19:00:00Z' AND \\\"userId\\\" = 'review-seed-heavy' AND model = 'claude-opus-4-8' GROUP BY 1 ORDER BY 1 ASC;\""
+    },
+    {
+      "feature_id": "B-16",
+      "result": "FAIL",
+      "evidence": "[P1] (S2-R3-01) loadPhaseUsage omits scalar occurredAt bounds (causing full-table Parallel Seq Scan on hot projects) and lacks (userId, repoKey, occurredAt) index for repoKey fallback | Locations: src/server/harness-cost.ts:190-222, src/server/harness-cost.ts:248-261, app/projects/[id]/page.tsx:82-91, app/harness/[id]/page.tsx:49-63, prisma/schema.prisma:225. | Observed (probe): 3 passed (3): verified Parallel Seq Scan (>40k buffers) on seed-prj-0001 vs <2k buffers with outer occurredAt bounds; verified UsageEvent_repoKey_idx scans >100k all-time rows (>40k buffers); verified done-only zero-width batch still executes loadPhaseUsage query. | Falsification (confirmed -> P1): Confirmed at P1. `loadPhaseUsage()` in `src/server/harness-cost.ts:190-222` joins a multi-row `VALUES` CTE onto `UsageEvent` without outer scalar `occurredAt` bounds (`minStart`/`maxEnd`). PostgreSQL cannot push a multi-row `VALUES` range into a single outer index scan, so on the hot `/harness/[id]? | Sequential probe run: s2-r3-harness-cost-scan.probe.test.ts: passed (3 passed)",
+      "steps_to_reproduce": "Trigger path: GET /projects/[id] -> getBatchCost() -> loadPhaseUsage(); GET /harness/[id]?view=overview -> getBatchCost() -> loadPhaseUsage() ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s2-r3-harness-cost-scan.probe.test.ts"
+    },
+    {
+      "feature_id": "B-17",
+      "result": "FAIL",
+      "evidence": "[P1] (S5-R1-01, S2-R1-03) /events cursor pagination OR predicate causes O(offset) backward scan (776 ms / 615 MB read at 6 months) | Locations: src/server/events-cursor.ts:32-41, app/events/page.tsx:39-45, prisma/schema.prisma:220, src/server/events-cursor.ts:32-40. | Observed (probe): PASS: probe confirmed Index Scan Backward on UsageEvent_occurredAt_idx discarded >400,000 rows (465,416 observed in psql) and touched >50,000 buffers (78,658 observed). | Falsification (confirmed -> P1): Falsification attempts failed; S5-R1-01 is confirmed at P1. Both the cited raw query and the exact SQL emitted by Prisma for EventsPage (app/events/page.tsx:39-45 -> src/server/events-cursor.ts:32-41) lack an upper-bound predicate on occurredAt and a (userId, occurredAt, id) index (prisma/schema.pri | Sequential probe run: s5-r1-data-ops.probe.test.ts: passed (9 passed), falsify-s5-r1-01-events-cursor.probe.test.ts: passed (1 passed), s2-r1-read-path.probe.test.ts: passed (10 passed), falsify-s2-r1-03-events-cursor.probe.test.ts: passed (1 passed)",
+      "steps_to_reproduce": "Trigger path: GET /events?cursor=<iso>_<id> (EventsPage -> eventsCursorWhere) ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s5-r1-data-ops.probe.test.ts -t \"S5-R1-01\""
+    },
+    {
+      "feature_id": "B-18",
+      "result": "FAIL",
+      "evidence": "[P1] (S5-R1-02) UsageEvent/QuotaSnapshot index bloat (163 MB redundant) paired with full scans on summary/model hot paths | Locations: prisma/schema.prisma:219-230, prisma/schema.prisma:251-252, prisma/migrations/20260517300000_add_range_groupby_indexes/migration.sql:8-11, src/server/summaries.ts:127, src/server/summaries.ts:586-598, src/server/summaries.ts:968-980. | Observed (probe): PASS: confirmed 14 UsageEvent indexes (6 redundant >140 MB), superseded QuotaSnapshot index, Seq Scan on fallbackFromModel, and Seq Scan + Disk Sort on getDailyCost. | Falsification (confirmed -> P1): All core claims of S5-R1-02 hold at HEAD against the source code and seeded 503k-row PostgreSQL database: UsageEvent has 14 B-tree indexes (403 MB vs 417 MB table) including 6 redundant/pre-multi-tenant indexes (156.5 MB / ~149 MiB) with zero codebase queries filtering occurredAt without userId, Quo | Sequential probe run: s5-r1-data-ops.probe.test.ts: passed (9 passed)",
+      "steps_to_reproduce": "Trigger path: POST /api/usage/events/batch (writes) and GET / or /models/[model] (reads) ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s5-r1-data-ops.probe.test.ts -t \"S5-R1-02\""
+    },
+    {
+      "feature_id": "B-19",
+      "result": "FAIL",
+      "evidence": "[P1] (S6a-R1-03) Per-batch writeQueue(remaining) causes quadratic O(N^2/25) synchronous queue.jsonl rewrites during backfill/drain | Locations: src/cli/agent.ts:69-71, src/cli/index.ts:62-64, src/cli/sync.ts:27, src/cli/sync.ts:92-117, src/cli/collect.ts:72-75. | Observed (probe): PASS (reproduces S6a-R1-03): 250 events (10 batches) triggered 10 full `writeQueue` rewrites totaling >4x the initial queue byte size. | Falsification (confirmed -> P1): The finding holds at P1. Both `runOnce()` (`src/cli/agent.ts:69-71`) and `tokenizer sync` (`src/cli/index.ts:62-64`) invoke `syncEvents` (`src/cli/sync.ts:92-117`) with `onBatchSynced: ({ remaining }) => writeQueue(remaining)`. Because `BATCH_SIZE = 25` and `writeQueue` (`src/cli/collect.ts:72-75`)  | Sequential probe run: s6a-r1-sync-queue-and-fetch.probe.test.ts: passed (5 passed), falsify-s6a-r1-03.probe.test.ts: passed (1 passed)",
+      "steps_to_reproduce": "Trigger path: `runOnce` / `tokenizer sync` -> `syncEvents` -> `onBatchSynced` -> `writeQueue` ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s6a-r1-sync-queue-and-fetch.probe.test.ts"
+    },
+    {
+      "feature_id": "B-20",
+      "result": "FAIL",
+      "evidence": "[P1] (S6b-R1-02) readJsonlFile and JSONL parsers materialize entire multi-hundred-MB files in RAM and re-parse full history on every append | Locations: src/parsers/jsonl.ts:16-45, src/parsers/claude.ts:163-213, src/parsers/codex.ts:43-116, src/parsers/antigravity.ts:209-284, src/parsers/cursor.ts:75-157, src/parsers/grok-build.ts:231-325, src/parsers/kimicode.ts:75-120. | Observed (probe): PASS (reproduces S6b-R1-02): [S6b-R1-02] claude 1-line append on 200.3MB file: elapsed=667.7ms, heapDelta=372.8MB, rssDelta=681.5MB, rss=816.9MB; cursor 1-line append on 120.1MB file: elapsed=220.4ms, totalLinesMaterialized=57901. | Falsification (confirmed -> P1): Unable to falsify S6b-R1-02. All 6 JSONL parsers call readJsonlFile (whole-file readFileSync + eager UTF-8 string decoding for all historical lines) on every append regardless of emitAfter > 0. Three parsers (cursor, grok-build, kimicode) discard all prefix lines immediately after materialization, a | Sequential probe run: s6b-r1-jsonl-memory.probe.test.ts: passed (1 passed), falsify-s6b-r1-02-jsonl-memory.probe.test.ts: passed (1 passed)",
+      "steps_to_reproduce": "Trigger path: tokenizer agent daemon tick -> runOnce() -> collectEvents() -> parseClaudeUsage/parseCodexUsage/parseAntigravityUsage/parseCursorUsage/parseGrokBuildUsage/parseKimiCodeUsage ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s6b-r1-jsonl-memory.probe.test.ts"
+    },
+    {
+      "feature_id": "B-21",
+      "result": "FAIL",
+      "evidence": "[P1] (S2-R1-01) GET /api/events negative `take` bypasses the 500-row cap and returns oldest rows | Locations: app/api/events/route.ts:10-16. | Observed (probe): PASS (bug reproduced): `?take=-1000` returned 550 events (>500 cap) and `?take=-2` returned `[cap-...-1, cap-...-0]` (oldest 2 events). | Falsification (confirmed -> P1): Confirmed at HEAD (7927e8e / efa13f5). app/api/events/route.ts:10-16 applies only Math.min(..., 500) and Number.isFinite(...) with no lower bound, so any authenticated user passing negative `take` bypasses the 500-row cap, fetches up to all of their UsageEvent rows (including `rawJson` and joined `p | Sequential probe run: s2-r1-read-path.probe.test.ts: passed (10 passed)",
+      "steps_to_reproduce": "Trigger path: GET /api/events?take=-100000 ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s2-r1-read-path.probe.test.ts"
+    },
+    {
+      "feature_id": "B-22",
+      "result": "FAIL",
+      "evidence": "[P1] (S5-R1-03, S3-R1-02) mode-intents POST omits retrySerializableTransaction and retry helper lacks backoff/jitter (unhandled P2034 500s) | Locations: app/api/harness/mode-intents/route.ts:215-240, src/server/serializable-transaction.ts:1-24. | Observed (probe): PASS: both S5-R1-03 (modeIntentsPOST unhandled P2034) and S5-R1-03b (retrySerializableTransaction exhaustion) passed. | Falsification (confirmed -> P1): Both defects in S5-R1-03 hold at P1 severity under independent falsification against real route handlers and live PostgreSQL without artificial transaction sleeps: (1) POST /api/harness/mode-intents omits retrySerializableTransaction and P2034 handling, causing unhandled P2034 rejections (HTTP 500)  | Sequential probe run: s5-r1-data-ops.probe.test.ts: passed (9 passed), falsify-S5-R1-03.probe.test.ts: passed (2 passed), s3-r1-control-plane-races.probe.test.ts: passed (5 passed), falsify-s3-r1-02-mode-intent-race.probe.test.ts: passed (3 passed)",
+      "steps_to_reproduce": "Trigger path: POST /api/harness/mode-intents concurrently with /api/harness/mode-intents/relay or /api/harness/report, or concurrent device sync ticks ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s5-r1-data-ops.probe.test.ts -t \"S5-R1-03\""
+    },
+    {
+      "feature_id": "B-23",
+      "result": "FAIL",
+      "evidence": "[P1] (S6a-R2-03) Top-level unguarded new ProxyAgent() in fetch.ts crashes entire tokenizer CLI on scheme-less or whitespace proxy env vars | Locations: src/cli/fetch.ts:27-28, src/cli/proxy-env.ts:66-76, src/cli/index.ts:13-16. | Observed (probe): reproduces S6a-R2-03 passed: dynamic import of @/cli/fetch rejected with Invalid URL for both HTTPS_PROXY=\"127.0.0.1:7890\" and HTTPS_PROXY=\"   \". | Falsification (confirmed -> P1): Adversarial falsification failed to disprove S6a-R2-03. The defect is real in product code at HEAD and is not caused by Node version drift, missing prisma generate, or test isolation issues (undici@7.25.0 ProxyAgent synchronously invokes `new URL(opts)` in its constructor). Because src/cli/index.ts  | Sequential probe run: s6a-r2-cli-daemon.probe.test.ts: passed (5 passed), falsify-s6a-r2-03.probe.test.ts: passed (3 passed)",
+      "steps_to_reproduce": "Trigger path: Any `tokenizer` CLI invocation -> src/cli/index.ts static import -> agent.ts -> sync.ts -> fetch.ts top-level evaluation ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s6a-r2-cli-daemon.probe.test.ts"
+    },
+    {
+      "feature_id": "B-24",
+      "result": "FAIL",
+      "evidence": "[P1] (S3-R2-01) POST /api/harness/report preserves decisionSig on re-raised relayed gate when consumedAt is null, allowing stale Ed25519 approval replay | Locations: app/api/harness/report/route.ts:714-752, app/api/harness/decisions/route.ts:32-57, src/server/harness-sign.ts:16-23, src/cli/harness.ts:558-595. | Observed (probe): 2 passed (2): reproduces S3-R2-01 passed, confirming old decisionSig is preserved on re-raised gate and re-delivered with valid Ed25519 verification. | Falsification (confirmed -> P1): Adversarial falsification failed to disprove S3-R2-01; the defect and its P1 severity are confirmed end-to-end. Re-raising a gate with the same gateId and a newer raised_at is an explicitly supported lifecycle path (app/api/harness/report/route.ts:729), and pending-gate.schema.json only recommends ( | Sequential probe run: s3-r2-gate-lifecycle.probe.test.ts: passed (2 passed), falsify-s3-r2-01.probe.test.ts: passed (1 passed)",
+      "steps_to_reproduce": "Trigger path: POST /api/harness/report -> GET /api/harness/decisions -> applyHarnessDecisions ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run --no-file-parallelism tests/evaluator/backend-review/s3-r2-gate-lifecycle.probe.test.ts"
+    },
+    {
+      "feature_id": "B-25",
+      "result": "FAIL",
+      "evidence": "[P1] (S4-R1-04) Unsanitized UsageEvent.model breaks batch detection on NUL byte, pollutes global ModelPrice, and enables LLM prompt injection & lookup storm | Locations: src/server/ingest.ts:199, src/server/pricing/detect.ts:60-85, src/shared/model-pricing.ts:125-136, src/server/pricing/lookup.ts:56-87, src/server/pricing/llm-fallback.ts:25-39. | Observed (probe): PASS (reproduces S4-R1-04): ingestRes.inserted=2, newModelKeys=[], validNewModel absent from ModelPrice; prompt-injection string persisted to ModelPrice and sent raw to LLM endpoint. | Falsification (confirmed -> P1): All three components of S4-R1-04 are directly reproducible at HEAD via the public device ingest endpoint POST /api/usage/events/batch using a non-admin (`role: \"user\"`) device token. There is no environment false positive or impossible precondition. While downstream safeguards prevent the LLM prompt | Sequential probe run: s4-r1-pricing-pipeline.probe.test.ts: passed (6 passed), falsify-s4-r1-04.probe.test.ts: passed (2 passed)",
+      "steps_to_reproduce": "Trigger path: POST /api/usage/events/batch -> ingestUsageEvents() -> detectAndTrackUnpricedModels() -> maybeTriggerPriceLookup() -> runPriceLookups() ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s4-r1-pricing-pipeline.probe.test.ts"
+    },
+    {
+      "feature_id": "B-26",
+      "result": "FAIL",
+      "evidence": "[P2] (S1-R1-03) correctStaleDuplicates regresses final billing rows on intra-batch duplicates and non-monotonic uploads | Locations: src/server/ingest.ts:188-191, src/server/ingest.ts:280-356, src/cli/sync.ts:63-72. | Observed (probe): Passed reproduces S1-R1-03: intra-batch final row downgraded from 500->5 outputTokens; cross-batch row downgraded from 800->12 outputTokens | Falsification (downgraded -> P2): The server-side defects in src/server/ingest.ts are real, but the claimed P1 high-probability CLI trigger is partially falsified: (1) Claim (1) attributes intra-batch duplicate inversion to src/cli/sync.ts sorting newestFirst, yet every standard CLI caller (runOnce in src/cli/agent.ts:57 and collect | Sequential probe run: s1-r1-write-path.probe.test.ts: passed (11 passed), falsify-s1-r1-03.probe.test.ts: passed (2 passed)",
+      "steps_to_reproduce": "Trigger path: POST /api/usage/events/batch -> ingestUsageEvents -> createMany(skipDuplicates) -> correctStaleDuplicates ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s1-r1-write-path.probe.test.ts"
+    },
+    {
+      "feature_id": "B-27",
+      "result": "FAIL",
+      "evidence": "[P2] (S1-R2-01) ensureProject adoption fallback overwrites an existing repository's repoKey and name when a workspacePath is reused | Locations: src/server/ingest.ts:78-92, prisma/schema.prisma:98-99. | Observed (probe): PASS (reproduces S1-R2-01 passed in 908ms run; 2/2 tests passed) | Sequential probe run: s1-r2-ingest-edge-cases.probe.test.ts: passed (2 passed)",
+      "steps_to_reproduce": "Trigger path: POST /api/usage/events/batch -> ingestUsageEvents -> ensureProject ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s1-r2-ingest-edge-cases.probe.test.ts"
+    },
+    {
+      "feature_id": "B-28",
+      "result": "FAIL",
+      "evidence": "[P2] (S2-R1-02) getProjectSummary(\"gitOnly\") post-filters after `take: 40`, dropping git projects when >40 local projects have higher usage | Locations: src/server/summaries.ts:732-746, src/server/summaries.ts:786-787. | Observed (probe): PASS (bug reproduced): `getProjectSummary(USER_ID, \"all\", \"gitOnly\")` returned `[]` with 41 local projects and 1 git project present. | Falsification (downgraded -> P2): The defect in `src/server/summaries.ts:731-746, 786-787` is real and reproduces as claimed (and is not a test-environment false positive), but its stated P1 severity is inflated relative to the batch rubric (`P1` = high-probability wrong results / hot-path full scan degradation; `P2` = edge-case bug | Sequential probe run: s2-r1-read-path.probe.test.ts: passed (10 passed)",
+      "steps_to_reproduce": "Trigger path: app/page.tsx:401 (`/?gitOnly=1`) -> getProjectSummary(tenantId, range, \"gitOnly\") ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s2-r1-read-path.probe.test.ts"
+    },
+    {
+      "feature_id": "B-29",
+      "result": "FAIL",
+      "evidence": "[P2] (S2-R1-06) getSummaryImpl omits `projectId: null` events from `unknownProjectTokens` / `unknownProjectBillable` | Locations: src/server/summaries.ts:121, src/server/summaries.ts:166-167. | Observed (probe): PASS (bug reproduced): `summary.totalTokens === 1800` while `summary.unknownProjectTokens === 600` (missing the 1200-token `projectId: null` event). | Falsification (downgraded -> P2): The bug is real and cannot be refuted: `getSummaryImpl` (`src/server/summaries.ts:121, 166-167`) filters `unknownProject` with `project: { name: \"Unknown Project\" }`, which forces `j1.id IS NOT NULL` and excludes `UsageEvent` rows with `projectId IS NULL`, while `getProjectSummaryImpl`, `getDeviceDe | Sequential probe run: s2-r1-read-path.probe.test.ts: passed (10 passed), falsify-s2-r1-06.probe.test.ts: passed (2 passed)",
+      "steps_to_reproduce": "Trigger path: app/page.tsx:86, 205-211; app/api/summary/route.ts:11 ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s2-r1-read-path.probe.test.ts"
+    },
+    {
+      "feature_id": "B-30",
+      "result": "FAIL",
+      "evidence": "[P2] (S2-R1-08) buildPhaseIntervals reverses same-millisecond transitions loaded in desc order | Locations: src/server/harness-cost.ts:88, app/projects/[id]/page.tsx:46, src/server/harness-detail.ts:85. | Observed (probe): PASS (bug reproduced): `intervals.at(-1)` returned `{ batch: \"BL-OLD\", phase: \"done\", openEnded: false }` instead of `BL-NEW/planning`. | Falsification (downgraded -> P2): The defect is real and end-to-end reproducible: `src/server/harness-detail.ts:85` and `app/projects/[id]/page.tsx:46` load `HarnessTransition` in `[{ observedAt: \"desc\" }, { id: \"desc\" }]` order, while `buildPhaseIntervals` (`src/server/harness-cost.ts:88`) sorts only by `observedAt` ascending and p | Sequential probe run: s2-r1-read-path.probe.test.ts: passed (10 passed), falsify-S2-R1-08.probe.test.ts: passed (2 passed)",
+      "steps_to_reproduce": "Trigger path: app/projects/[id]/page.tsx:89, app/harness/[id]/page.tsx:50 -> getBatchCost -> buildPhaseIntervals ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s2-r1-read-path.probe.test.ts"
+    },
+    {
+      "feature_id": "B-31",
+      "result": "FAIL",
+      "evidence": "[P2] (S2-R1-10) getBreakdown null-vs-\"unknown\" key collision, half-open toMs bucket boundary off-by-one, and /api/quota/latest 307 redirect | Locations: src/server/summaries.ts:595, src/server/summaries.ts:1068, src/server/summaries.ts:1083, src/server/time-buckets.ts:121, app/api/quota/latest/route.ts:8. | Observed (probe): PASS (bug reproduced): `getBreakdown(USER_UNK_ID, \"model\")` returned 2 rows with `name === \"unknown\"`, and `getDailyForModel(..., Dec 1, Dec 8)` included `\"2026-12-08\"`. | Sequential probe run: s2-r1-read-path.probe.test.ts: passed (10 passed)",
+      "steps_to_reproduce": "Trigger path: app/page.tsx:531, app/models/[model]/page.tsx:69, app/api/quota/latest/route.ts:8 ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s2-r1-read-path.probe.test.ts"
+    },
+    {
+      "feature_id": "B-32",
+      "result": "FAIL",
+      "evidence": "[P2] (S2-R2-01, S5-R2-01) isValidIanaTimezone accepts ICU legacy aliases rejected by PostgreSQL and ISO offsets with inverted POSIX signs, causing 500 crashes or 16-hour bucket shifts across all daily charts | Locations: src/server/timezone.ts:7-15, src/server/timezone.ts:17-19, src/server/timezone.ts:38-44, src/server/summaries.ts:588, src/server/summaries.ts:635, src/server/summaries.ts:684, src/server/summaries.ts:919, src/server/summaries.ts:970, src/server/summaries.ts:1020, app/api/me/timezone/route.ts:14-17, app/api/usage/events/batch/route.ts:20, app/api/devices/heartbeat/route.ts:190, src/server/summaries.ts:887-896. | Observed (probe): PASS (reproduced): getDailySummary/getDailyCost/getDailyBySource/getDailyByDevice/getDailyForDevice/getDailyForModel threw 'Code: 22023. Message: ERROR: time zone \"Asia/Calcutta\" not recognized'; +08:00 produced localDateRange=['2026-12-07'] vs Postgres date='2026-12-06'. | Falsification (downgraded -> P2): The P1 headline claim (\"100% permanent HTTP 500 crash on /, /devices, /devices/[id], and /models/[model] for any user in India, Vietnam, Ukraine, Argentina, Nepal, Myanmar... absent from PostgreSQL 16 pg_timezone_names (Alpine/Debian tzdata without tzdata-legacy)\") is false for the production and st | Sequential probe run: s2-r2-read-edge-cases.probe.test.ts: passed (5 passed), falsify-s2-r2-01.probe.test.ts: passed (2 passed), s5-r2-data-ops.probe.test.ts: passed (3 passed)",
+      "steps_to_reproduce": "Trigger path: app/_components/timezone-reporter.tsx:11-13 -> PATCH /api/me/timezone (or src/cli/sync.ts:77,173 -> POST /api/usage/events/batch | POST /api/devices/heartbeat) -> updateUserTimezoneIfValid -> GET / | /devices | /devices/[id] | /models/[model] -> src/server/summaries.ts AT TIME ZONE ${timezone} ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s2-r2-read-edge-cases.probe.test.ts"
+    },
+    {
+      "feature_id": "B-33",
+      "result": "FAIL",
+      "evidence": "[P2] (S2-R2-04) Daily chart queries drop up to 1 hour of the first displayed day across DST Fall Back when viewed in local 23:00-23:59 | Locations: src/server/summaries.ts:631-632, src/server/summaries.ts:650, src/server/summaries.ts:680-681, src/server/summaries.ts:718, src/server/summaries.ts:914-915, src/server/summaries.ts:935, src/server/summaries.ts:965-966, src/server/summaries.ts:995, src/server/summaries.ts:1015-1016, src/server/summaries.ts:1036. | Observed (probe): PASS (reproduced): getDailySummary[0].totalTokens === 0, getDailyCost[0].cost === 0, getDailyForDevice[0].totalTokens === 0 for '2026-10-30' despite event at 2026-10-30 00:15 PDT. | Sequential probe run: s2-r2-read-edge-cases.probe.test.ts: passed (5 passed)",
+      "steps_to_reproduce": "Trigger path: GET / | GET /devices | GET /devices/[id] -> getDailySummary / getDailyCost / getDailyBySource / getDailyByDevice / getDailyForDevice ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s2-r2-read-edge-cases.probe.test.ts"
+    },
+    {
+      "feature_id": "B-34",
+      "result": "FAIL",
+      "evidence": "[P2] (S2-R2-05) ModelDetailPage double-decodes params.model (500 on '%') and wallClockToUtc throws RangeError on boundary dates | Locations: app/models/[model]/page.tsx:42-43, app/_components/model-link.tsx:19, src/server/time-buckets.ts:70-80. | Observed (probe): PASS (reproduced): decodeURIComponent(decodeURIComponent(encodeURIComponent('foo%bar'))) threw URIError; wallClockToUtc('+275760-09-13T00:00', 'America/Los_Angeles') threw RangeError. | Sequential probe run: s2-r2-read-edge-cases.probe.test.ts: passed (5 passed)",
+      "steps_to_reproduce": "Trigger path: GET /models/foo%25bar or GET /models/claude-opus-4-8?from=%2B275760-09-13T00:00&to=%2B275760-09-13T12:00 ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s2-r2-read-edge-cases.probe.test.ts"
+    },
+    {
+      "feature_id": "B-35",
+      "result": "FAIL",
+      "evidence": "[P2] (S3-R1-03) Dispatch UsageEvent materialization misses projectId backfill (dropping batch cost) and can overflow INT4 totalTokens | Locations: app/api/harness/report/route.ts:492-495, app/api/harness/report/route.ts:861-897, src/server/harness-cost.ts:190-192, src/server/harness-mode-intent-api.ts:1080-1135. | Observed (probe): PASSED (4/4): S3-R1-03a got totalComputeTokens=0 with projectId=null; S3-R1-03b threw INT4 ConversionError on 2500000000 | Sequential probe run: s3-r1-report-amplification.probe.test.ts: passed (4 passed)",
+      "steps_to_reproduce": "Trigger path: POST /api/harness/report -> dispatch usage materialization -> getBatchCost ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s3-r1-report-amplification.probe.test.ts"
+    },
+    {
+      "feature_id": "B-36",
+      "result": "FAIL",
+      "evidence": "[P2] (S3-R1-04) POST /api/devices/heartbeat overwrites Device metadata on rejected stale daemons and crashes on unvalidated fields | Locations: app/api/devices/heartbeat/route.ts:58-62, app/api/devices/heartbeat/route.ts:145-170. | Observed (probe): PASSED (5/5): S3-R1-04 verified stale overwrite of name/hostname/platform/metadata and unhandled Prisma crash on queueDepth=1e20 / NUL hostname | Sequential probe run: s3-r1-control-plane-races.probe.test.ts: passed (5 passed)",
+      "steps_to_reproduce": "Trigger path: POST /api/devices/heartbeat ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s3-r1-control-plane-races.probe.test.ts"
+    },
+    {
+      "feature_id": "B-37",
+      "result": "FAIL",
+      "evidence": "[P2] (S3-R1-05) POST /api/harness/gates throws TypeError 500 on non-string id/note and lacks note/body size limits | Locations: app/api/harness/gates/route.ts:63-91. | Observed (probe): PASSED (5/5): S3-R1-05 caught TypeError on non-string id and persisted 200,000-char decisionNote | Sequential probe run: s3-r1-control-plane-races.probe.test.ts: passed (5 passed)",
+      "steps_to_reproduce": "Trigger path: POST /api/harness/gates ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s3-r1-control-plane-races.probe.test.ts"
+    },
+    {
+      "feature_id": "B-38",
+      "result": "FAIL",
+      "evidence": "[P2] (S3-R2-03) Mode-intent relay expires staged rows before pre-expiry applied ACKs, omits expiry check on staged ACKs, and diverges from report on applied transitions | Locations: app/api/harness/mode-intents/relay/route.ts:32-40, app/api/harness/mode-intents/relay/route.ts:131-162, src/server/harness-mode-intent-api.ts:31, src/server/harness-mode-intent-api.ts:686-690. | Observed (probe): 3 passed (3): S3-R2-03 and S3-R2-03b probes passed, reproducing all three state-machine inconsistencies. | Sequential probe run: s3-r2-mode-intent-relay.probe.test.ts: passed (3 passed)",
+      "steps_to_reproduce": "Trigger path: GET /api/harness/mode-intents/relay -> POST /api/harness/mode-intents/relay / POST /api/harness/report ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run --no-file-parallelism tests/evaluator/backend-review/s3-r2-mode-intent-relay.probe.test.ts"
+    },
+    {
+      "feature_id": "B-39",
+      "result": "FAIL",
+      "evidence": "[P2] (S3-R2-04) POST /api/harness/mode-intents reads HarnessProject outside its Serializable transaction (TOCTOU) and fails on whitespace user.name | Locations: app/api/harness/mode-intents/route.ts:114-125, app/api/harness/mode-intents/route.ts:175-178, app/api/harness/mode-intents/route.ts:215-240, app/api/harness/gates/route.ts:88. | Observed (probe): 3 passed (3): reproduces S3-R2-04 passed, confirming stale HEAD_A commit after concurrent HEAD_B report and 409 invalid_identity on whitespace name. | Sequential probe run: s3-r2-mode-intent-relay.probe.test.ts: passed (3 passed)",
+      "steps_to_reproduce": "Trigger path: POST /api/harness/mode-intents (concurrent with POST /api/harness/report) ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run --no-file-parallelism tests/evaluator/backend-review/s3-r2-mode-intent-relay.probe.test.ts"
+    },
+    {
+      "feature_id": "B-40",
+      "result": "FAIL",
+      "evidence": "[P2] (S3-R3-02) POST /api/harness/report rejects documented autonomy.last_halt.at field and empty nullable strings with HTTP 400 | Locations: app/api/harness/report/route.ts:110-114, app/api/harness/report/route.ts:292-299, src/server/harness-mode-intent-api.ts:194-203, src/cli/harness.ts:264. | Observed (probe): Passed (3/3 tests, 476ms): `reproduces S3-R3-02` observed HTTP 400 `unknown_field` for `state.lastHalt.at` and HTTP 400 `invalid_string` for `state.signoff: \"\"`. | Sequential probe run: s3-r3-dispatch-collision-and-report-bounds.probe.test.ts: passed (3 passed)",
+      "steps_to_reproduce": "Trigger path: Agent buildReport -> POST /api/harness/report when progress.json contains `autonomy.last_halt.at` or empty string on nullable fields ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s3-r3-dispatch-collision-and-report-bounds.probe.test.ts"
+    },
+    {
+      "feature_id": "B-41",
+      "result": "FAIL",
+      "evidence": "[P2] (S3-R3-03) readBoundedJson 5,000-node limit rejects valid 256KB POST /api/harness/report payloads within schema array caps | Locations: src/server/harness-mode-intent-api.ts:74-112, app/api/harness/report/route.ts:486. | Observed (probe): Passed (3/3 tests, 476ms): `reproduces S3-R3-03` confirmed payload size < 256KB and HTTP 400 `payload_too_complex`. | Sequential probe run: s3-r3-dispatch-collision-and-report-bounds.probe.test.ts: passed (3 passed)",
+      "steps_to_reproduce": "Trigger path: POST /api/harness/report -> readBoundedJson(request, HARNESS_REPORT_MAX_BYTES) -> assertJsonBounds ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s3-r3-dispatch-collision-and-report-bounds.probe.test.ts"
+    },
+    {
+      "feature_id": "B-42",
+      "result": "FAIL",
+      "evidence": "[P2] (S4-R1-03) Empty/whitespace price strings coerce to $0 in perMillion and LLM fallback, triggering auto_applied $0 billing | Locations: src/server/pricing/sources.ts:17-21,39-46,70-77, src/server/pricing/llm-fallback.ts:53-61. | Observed (probe): PASS (reproduces S4-R1-03): classifyStructuredCandidates returned status='auto_applied' with cacheRead=0/cacheWrite=0; lookupPriceViaLLM returned input=0, output=0, cacheRead=0, cacheWrite=1. | Falsification (downgraded -> P2): The underlying numeric-coercion bug is real, so it is not refuted, but P1 (high-probability wrong results) is overstated and downgrades to P2 (edge-case / input-validation robustness bug): (1) Contrary to the description, `perMillion()` in `src/server/pricing/sources.ts:18` already rejects booleans, | Sequential probe run: s4-r1-pricing-pipeline.probe.test.ts: passed (6 passed), falsify-s4-r1-03.probe.test.ts: passed (3 passed)",
+      "steps_to_reproduce": "Trigger path: runPriceLookups() via POST /api/usage/events/batch, POST /api/admin/pricing/scan, or POST /api/admin/pricing/review (relookup) ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s4-r1-pricing-pipeline.probe.test.ts"
+    },
+    {
+      "feature_id": "B-43",
+      "result": "FAIL",
+      "evidence": "[P2] (S4-R1-06) Missing upper-bound validation against Decimal(14, 8) causes numeric field overflow on ModelPrice writes | Locations: prisma/schema.prisma:283-286, src/server/pricing/review.ts:14-33, src/server/pricing/sources.ts:17-21, src/server/pricing/llm-fallback.ts:53-61, app/api/admin/pricing/review/route.ts:43-50. | Observed (probe): PASS (reproduces S4-R1-06): reviewPost rejected with PostgresError code 22003 'numeric field overflow'. | Sequential probe run: s4-r1-pricing-pipeline.probe.test.ts: passed (6 passed)",
+      "steps_to_reproduce": "Trigger path: POST /api/admin/pricing/review (action='edit') and runPriceLookups() ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s4-r1-pricing-pipeline.probe.test.ts"
+    },
+    {
+      "feature_id": "B-44",
+      "result": "FAIL",
+      "evidence": "[P2] (S4-R1-09) PATCH /api/me/timezone calls page-level requireSession() redirect instead of returning 401 JSON | Locations: app/api/me/timezone/route.ts:12, src/server/auth-session.ts:26-32, app/admin-shell.tsx:53. | Observed (probe): PASS (reproduces S4-R1-09): PATCH /api/me/timezone rejected with NEXT_REDIRECT:/login and called redirect('/login'). | Sequential probe run: s4-r1-auth-admin.probe.test.ts: passed (3 passed)",
+      "steps_to_reproduce": "Trigger path: PATCH /api/me/timezone (unauthenticated) ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s4-r1-auth-admin.probe.test.ts"
+    },
+    {
+      "feature_id": "B-45",
+      "result": "FAIL",
+      "evidence": "[P2] (S4-R2-01, S2-R2-03) Prototype-key model names ('constructor' / '__proto__') bypass pricing detection, drop DB overrides, and poison tenant cost totals to NaN | Locations: src/server/pricing/detect.ts:34, src/server/pricing/detect.ts:68, src/server/model-prices.ts:23-43, src/shared/model-pricing.ts:162, src/shared/model-pricing.ts:182, src/shared/model-pricing.ts:204, src/shared/model-pricing.ts:224-228, src/server/summaries.ts:74, src/server/summaries.ts:92-93, src/server/summaries.ts:198-199, src/server/summaries.ts:304-327, src/server/summaries.ts:708-711, src/server/summaries.ts:756-757, src/server/summaries.ts:834-846, src/server/summaries.ts:992-993, src/server/summaries.ts:1075-1076. | Observed (probe): 1 passed (1) in 612ms: `reproduces S4-R2-01: prototype-key model ('constructor' / '__proto__') skips detection, drops __proto__ in loadEffectivePrices, and poisons cost totals to NaN` passed against scratch Postgres; skipped cleanly (1 skipped) when BACKEND_REVIEW_DB_URL is unset. | Sequential probe run: s4-r2-edge-cases.probe.test.ts: passed (1 passed), s2-r2-read-edge-cases.probe.test.ts: passed (5 passed)",
+      "steps_to_reproduce": "Trigger path: POST /api/usage/events/batch (ingestUsageEvents -> detectAndTrackUnpricedModels) followed by any cost read path (getSummary / getDeviceSummary / getProjectSummary / getDailyCost / getBreakdown -> getEffectivePrices -> sumCostAcrossModels -> estimateCost) ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s4-r2-edge-cases.probe.test.ts"
+    },
+    {
+      "feature_id": "B-46",
+      "result": "FAIL",
+      "evidence": "[P2] (S4-R3-01) normalizePrice and pricing review edit silently coerce invalid/negative/NaN cache tiers to base input instead of rejecting with 400 | Locations: src/server/pricing/review.ts:14-33, app/admin/pricing/pricing-actions.tsx:47, app/admin/pricing/pricing-actions.tsx:70-75, app/api/admin/pricing/review/route.ts:35-39. | Observed (probe): ✓ tests/evaluator/backend-review/s4-r3-auth-enroll-pricing.probe.test.ts (2) -> ✓ reproduces S4-R3-01: normalizePrice and review edit silently coerce invalid/negative/NaN cache tiers to base input (2 passed, 353ms) | Sequential probe run: s4-r3-auth-enroll-pricing.probe.test.ts: passed (2 passed)",
+      "steps_to_reproduce": "Trigger path: POST /api/admin/pricing/review (action: \"edit\") <- app/admin/pricing/pricing-actions.tsx (Save button) ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s4-r3-auth-enroll-pricing.probe.test.ts"
+    },
+    {
+      "feature_id": "B-47",
+      "result": "FAIL",
+      "evidence": "[P2] (S4-R3-02) POST /api/admin/pricing/review lacks optimistic concurrency fencing, allowing approve vs relookup race to create an approved row with null prices | Locations: app/api/admin/pricing/review/route.ts:29-50, app/admin/pricing/page.tsx:38-40. | Observed (probe): ✓ tests/evaluator/backend-review/s4-r3-auth-enroll-pricing.probe.test.ts (2) -> ✓ reproduces S4-R3-02: concurrent approve vs relookup on /api/admin/pricing/review produces an approved row with null prices (2 passed, 353ms) | Sequential probe run: s4-r3-auth-enroll-pricing.probe.test.ts: passed (2 passed)",
+      "steps_to_reproduce": "Trigger path: POST /api/admin/pricing/review (concurrent approve + relookup) ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s4-r3-auth-enroll-pricing.probe.test.ts"
+    },
+    {
+      "feature_id": "B-48",
+      "result": "FAIL",
+      "evidence": "[P2] (S5-R1-04) cleanup-claude-legacy crashes with P2002 on null-sessionId stable rows and scans full UsageEvent table | Locations: app/api/admin/cleanup-claude-legacy/route.ts:14-55, src/server/cleanup.ts:19-54. | Observed (probe): PASS: cleanupClaudeLegacyPOST rejected with { code: \"P2002\" } and EXPLAIN confirmed Parallel Seq Scan on UsageEvent. | Sequential probe run: s5-r1-data-ops.probe.test.ts: passed (9 passed)",
+      "steps_to_reproduce": "Trigger path: POST /api/admin/cleanup-claude-legacy (dryRun: false) ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s5-r1-data-ops.probe.test.ts -t \"S5-R1-04\""
+    },
+    {
+      "feature_id": "B-49",
+      "result": "FAIL",
+      "evidence": "[P2] (S5-R3-01) $queryRaw queries compare UsageEvent.occurredAt (timestamp without time zone) against timestamptz without pinning PostgreSQL TimeZone=UTC, shifting windows under non-UTC DB sessions | Locations: prisma/schema.prisma:210, src/server/db.ts:1-11, docker-compose.yml:2-16, docker-compose.yml:38, src/server/harness-cost.ts:196, src/server/harness-cost.ts:216-217, src/server/summaries.ts:595, src/server/summaries.ts:642, src/server/summaries.ts:692, src/server/summaries.ts:926, src/server/summaries.ts:977, src/server/summaries.ts:1024. | Observed (probe): PASS (defect reproduced): ormUtc=41, rawUtc=41, ormShanghai=41, summariesRawShanghai=33, harnessCostRawShanghai=33, fixedShanghai=41 (1 file passed, 2 tests passed in 611ms). | Sequential probe run: s5-r3-tz-and-cleanup.probe.test.ts: passed (2 passed)",
+      "steps_to_reproduce": "Trigger path: GET / (daily charts), GET /api/summary/daily, /models/[model], /devices/[id], /harness/[id] (overview batch cost), /projects/[id] (linked harness batch costs) ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s5-r3-tz-and-cleanup.probe.test.ts"
+    },
+    {
+      "feature_id": "B-50",
+      "result": "FAIL",
+      "evidence": "[P2] (S6a-R1-09) reportHarnessState posts redundant applied mode-intent ACK every tick forever and degrades on 404 | Locations: src/cli/harness.ts:216-227, src/cli/harness.ts:363-382. | Observed (probe): PASS (reproduces S6a-R1-09): both consecutive `runHarnessSync` ticks posted `status: \"applied\"` to `/api/harness/mode-intents/relay` and yielded `snapshot.status === \"degraded\"` with `{ operation: \"applied_ack\", project: \"ack-proj\", code: \"http_404\", retryable: false }`. | Sequential probe run: s6a-r1-harness-relay-and-scan.probe.test.ts: passed (3 passed)",
+      "steps_to_reproduce": "Trigger path: `runAgent` / `runOnce` / `tokenizer harness` -> `runHarnessSync` -> `reportHarnessState` ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s6a-r1-harness-relay-and-scan.probe.test.ts"
+    },
+    {
+      "feature_id": "B-51",
+      "result": "FAIL",
+      "evidence": "[P2] (S6a-R2-04) applyHarnessModeIntents silently overwrites duplicate repoKey checkouts instead of rejecting ambiguous targets | Locations: src/cli/harness.ts:425-445, src/cli/harness.ts:485-489, src/cli/harness.ts:546-551. | Observed (probe): reproduces S6a-R2-04 passed: applyHarnessModeIntents staged 0 intents and ACKed failureCode=\"head_mismatch\" because beta-clone overwrote alpha-clone in byRepoKey. | Sequential probe run: s6a-r2-cli-daemon.probe.test.ts: passed (5 passed)",
+      "steps_to_reproduce": "Trigger path: runAgent / runOnce / tokenizer harness -> runHarnessSync -> applyHarnessModeIntents ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s6a-r2-cli-daemon.probe.test.ts"
+    },
+    {
+      "feature_id": "B-52",
+      "result": "FAIL",
+      "evidence": "[P2] (S6a-R2-05) inferProjectName and findWorkspaceFromPath in project.ts mishandle trailing-slash projectRoots and Windows separators | Locations: src/cli/project.ts:4-18. | Observed (probe): reproduces S6a-R2-05 passed: inferProjectName returned full Windows path string and findWorkspaceFromPath returned nestedFile when projectRoots had a trailing slash. | Sequential probe run: s6a-r2-cli-daemon.probe.test.ts: passed (5 passed)",
+      "steps_to_reproduce": "Trigger path: collectEvents -> parsers (claude/codex/opencode/cursor) -> findWorkspaceFromPath / inferProjectName ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s6a-r2-cli-daemon.probe.test.ts"
+    },
+    {
+      "feature_id": "B-53",
+      "result": "FAIL",
+      "evidence": "[P2] (S6a-R3-03) serviceStatus/uninstallService mismanage crontab.tmp and index.ts passes unvalidated NaN/out-of-range intervals to agent and service installers | Locations: src/cli/service.ts:157-206, src/cli/service-cron.ts:20-36, src/cli/index.ts:79-85, src/cli/agent.ts:219-226. | Observed (probe): 2 passed (2): verified stale `crontab.tmp` persistence after `uninstallService`, bogus `serviceStatus` output, redundant `crontab` rewrite, invalid `*/NaN` and `*/120` cron lines, and unrejected `NaN` CLI args entering `runAgent`. | Sequential probe run: s6a-r3-service-cron-and-cli-args.probe.test.ts: passed (2 passed)",
+      "steps_to_reproduce": "Trigger path: tokenizer install-service / uninstall-service / service-status; tokenizer agent --heartbeat-seconds <v> --sync-minutes <v> ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s6a-r3-service-cron-and-cli-args.probe.test.ts"
+    },
+    {
+      "feature_id": "B-54",
+      "result": "FAIL",
+      "evidence": "[P2] (S6a-R3-04) runAgent caches startup config for harness/quota ticks and lacks a single-flight guard on beat() | Locations: src/cli/agent.ts:163, src/cli/agent.ts:179-185, src/cli/agent.ts:219-253. | Observed (probe): 1 passed (1): `maxHeartbeatConcurrent >= 2` and `harnessUrls` / `quota` still used `http://old-server.local` after `configure({ serverUrl: \"http://new-server.local\" })`. | Sequential probe run: s6a-r3-agent-stale-config-and-beat.probe.test.ts: passed (1 passed)",
+      "steps_to_reproduce": "Trigger path: tokenizer agent -> runAgent -> tick() -> beat() / runHarnessSync(config) / runQuotaRefresh(config) ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s6a-r3-agent-stale-config-and-beat.probe.test.ts"
+    },
+    {
+      "feature_id": "B-55",
+      "result": "FAIL",
+      "evidence": "[P2] (S6a-R3-05) stageHarnessModeIntent checks live validation before exactStoredIntent, turning ACK retries of already-staged intents into terminal failures | Locations: src/cli/harness-mode-intents.ts:318-375, src/cli/harness.ts:446-475, src/server/harness-mode-intent-api.ts:686-690. | Observed (probe): 1 passed (1): first call returned `status: \"staged\"`; retry at 00:06Z returned `status: \"failed\"` with `failureCode: \"expired_autonomy\"` while `harness.json` held `intent_retry_1`. | Sequential probe run: s6a-r3-mode-intent-retry-order.probe.test.ts: passed (1 passed)",
+      "steps_to_reproduce": "Trigger path: runHarnessSync -> applyHarnessModeIntents -> stageHarnessModeIntent -> postModeIntentAck ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s6a-r3-mode-intent-retry-order.probe.test.ts"
+    },
+    {
+      "feature_id": "B-56",
+      "result": "FAIL",
+      "evidence": "[P2] (S6b-R1-08) parseAntigravityUsage emits un-normalized timestamps and diverges on duplicate step_index across ticks | Locations: src/parsers/antigravity.ts:154-159, src/parsers/antigravity.ts:199, src/parsers/antigravity.ts:245-265. | Observed (probe): PASS (reproduces S6b-R1-08): occurredAt retained +07:00 offset; cold parse emitted 100 tokens while incremental parse emitted 500 tokens for same sourceEventId. | Sequential probe run: s6b-r1-parsers-correctness.probe.test.ts: passed (5 passed)",
+      "steps_to_reproduce": "Trigger path: tokenizer agent daemon tick -> runOnce() -> collectEvents() -> parseAntigravityUsage() ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s6b-r1-parsers-correctness.probe.test.ts"
+    },
+    {
+      "feature_id": "B-57",
+      "result": "FAIL",
+      "evidence": "[P2] (S6b-R2-01) parseCursorUsage and parseGrokBuildUsage skip prefix lines before populating seenEventIds, diverging on duplicate IDs across ticks | Locations: src/parsers/cursor.ts:90-91, src/parsers/cursor.ts:116-124, src/parsers/grok-build.ts:250-251, src/parsers/grok-build.ts:298-300. | Observed (probe): PASS (reproduces S6b-R2-01): cold parse keeps first row (20 / 15), incremental parse emits second row (999 / 888) with same sourceEventId | Sequential probe run: s6b-r2-parsers.probe.test.ts: passed (2 passed)",
+      "steps_to_reproduce": "Trigger path: agent tick / tokenizer run -> collectEvents() -> parseCursorUsage() / parseGrokBuildUsage() -> POST /api/usage/events/batch -> correctStaleDuplicates() ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s6b-r2-parsers.probe.test.ts"
+    },
+    {
+      "feature_id": "B-58",
+      "result": "FAIL",
+      "evidence": "[P2] (S6b-R3-01) Grok Build and Cursor parsers, diagnostics, hook logger, and singleton quota providers ignore process.env overrides because env defaults to undefined | Locations: src/parsers/grok-build.ts:52-55, src/parsers/grok-build.ts:209-215, src/parsers/grok-build.ts:352-356, src/quota/grok-build.ts:112-119, src/quota/grok-build.ts:273-279, src/quota/grok-build.ts:338, src/parsers/cursor.ts:59-65, src/parsers/cursor.ts:161-190, src/quota/cursor.ts:72-100, src/quota/cursor.ts:311-320, src/quota/cursor.ts:385, src/cli/collect.ts:56, src/cli/collect.ts:61, src/cli/index.ts:120, src/cli/index.ts:125, src/cli/index.ts:147, src/cli/cursor-hook.ts:19-25, src/cli/cursor-hook.ts:59-68. | Observed (probe): Passed (3/3): `reproduces S6b-R3-01` verified `parseGrokBuildUsage`, `diagnoseGrokBuild`, `parseCursorUsage`, `diagnoseCursor`, `recordCursorHookPayload`, `grokBuildProvider.isConfigured()`, and `cursorProvider.isConfigured()` all ignore `process.env` overrides. | Sequential probe run: s6b-r3-parsers-and-quota.probe.test.ts: passed (3 passed)",
+      "steps_to_reproduce": "Trigger path: `tokenizer run` / `tokenizer agent` (`collectEvents` -> `parseGrokBuildUsage`/`parseCursorUsage`; `runQuotaRefresh` -> `grokBuildProvider`/`cursorProvider`), `tokenizer diagnose`, and `tokenizer cursor-hook`. ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s6b-r3-parsers-and-quota.probe.test.ts"
+    },
+    {
+      "feature_id": "B-59",
+      "result": "FAIL",
+      "evidence": "[P2] (S6b-R3-02) codexChatgptProvider treats empty access_token as configured and accepts empty/overlong account_id without fallback or cap | Locations: src/quota/codex-chatgpt.ts:35-48, src/quota/codex-chatgpt.ts:71, src/quota/auth-file.ts:28-36. | Observed (probe): Passed (3/3): `reproduces S6b-R3-02` confirmed `isConfigured() === true` with `access_token: \"\"` followed by `no_auth`, `accountKey === \"\"` on empty `data.account_id`, and 300-char uncapped `accountKey`. | Sequential probe run: s6b-r3-parsers-and-quota.probe.test.ts: passed (3 passed)",
+      "steps_to_reproduce": "Trigger path: `runQuotaRefresh` -> `runConfiguredProviders` -> `codexChatgptProvider.isConfigured()` / `codexChatgptProvider.fetch()`. ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s6b-r3-parsers-and-quota.probe.test.ts"
+    },
+    {
+      "feature_id": "B-60",
+      "result": "FAIL",
+      "evidence": "[P2] (S6b-R3-04) antigravityProvider resolves agy.cmd on Windows but spawns via execFile without shell/cmd.exe, failing with EINVAL on modern Node | Locations: src/quota/antigravity.ts:121, src/quota/antigravity.ts:198-201. | Observed (static): Confirmed `resolveAgyBinary` selects `\"agy.cmd\"` on `win32` while `createAntigravityProvider` calls `execFileAsync(bin, [\"usage\", \"--json\"], { timeout, maxBuffer })` without `shell: true` or `cmd.exe /c`.",
+      "steps_to_reproduce": "Trigger path: Windows agent `runQuotaRefresh` -> `antigravityProvider.fetch()` when `agy.cmd` is on `PATH`. ; Run: Static inspection of `src/quota/antigravity.ts:121,198-201` (Windows `execFile` CVE-2024-27980 `.cmd` `EINVAL` cannot be executed directly on macOS host)."
+    },
+    {
+      "feature_id": "B-61",
+      "result": "FAIL",
+      "evidence": "[P2] (S5-R1-08) Append-only operational/auth tables lack retention cleanup and loadCurrentBatchTransitions is unbounded | Locations: prisma/schema.prisma:63-80, prisma/schema.prisma:139-176, prisma/schema.prisma:357-541, src/server/harness-cost.ts:335-348. | Observed (probe): PASS: confirmed unbounded loadCurrentBatchTransitions and absence of retention cleanup. | Sequential probe run: s5-r1-data-ops.probe.test.ts: passed (9 passed)",
+      "steps_to_reproduce": "Trigger path: Long-running production operation (harness report / login / enrollment) and loadCurrentBatchTransitions ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s5-r1-data-ops.probe.test.ts -t \"S5-R1-08\""
+    },
+    {
+      "feature_id": "B-62",
+      "result": "FAIL",
+      "evidence": "[P2] (S1-R1-05) Hot ingest path executes serial per-project upserts and redundant User/Device writes on every batch | Locations: src/server/auth.ts:40-49, app/api/usage/events/batch/route.ts:20, src/server/timezone.ts:38-44, src/server/ingest.ts:113-165. | Observed (probe): Passed reproduces S1-R1-05: 19 SQL statements captured for 1 duplicate 25-event/10-project batch (1 User UPDATE, 1 Device upsert, 1 DeviceToken UPDATE, 10 Project queries, 1 Auth Device SELECT) | Sequential probe run: s1-r1-query-count.probe.test.ts: passed (1 passed)",
+      "steps_to_reproduce": "Trigger path: POST /api/usage/events/batch -> authenticateDeviceToken / updateUserTimezoneIfValid / ingestUsageEvents ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s1-r1-query-count.probe.test.ts"
+    },
+    {
+      "feature_id": "B-63",
+      "result": "FAIL",
+      "evidence": "[P2] (S2-R1-09) getDeviceSummary loses totalTokens-desc sort, getProjectDetail byModel is unsorted, 404s run detail scans, and /api/projects is unbounded | Locations: src/server/summaries.ts:201-205, src/server/summaries.ts:807-812, app/projects/[id]/page.tsx:26-59, app/devices/[id]/page.tsx:86-90, app/api/projects/route.ts:9-12. | Observed (probe): PASS (bug reproduced): `idxA < idxB` in `getDeviceSummary` even though `devB` has 100x more tokens than `devA`. | Sequential probe run: s2-r1-read-path.probe.test.ts: passed (10 passed)",
+      "steps_to_reproduce": "Trigger path: app/page.tsx:402, app/devices/page.tsx:148, app/projects/[id]/page.tsx:29, app/api/projects/route.ts:9 ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s2-r1-read-path.probe.test.ts"
+    },
+    {
+      "feature_id": "B-64",
+      "result": "FAIL",
+      "evidence": "[P2] (S2-R2-06) app/page.tsx Suspense siblings trigger duplicate concurrent unstable_cache misses without React.cache(), and /api/summary fragments cache keys by omitting defaults | Locations: src/server/summaries.ts:99, src/server/summaries.ts:175, src/server/summaries.ts:697, src/server/summaries.ts:729, src/server/summaries.ts:982, src/server/summaries.ts:1065, src/server/summaries.ts:1121-1128, app/page.tsx:283, app/page.tsx:344, app/page.tsx:359, app/page.tsx:509-510, app/api/summary/route.ts:11-16, src/server/model-prices.ts:49-51. | Observed (static): Confirmed unstable-cache.js skips caching when isNestedUnstableCache=true (lines 132,141-143), lacks in-flight cold-miss dedup (lines 203-213), and keys on JSON.stringify(args) (line 82); app/page.tsx invokes getDailySummary, getDailyCost, getDailyBySource twice each concurrently across Suspense sections.",
+      "steps_to_reproduce": "Trigger path: GET / (app/page.tsx) on cold cache or after revalidateTag(MODEL_PRICES_CACHE_TAG), and GET /api/summary (app/api/summary/route.ts) ; Run: rg -n \"getDailySummary|getDailyCost|getDailyBySource\" app/page.tsx src/server/summaries.ts && sed -n '131,213p' node_modules/next/dist/server/web/spec-extension/unstable-cache.js"
+    },
+    {
+      "feature_id": "B-65",
+      "result": "FAIL",
+      "evidence": "[P2] (S3-R1-01) POST /api/harness/report executes 157 sequential queries and rewrites 50 unchanged dispatchRuns inside Serializable Device-locked transaction | Locations: app/api/harness/report/route.ts:499-526, app/api/harness/report/route.ts:611-615, app/api/harness/report/route.ts:753-763, app/api/harness/report/route.ts:798-899, src/cli/harness-dispatch.ts:444-487. | Observed (probe): PASSED (4/4): [S3-R1-01 probe] { queryCount: 157, elapsedMs: 121.6, rewrittenRuns: 50 } | Falsification (downgraded -> P2): The write amplification and 157 sequential Prisma operations inside a Serializable Device-locked transaction are real (`app/api/harness/report/route.ts:499-526,611-615,753-763,798-899`, `src/cli/harness-dispatch.ts:444-487`), rewriting 50 unchanged `HarnessDispatchRun` rows (`changedDispatchXmins: 5 | Sequential probe run: s3-r1-report-amplification.probe.test.ts: passed (4 passed), falsify-s3-r1-01-check.probe.test.ts: passed (2 passed)",
+      "steps_to_reproduce": "Trigger path: POST /api/harness/report (60s agent sync tick) ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s3-r1-report-amplification.probe.test.ts"
+    },
+    {
+      "feature_id": "B-66",
+      "result": "FAIL",
+      "evidence": "[P2] (S4-R1-01) Full-table Parallel Seq Scan on UsageEvent in getPricingQueue and pricing/scan (unused _sum) | Locations: src/server/pricing/queue.ts:50-57, app/api/admin/pricing/scan/route.ts:24-31, app/admin/pricing/page.tsx:38, app/admin/pricing/pricing-actions.tsx:40,150. | Observed (explain): getPricingQueue groupBy: Parallel Seq Scan on \"UsageEvent\", Buffers: shared hit=13703 read=39673 (53,376), Execution Time: 248.394 ms. scan groupBy: Parallel Seq Scan, Buffers: shared hit=13799 read=39577 (53,376), Execution Time: 57.597 ms. SELECT DISTINCT \"model\": Parallel Index Only Scan using \"UsageEvent_model_idx\", Heap Fetches: 0, Buffers: shared hit=146 read=396 (542), Execution Time: 23.803 ms. | Falsification (downgraded -> P2): The technical defect is real and verified: getPricingQueue() runs an uncached global UsageEvent groupBy with SUM() on every /admin/pricing render and router.refresh() (~347 ms, 53,368 heap pages / 417 MB Parallel Seq Scan on 503k rows), and POST /api/admin/pricing/scan passes an unused _sum: { total | Sequential probe run: falsify-s4-r1-01-pricing-scan.probe.test.ts: passed (2 passed)",
+      "steps_to_reproduce": "Trigger path: GET /admin/pricing (via getPricingQueue) and POST /api/admin/pricing/scan ; Run: DOCKER_HOST=unix:///Users/yixingzhou/.colima/tokenizer-homepage-repair-20261025/docker.sock docker exec backend-review-pg psql -U review -d backend_review -c 'EXPLAIN (ANALYZE, BUFFERS) SELECT \"model\", SUM(\"totalTokens\"), SUM(\"inputTokens\"), SUM(\"cachedInputTokens\"), SUM(\"outputTokens\") FROM \"UsageEvent\" GROUP BY \"model\"; EXPLAIN (ANALYZE, BUFFERS) SELECT \"model\", SUM(\"totalTokens\") FROM \"UsageEvent\" GROUP BY \"model\"; EXPLAIN (ANALYZE, BUFFERS) SELECT DISTINCT \"model\" FROM \"UsageEvent\";'"
+    },
+    {
+      "feature_id": "B-67",
+      "result": "FAIL",
+      "evidence": "[P2] (S4-R1-07) Unbounded UsageEvent full scans and unchunked $transaction in POST /api/admin/cleanup-claude-legacy | Locations: app/api/admin/cleanup-claude-legacy/route.ts:9,14-27,46-54, src/server/cleanup.ts:19-64. | Observed (explain): Parallel Seq Scan on \"UsageEvent\", Buffers: shared hit=13879 read=39481 (53,360 blocks per query), Execution Time: 37.955 ms.",
+      "steps_to_reproduce": "Trigger path: POST /api/admin/cleanup-claude-legacy ; Run: DOCKER_HOST=unix:///Users/yixingzhou/.colima/tokenizer-homepage-repair-20261025/docker.sock docker exec backend-review-pg psql -U review -d backend_review -c 'EXPLAIN (ANALYZE, BUFFERS) SELECT id, \"deviceId\", \"sessionId\", \"totalTokens\", \"sourceEventId\" FROM \"UsageEvent\" WHERE source = '\\''claude-code'\\'' AND \"sourceEventId\" LIKE '\\''claude:%'\\'';'"
+    },
+    {
+      "feature_id": "B-68",
+      "result": "FAIL",
+      "evidence": "[P2] (S5-R1-05) UsageEvent.rawJson unpruned bloat and unprojected SELECT * over-fetching across read paths | Locations: prisma/schema.prisma:211, src/server/ingest.ts:253-256, app/events/page.tsx:39-45, app/api/events/route.ts:11-17, src/server/summaries.ts:255, src/server/summaries.ts:413, src/server/summaries.ts:800. | Observed (probe): PASS: confirmed >100 MB rawJson in UsageEvent and missing select projection across all 5 findMany sites. | Sequential probe run: s5-r1-data-ops.probe.test.ts: passed (9 passed)",
+      "steps_to_reproduce": "Trigger path: GET /events, GET /api/events, /devices/[id], /models/[model], /projects/[id] ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s5-r1-data-ops.probe.test.ts -t \"S5-R1-05\""
+    },
+    {
+      "feature_id": "B-69",
+      "result": "FAIL",
+      "evidence": "[P2] (S5-R1-06) Unindexed SET NULL foreign keys (QuotaSnapshot.capturedBy, HarnessProject.projectId) cause full Seq Scan on delete | Locations: prisma/schema.prisma:245-250, prisma/schema.prisma:316, prisma/schema.prisma:341. | Observed (probe): PASS: EXPLAIN DELETE confirmed QuotaSnapshot_capturedBy_fkey trigger and pg_indexes confirmed both FK columns are unindexed. | Sequential probe run: s5-r1-data-ops.probe.test.ts: passed (9 passed)",
+      "steps_to_reproduce": "Trigger path: DELETE FROM \"Device\" or DELETE FROM \"Project\" (including User cascade deletes) ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s5-r1-data-ops.probe.test.ts -t \"S5-R1-06\""
+    },
+    {
+      "feature_id": "B-70",
+      "result": "FAIL",
+      "evidence": "[P2] (S6a-R1-08) Redundant per-tick harness scanning reads all run-meta files, spawns 50+ git cat-file calls, and invokes tool-catalog up to 3x per repo | Locations: src/cli/harness.ts:215, src/cli/harness.ts:273, src/cli/harness.ts:279, src/cli/harness.ts:332, src/cli/harness.ts:425, src/cli/harness.ts:537, src/cli/harness.ts:640, src/cli/harness-modes.ts:190, src/cli/harness-modes.ts:417, src/cli/harness-mode-intents.ts:226, src/cli/harness-mode-intents.ts:493, src/cli/harness-mode-intents.ts:515, src/cli/harness-mode-intents.ts:551, src/cli/harness-dispatch.ts:391, src/cli/harness-dispatch.ts:460-485. | Observed (probe): PASS (reproduces S6a-R1-08): `.agents-registry.json` read >=4 times, 60/60 `run-meta-*.json` files opened, and 50 `git cat-file -t` spawns executed per `buildReport()` call (100 over 2 calls). | Sequential probe run: s6a-r1-harness-relay-and-scan.probe.test.ts: passed (3 passed)",
+      "steps_to_reproduce": "Trigger path: `runAgent` (`tick` -> `runHarnessSync`) / `tokenizer harness` -> `reportHarnessState` -> `buildReport` ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s6a-r1-harness-relay-and-scan.probe.test.ts"
+    },
+    {
+      "feature_id": "B-71",
+      "result": "FAIL",
+      "evidence": "[P2] (S6b-R1-06) runConfiguredProviders executes quota providers sequentially, accumulating up to 45s timeout latency | Locations: src/quota/registry.ts:23-47, src/quota/run.ts:15, src/cli/agent.ts:94. | Observed (probe): PASS (reproduces S6b-R1-06): strictly sequential start/end order and elapsedMs >= 210ms for 4 x 60ms providers. | Sequential probe run: s6b-r1-quota.probe.test.ts: passed (3 passed)",
+      "steps_to_reproduce": "Trigger path: tokenizer agent daemon tick / runOnce() -> runQuotaRefresh() -> runConfiguredProviders() ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s6b-r1-quota.probe.test.ts"
+    },
+    {
+      "feature_id": "B-72",
+      "result": "FAIL",
+      "evidence": "[P2] (S1-R1-02) POST /api/usage/events/batch throws 500 on invalid JSON and enforces no payload or event-count limits | Locations: app/api/usage/events/batch/route.ts:14-18, src/server/ingest.ts:17-26, src/server/ingest.ts:172-179. | Observed (probe): Passed reproduces S1-R1-02: invalid JSON rejected with SyntaxError; 500-event batch accepted with status 200 | Sequential probe run: s1-r1-write-path.probe.test.ts: passed (11 passed)",
+      "steps_to_reproduce": "Trigger path: POST /api/usage/events/batch ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s1-r1-write-path.probe.test.ts"
+    },
+    {
+      "feature_id": "B-73",
+      "result": "FAIL",
+      "evidence": "[P2] (S1-R2-02) ingestUsageEvents commits Device.lastSyncAt before batch ingestion succeeds and ensureDevice lacks monotonic reporter guards | Locations: src/server/ingest.ts:113-143, src/server/ingest.ts:172-191, app/api/usage/events/batch/route.ts:22, app/devices/[id]/page.tsx:147. | Observed (probe): PASS (reproduces S1-R2-02 passed in 908ms run; 2/2 tests passed) | Sequential probe run: s1-r2-ingest-edge-cases.probe.test.ts: passed (2 passed)",
+      "steps_to_reproduce": "Trigger path: POST /api/usage/events/batch -> ingestUsageEvents -> ensureDevice ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s1-r2-ingest-edge-cases.probe.test.ts"
+    },
+    {
+      "feature_id": "B-74",
+      "result": "FAIL",
+      "evidence": "[P2] (S3-R1-06) Harness API string validators allow U+0000 NUL bytes, causing unhandled Postgres 22021 errors on report ingestion | Locations: src/server/harness-mode-intent-api.ts:138-145, src/server/harness-mode-intent-api.ts:194-227, app/api/harness/report/route.ts:486. | Observed (probe): PASSED (4/4): S3-R1-06 triggered PostgresError 22021 invalid byte sequence 0x00 inside prisma.harnessProject.upsert | Sequential probe run: s3-r1-report-amplification.probe.test.ts: passed (4 passed)",
+      "steps_to_reproduce": "Trigger path: POST /api/harness/report ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s3-r1-report-amplification.probe.test.ts"
+    },
+    {
+      "feature_id": "B-75",
+      "result": "FAIL",
+      "evidence": "[P2] (S3-R1-07) GET /api/harness/mode-intents/relay can exceed Agent's 64KB MAX_RELAY_BYTES while already marking intents relayed | Locations: app/api/harness/mode-intents/relay/route.ts:42-75, src/cli/harness-mode-intents.ts:20, src/cli/harness-mode-intents.ts:136-144. | Observed (probe): PASSED (5/5): S3-R1-07 verified >64KB relay response, 50/50 rows flipped to relayed, and parseModeIntentRelayResponse threw relay_response_too_large | Sequential probe run: s3-r1-control-plane-races.probe.test.ts: passed (5 passed)",
+      "steps_to_reproduce": "Trigger path: GET /api/harness/mode-intents/relay -> Agent applyHarnessModeIntents ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s3-r1-control-plane-races.probe.test.ts"
+    },
+    {
+      "feature_id": "B-76",
+      "result": "FAIL",
+      "evidence": "[P2] (S3-R1-08) notifyPendingGate silently swallows Resend errors without logging and blocks report responses up to 8s on failure | Locations: src/server/harness-gate-notify.ts:104-129, app/api/harness/report/route.ts:913-920. | Observed (probe): PASSED (5/5): S3-R1-08 verified HTTP 500 swallowed with 0 console.error/warn calls and notifiedAt reset to null | Sequential probe run: s3-r1-control-plane-races.probe.test.ts: passed (5 passed)",
+      "steps_to_reproduce": "Trigger path: POST /api/harness/report -> notifyPendingGate ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s3-r1-control-plane-races.probe.test.ts"
+    },
+    {
+      "feature_id": "B-77",
+      "result": "FAIL",
+      "evidence": "[P2] (S3-R2-02) POST /api/harness/report never consumes relayed gate G1 when replaced by gate G2, causing perpetual gate_mismatch loop | Locations: app/api/harness/report/route.ts:713-763, app/api/harness/decisions/route.ts:32-42, src/cli/harness.ts:578-581. | Observed (probe): 2 passed (2): reproduces S3-R2-02 passed, confirming gate-1 remains consumedAt=null and is still returned by GET /api/harness/decisions after gate-2 is reported. | Sequential probe run: s3-r2-gate-lifecycle.probe.test.ts: passed (2 passed)",
+      "steps_to_reproduce": "Trigger path: POST /api/harness/report (with new gate.id) -> GET /api/harness/decisions ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run --no-file-parallelism tests/evaluator/backend-review/s3-r2-gate-lifecycle.probe.test.ts"
+    },
+    {
+      "feature_id": "B-78",
+      "result": "FAIL",
+      "evidence": "[P2] (S4-R1-05) Pricing lookup lacks concurrency deduplication and updatedAt fencing against stale overwrites | Locations: src/server/pricing/lookup.ts:22-56,68-113, src/server/pricing/trigger.ts:18-26, app/api/admin/pricing/review/route.ts:56-59. | Observed (probe): PASS (reproduces S4-R1-05): catalogFetchCount=4, llmCallCount=2, and stale lookup 1 overwrote post-relookup ModelPrice row to input=1.23. | Sequential probe run: s4-r1-pricing-pipeline.probe.test.ts: passed (6 passed)",
+      "steps_to_reproduce": "Trigger path: Concurrent POST /api/usage/events/batch, POST /api/admin/pricing/scan, and POST /api/admin/pricing/review (relookup) ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s4-r1-pricing-pipeline.probe.test.ts"
+    },
+    {
+      "feature_id": "B-79",
+      "result": "FAIL",
+      "evidence": "[P2] (S4-R1-08) Malformed JSON / field types cause unhandled 500s in enroll/admin routes, and admin/login omits Secure cookie flag behind TLS proxy | Locations: app/api/devices/enroll/route.ts:17-31, app/api/admin/login/route.ts:9-21, app/api/admin/enrollment-tokens/route.ts:20-23, app/api/admin/pricing/review/route.ts:22-25, app/api/admin/pricing/scan/route.ts:20-21, app/api/admin/cleanup-claude-legacy/route.ts:11-12. | Observed (probe): PASS (reproduces S4-R1-08a and S4-R1-08b): all malformed JSON/type calls rejected with TypeError/Prisma error instead of 400/401; proxied https login set secure=false. | Sequential probe run: s4-r1-auth-admin.probe.test.ts: passed (3 passed)",
+      "steps_to_reproduce": "Trigger path: POST /api/devices/enroll, POST /api/admin/login, POST /api/admin/enrollment-tokens, POST /api/admin/pricing/review, POST /api/admin/pricing/scan, POST /api/admin/cleanup-claude-legacy ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s4-r1-auth-admin.probe.test.ts"
+    },
+    {
+      "feature_id": "B-80",
+      "result": "FAIL",
+      "evidence": "[P2] (S5-R1-07) Live deploy migrations lack CONCURRENTLY and lock_timeout on large-table indexes and multi-table FK alters | Locations: .github/workflows/deploy-vps.yml:196, .github/workflows/deploy-vps.yml:231-245, docker-compose.yml:17-27, prisma/migrations/20260517300000_add_range_groupby_indexes/migration.sql:8-11, prisma/migrations/20260810120000_align_fk_referential_actions/migration.sql:1-60, prisma/migrations/20260810130000_add_quota_account_index/migration.sql:2-3. | Observed (probe): PASS: confirmed non-CONCURRENTLY indexes on UsageEvent/QuotaSnapshot and 10-table FK lock chain without lock_timeout. | Sequential probe run: s5-r1-data-ops.probe.test.ts: passed (9 passed)",
+      "steps_to_reproduce": "Trigger path: .github/workflows/deploy-vps.yml deploy job (`docker compose run --rm migrate` while live `app` serves traffic) ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s5-r1-data-ops.probe.test.ts -t \"S5-R1-07\""
+    },
+    {
+      "feature_id": "B-81",
+      "result": "FAIL",
+      "evidence": "[P2] (S5-R2-02) Serializable transactions omit maxWait/timeout options and retrySerializableTransaction ignores P2028, turning Device-lock queuing into unhandled 500s at 5s | Locations: src/server/serializable-transaction.ts:1-24, app/api/harness/report/route.ts:499-905, app/api/devices/heartbeat/route.ts:113-184, app/api/devices/enroll/route.ts:26-94, src/server/harness-relay-identity.ts:132-183. | Observed (probe): `reproduces S5-R2-02` passed: both `retrySerializableTransaction` and `heartbeatPost` rejected with `code: \"P2028\"` at ~5194-5196ms while blocked on a `Device` row lock. | Sequential probe run: s5-r2-data-ops.probe.test.ts: passed (3 passed)",
+      "steps_to_reproduce": "Trigger path: Concurrent POST /api/harness/report + POST /api/devices/heartbeat + GET /api/harness/decisions + GET|POST /api/harness/mode-intents/relay on the same deviceId ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s5-r2-data-ops.probe.test.ts"
+    },
+    {
+      "feature_id": "B-82",
+      "result": "FAIL",
+      "evidence": "[P2] (S5-R2-03) docker-compose and deploy-vps omit PostgreSQL shm_size (64MB /dev/shm), query/idle-tx timeouts, app healthcheck, and deploy rollback | Locations: docker-compose.yml:1-16, docker-compose.yml:29-62, .github/workflows/deploy-vps.yml:231-246, src/server/db.ts:1-11. | Observed (probe): `reproduces S5-R2-03` passed: verified missing `shm_size`/timeouts/`healthcheck`/rollback/`$disconnect` in repo configs and live `pg_settings` (`dynamic_shared_memory_type=posix`, `maintenance_work_mem=65536`, `statement_timeout=0`, `idle_in_transaction_session_timeout=0`), plus `postgres:16-alpine` default `64.0M` `/dev/shm`. | Sequential probe run: s5-r2-data-ops.probe.test.ts: passed (3 passed)",
+      "steps_to_reproduce": "Trigger path: Production Docker Compose runtime (VACUUM ANALYZE / parallel queries / slow queries) and .github/workflows/deploy-vps.yml deploy job ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s5-r2-data-ops.probe.test.ts"
+    },
+    {
+      "feature_id": "B-83",
+      "result": "FAIL",
+      "evidence": "[P2] (S6a-R1-05) agentFetch shares one AbortSignal.timeout across proxy and direct attempts, breaking timeout fallback | Locations: src/cli/fetch.ts:45-63, src/cli/sync.ts:86, src/cli/sync.ts:175, src/cli/harness.ts:311, src/cli/harness.ts:353, src/cli/harness.ts:419, src/cli/harness.ts:529, src/cli/enroll.ts:37. | Observed (probe): PASS (reproduces S6a-R1-05): `observedAbortedStates` was `[false, true]`, `agentFetch` rejected, and `preferred` remained `\"proxy\"`. | Sequential probe run: s6a-r1-sync-queue-and-fetch.probe.test.ts: passed (5 passed)",
+      "steps_to_reproduce": "Trigger path: `agentFetch` called from `sync.ts` / `harness.ts` / `src/quota/sync.ts` with `AbortSignal.timeout(...)` ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s6a-r1-sync-queue-and-fetch.probe.test.ts"
+    },
+    {
+      "feature_id": "B-84",
+      "result": "FAIL",
+      "evidence": "[P2] (S6a-R1-06) syncBatchWithRetry retries non-retryable 4xx responses and blocks older batches behind poison-pill events | Locations: src/cli/sync.ts:42-51, src/cli/sync.ts:74-90, src/cli/sync.ts:92-117. | Observed (probe): PASS (reproduces S6a-R1-06): `fetchMock` was called 3 times on HTTP 413 and threw before syncing the 25 valid older events in batch 1. | Sequential probe run: s6a-r1-sync-queue-and-fetch.probe.test.ts: passed (5 passed)",
+      "steps_to_reproduce": "Trigger path: `runOnce` / `tokenizer sync` -> `syncEvents` -> `syncBatchWithRetry` -> `postBatch` ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s6a-r1-sync-queue-and-fetch.probe.test.ts"
+    },
+    {
+      "feature_id": "B-85",
+      "result": "FAIL",
+      "evidence": "[P2] (S6a-R1-07) runHeartbeat unconditionally clears state.json.lastError on success, erasing active sync error diagnostics | Locations: src/cli/agent.ts:108, src/cli/agent.ts:121, src/cli/agent.ts:179-185, src/cli/agent.ts:219-222, src/cli/sync.ts:139-143. | Observed (probe): PASS (reproduces S6a-R1-07): after `runOnce()` failed with 500 and `runHeartbeat()` succeeded, `readDiagnostics().lastSyncStatus` was `\"failed\"` and `lastError` was `null`. | Sequential probe run: s6a-r1-sync-queue-and-fetch.probe.test.ts: passed (5 passed)",
+      "steps_to_reproduce": "Trigger path: `runAgent` -> `tick` -> `beat()` (`runHeartbeat`) after `sync()` (`runOnce`) failure ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s6a-r1-sync-queue-and-fetch.probe.test.ts"
+    },
+    {
+      "feature_id": "B-86",
+      "result": "FAIL",
+      "evidence": "[P2] (S6a-R2-02) readQueue crashes permanently on whitespace/corrupt JSONL lines and runOnce leaves it outside try/catch so daemon sync fails silently | Locations: src/cli/sync.ts:11-17, src/cli/agent.ts:54-68, src/cli/agent.ts:167-176. | Observed (probe): reproduces S6a-R2-02 passed: readQueue() and runOnce() threw SyntaxError on `\"   \\n\"`, state.json remained `{ lastSyncStatus: \"success\", lastError: null }`, and agent.log was not created. | Falsification (downgraded -> P2): Both underlying code defects are real and verified, but the finding is downgraded from P1 to P2 under the audit severity rubric (`P1 = high-probability wrong results / races, or clear degradation with data growth`; `P2 = edge-case bugs, moderate waste, robustness/observability gaps`). All writers to | Sequential probe run: s6a-r2-cli-daemon.probe.test.ts: passed (5 passed), falsify-s6a-r2-02-queue-runonce.probe.test.ts: passed (3 passed)",
+      "steps_to_reproduce": "Trigger path: runAgent -> sync() -> runOnce() -> readQueue() (also tokenizer sync / collect / status) ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s6a-r2-cli-daemon.probe.test.ts"
+    },
+    {
+      "feature_id": "B-87",
+      "result": "FAIL",
+      "evidence": "[P2] (S6b-R1-05) Uncaught SQLite open in parseOpenCodeUsage and unguarded file reads crash entire collectEvents pipeline | Locations: src/parsers/opencode.ts:92-99, src/parsers/claude.ts:91, src/parsers/claude.ts:151-163, src/parsers/codex.ts:20, src/parsers/codex.ts:42-43, src/parsers/kimicode.ts:16, src/parsers/kimicode.ts:74-75, src/cli/collect.ts:25-64. | Observed (probe): PASS (reproduces S6b-R1-05): parseOpenCodeUsage threw uncaught instead of returning warnings. | Falsification (downgraded -> P2): The underlying missing try/catch guards (opencode.ts:92 before try/catch, unguarded readdirSync/statSync/readJsonlFile in claude.ts/codex.ts/kimicode.ts, and no per-parser try/catch in collect.ts:25-64) are real and can abort collectEvents/runOnce, discarding events from other sources. However, the  | Sequential probe run: s6b-r1-parsers-correctness.probe.test.ts: passed (5 passed), falsify-s6b-r1-05-parsers.probe.test.ts: passed (3 passed)",
+      "steps_to_reproduce": "Trigger path: tokenizer agent daemon tick -> runOnce() -> collectEvents() -> parseOpenCodeUsage() ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s6b-r1-parsers-correctness.probe.test.ts"
+    },
+    {
+      "feature_id": "B-88",
+      "result": "FAIL",
+      "evidence": "[P2] (S6b-R2-02) Uncaught RangeError in parseGrokBuildUsage (resolveTimestamp) on out-of-range numeric timestamps crashes collectEvents | Locations: src/parsers/grok-build.ts:139-154, src/parsers/grok-build.ts:255-273. | Observed (probe): PASS (reproduces S6b-R2-02): parseGrokBuildUsage throws uncaught RangeError on nanosecond agentTimestampMs | Sequential probe run: s6b-r2-parsers.probe.test.ts: passed (2 passed)",
+      "steps_to_reproduce": "Trigger path: agent tick / tokenizer run / tokenizer collect -> collectEvents() -> parseGrokBuildUsage() ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s6b-r2-parsers.probe.test.ts"
+    },
+    {
+      "feature_id": "B-89",
+      "result": "FAIL",
+      "evidence": "[P2] (S1-R1-06) ingestUsageEvents lacks post-auth revokedAt re-check before mutating Device and inserting UsageEvents | Locations: src/server/ingest.ts:141-142, app/api/usage/events/batch/route.ts:11-22, app/api/devices/heartbeat/route.ts:129-133. | Observed (probe): Passed reproduces S1-R1-06: revoked token inserted=1 event and mutated lastUsedAt/Device.name | Sequential probe run: s1-r1-write-path.probe.test.ts: passed (11 passed)",
+      "steps_to_reproduce": "Trigger path: POST /api/usage/events/batch -> authenticateDeviceToken -> ingestUsageEvents ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s1-r1-write-path.probe.test.ts"
+    },
+    {
+      "feature_id": "B-90",
+      "result": "FAIL",
+      "evidence": "[P2] (S6a-R3-01) normalizeGitRemote, getGitInfo, and normalizeHarnessRepoKey retain embedded URL userinfo credentials, leaking git tokens to DB and fragmenting repoKey | Locations: src/cli/git.ts:23-32, src/cli/git.ts:45-55, src/cli/harness.ts:158-163, src/shared/harness-mode-intent.ts:299-311. | Observed (probe): 2 passed (2): normalizeGitRemote, normalizeHarnessRepoKey, enrichEventsWithGit, and discoverHarnessRepos all emitted plaintext `ghp_SuperSecretToken123` / `glpat-secret999` credentials in `repoKey` and `gitRemote` and failed to match SSH `repoKey`. | Sequential probe run: s6a-r3-git-remote-credentials.probe.test.ts: passed (2 passed)",
+      "steps_to_reproduce": "Trigger path: collectEvents -> enrichEventsWithGit -> syncEvents (/api/usage/events/batch); runHarnessSync -> discoverHarnessRepos -> reportHarnessState (/api/harness/report) ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s6a-r3-git-remote-credentials.probe.test.ts"
+    },
+    {
+      "feature_id": "B-91",
+      "result": "FAIL",
+      "evidence": "[P2] (S6a-R3-02) writeCredentials publishes deviceToken with default 0o644 permissions before restrictToCurrentUser tightens access | Locations: src/cli/config.ts:118-126, src/cli/atomic-file.ts:49-80. | Observed (probe): 1 passed (1): `observedModeBeforeRestrict` was `0o644` (`0o077` group/other read bits set) on `credentials.json` prior to `restrictToCurrentUser`. | Sequential probe run: s6a-r3-credentials-mode-window.probe.test.ts: passed (1 passed)",
+      "steps_to_reproduce": "Trigger path: tokenizer enroll -> enrollDevice -> writeCredentials ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s6a-r3-credentials-mode-window.probe.test.ts"
+    },
+    {
+      "feature_id": "B-92",
+      "result": "FAIL",
+      "evidence": "[P2] (S6b-R1-07) codexChatgptProvider lacks secret redaction/truncation on errors and unsafe utilization/resetsAt parsing can crash batch sync | Locations: src/quota/codex-chatgpt.ts:63-81, src/quota/codex-chatgpt.ts:140-150, prisma/schema.prisma:239. | Observed (probe): PASS (reproduces S6b-R1-07a & S6b-R1-07b): raw token and >2000-char error leaked with accountKey=null; ISO resets_at triggered RangeError; NaN and 120 utilization emitted unclamped. | Sequential probe run: s6b-r1-quota.probe.test.ts: passed (3 passed)",
+      "steps_to_reproduce": "Trigger path: tokenizer agent daemon tick -> runQuotaRefresh() -> codexChatgptProvider.fetch() -> syncQuotaSnapshots() ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s6b-r1-quota.probe.test.ts"
+    },
+    {
+      "feature_id": "B-93",
+      "result": "FAIL",
+      "evidence": "[P2] (S6b-R2-03) cursorProvider and grokBuildProvider truncate HTTP error bodies before sanitizeMessage, leaking OAuth token prefixes | Locations: src/quota/cursor.ts:45-47, src/quota/cursor.ts:352-357, src/quota/grok-build.ts:81-83, src/quota/grok-build.ts:309-314. | Observed (probe): PASS (reproduces S6b-R2-03): both cursorProvider and grokBuildProvider leak unredacted JWT prefix when token spans 300-char boundary | Sequential probe run: s6b-r2-quota-sanitization.probe.test.ts: passed (1 passed)",
+      "steps_to_reproduce": "Trigger path: agent tick / runOnce() -> runQuotaRefresh() -> runConfiguredProviders() -> cursorProvider.fetch() / grokBuildProvider.fetch() ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s6b-r2-quota-sanitization.probe.test.ts"
+    },
+    {
+      "feature_id": "B-94",
+      "result": "PARTIAL",
+      "evidence": "[P3] (S5-R3-02) selectClaudeLegacyCleanup includes untouched rowsSkippedNoSession tokens in tokensBefore, overstating tokensReclaimed | Locations: src/server/cleanup.ts:27-32, src/server/cleanup.ts:41-53, app/api/admin/cleanup-claude-legacy/route.ts:37-40. | Observed (probe): PASS (defect reproduced): rowsSkippedNoSession=1, toDelete=['evt-dup-1'], tokensBefore=503000, tokensAfterCleanup=2000, tokensReclaimed=501000. | Sequential probe run: s5-r3-tz-and-cleanup.probe.test.ts: passed (2 passed)",
+      "steps_to_reproduce": "Trigger path: POST /api/admin/cleanup-claude-legacy ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s5-r3-tz-and-cleanup.probe.test.ts"
+    },
+    {
+      "feature_id": "B-95",
+      "result": "PARTIAL",
+      "evidence": "[P3] (S6b-R3-03) parseAiderUsage passes history file path instead of dirname(file) to findWorkspaceFromPath, misnaming root-level projects | Locations: src/parsers/aider.ts:93, src/cli/project.ts:9-18. | Observed (probe): Passed (3/3): `reproduces S6b-R3-03` confirmed `workspacePath` is `<projectRoot>/.aider.chat.history.md` and `projectName` is `\".aider.chat.history.md\"`. | Sequential probe run: s6b-r3-parsers-and-quota.probe.test.ts: passed (3 passed)",
+      "steps_to_reproduce": "Trigger path: `collectEvents` -> `parseAiderUsage` -> `parseHistoryFile` on a `.aider.chat.history.md` directly inside a non-git `projectRoot`. ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s6b-r3-parsers-and-quota.probe.test.ts"
+    },
+    {
+      "feature_id": "B-96",
+      "result": "PARTIAL",
+      "evidence": "[P3] (S4-R1-10) ADMIN_TOKEN review/relookup leaves stale reviewedById and manual edit retains stale lookup notes/sourceUrl | Locations: app/api/admin/pricing/review/route.ts:43-50, src/server/pricing/review.ts:53-94. | Observed (probe): PASS (reproduces S4-R1-10): updated.reviewedById remained 'previous-human-admin' after ADMIN_TOKEN relookup. | Sequential probe run: s4-r1-pricing-pipeline.probe.test.ts: passed (6 passed)",
+      "steps_to_reproduce": "Trigger path: POST /api/admin/pricing/review via ADMIN_TOKEN or action='edit' ; Run: BACKEND_REVIEW_DB_URL=postgresql://review:review@127.0.0.1:55460/backend_review DATABASE_URL=postgresql://review:review@127.0.0.1:55460/backend_review npx vitest run tests/evaluator/backend-review/s4-r1-pricing-pipeline.probe.test.ts"
+    },
+    {
+      "feature_id": "B-97",
+      "result": "PARTIAL",
+      "evidence": "[P3] (S5-R1-09) DB pool sizing vs SSR fan-out, unguarded /api/health error message, and unused CollectorState table | Locations: docker-compose.yml:38, src/server/db.ts:1-11, app/api/health/route.ts:13-27, app/page.tsx:82-198, app/projects/[id]/page.tsx:26-91, prisma/schema.prisma:255-268. | Observed (static): Confirmed 0 references to collectorState in src/ and app/, connection_limit=20&pool_timeout=20 in docker-compose.yml:38, and raw error.message returned in app/api/health/route.ts:25.",
+      "steps_to_reproduce": "Trigger path: Concurrent dashboard renders (`/` and `/projects/[id]`) and `GET /api/health` on DB error ; Run: rg -n \"collectorState\" src/ app/ && sed -n '38p' docker-compose.yml && sed -n '20,28p' app/api/health/route.ts"
+    }
+  ]
+}
