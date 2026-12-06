@@ -101,13 +101,14 @@ export const MODEL_PRICES: Record<string, ModelPriceRow> = {
 MODEL_PRICES["mimo-v2.5-pro"] = { input: 1.0, cacheRead: 1.0, cacheWrite: 1.0, output: 3.0 };
 
 const DATE_SUFFIX_RE = /-\d{8}$/;
+const EFFORT_SUFFIX_RE = /-(xhigh|high|medium|low)$/;
 
-// Some providers append a build date to the model string (e.g.
-// claude-haiku-4-5-20251001). The pricing table is keyed without the suffix
-// so user-facing dashboards stay stable across model refreshes.
+// Some providers append a build date (e.g. claude-haiku-4-5-20251001) or an
+// Antigravity reasoning effort tier (-xhigh/-high/-medium/-low). Strip both so
+// variants share one canonical key for pricing lookup while keeping raw event names.
 export function normalizeModelKey(model: string | null | undefined): string | null {
   if (!model) return null;
-  return model.toLowerCase().trim().replace(DATE_SUFFIX_RE, "");
+  return model.toLowerCase().trim().replace(DATE_SUFFIX_RE, "").replace(EFFORT_SUFFIX_RE, "");
 }
 
 export type TokenAggregate = {

@@ -15,6 +15,7 @@ export type TokenizerConfig = {
     opencode: boolean;
     aider: boolean;
     kimicode: boolean;
+    antigravity?: boolean;
   };
 };
 
@@ -32,7 +33,7 @@ export function defaultConfig(): TokenizerConfig {
   return {
     serverUrl: "http://localhost:3000",
     projectRoots: [join(homedir(), "project")],
-    sources: { claude: true, codex: true, opencode: true, aider: true, kimicode: true }
+    sources: { claude: true, codex: true, opencode: true, aider: true, kimicode: true, antigravity: true }
   };
 }
 

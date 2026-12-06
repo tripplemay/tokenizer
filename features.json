@@ -15,7 +15,7 @@
       "title": "CLI 采集与诊断接线、控制台来源展示与推理档位模型归一化",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "UsageSource 与 TokenizerConfig.sources.antigravity（旧配置自动回填 true）接线完成；collectEvents 与 tokenizer diagnose antigravity 可用；DailySourceChart/SourceCardGrid/SourcePill 配置 #0EA5E9/sky 配色；normalizeModelKey 剥离 -(xhigh|high|medium|low)$ 且不破坏既有模型键与定价逻辑。"
     },
     {

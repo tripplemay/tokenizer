@@ -17,7 +17,8 @@ const SOURCE_COLORS: Record<string, string> = {
   codex: "#4318FF",
   opencode: "#01B574",
   aider: "#FFB547",
-  kimicode: "#D946EF"
+  kimicode: "#D946EF",
+  antigravity: "#0EA5E9"
 };
 const FALLBACK_PALETTE = ["#FFB547", "#6AD2FF", "#A3AED0", "#FF5630"];
 

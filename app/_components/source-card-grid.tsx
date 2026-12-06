@@ -17,7 +17,8 @@ const SPARK_COLORS: Record<string, string> = {
   codex: "#4318FF",
   opencode: "#01B574",
   aider: "#FFB547",
-  kimicode: "#D946EF"
+  kimicode: "#D946EF",
+  antigravity: "#0EA5E9"
 };
 
 // 替代 Sources 表格 — 每个 source 一张卡,带:source 徽章 / 计算量 / 成本 /

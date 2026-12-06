@@ -17,6 +17,16 @@ describe("normalizeModelKey", () => {
     expect(normalizeModelKey("claude-opus-4-7")).toBe("claude-opus-4-7");
     expect(normalizeModelKey("gpt-5.5")).toBe("gpt-5.5");
   });
+
+  it("strips Antigravity reasoning effort suffixes without disturbing unrelated models", () => {
+    expect(normalizeModelKey("gemini-4-neon-xhigh")).toBe("gemini-4-neon");
+    expect(normalizeModelKey("gemini-4-carbon-high")).toBe("gemini-4-carbon");
+    expect(normalizeModelKey("claude-opus-5-5-medium")).toBe("claude-opus-5-5");
+    expect(normalizeModelKey("claude-sonnet-5-5-low")).toBe("claude-sonnet-5-5");
+    expect(normalizeModelKey("Gemini-4-Neon-XHigh-20261201")).toBe("gemini-4-neon");
+    expect(normalizeModelKey("kimi-code/kimi-for-coding-highspeed")).toBe("kimi-code/kimi-for-coding-highspeed");
+    expect(normalizeModelKey("claude-opus-4-8")).toBe("claude-opus-4-8");
+  });
 });
 
 describe("estimateCost", () => {
