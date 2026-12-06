@@ -403,4 +403,138 @@ describe("SubscriptionCard Antigravity & multi-provider rendering", () => {
     expect(html).toContain("75%");
     expect(html).toContain("Awaiting refresh");
   });
+
+  function grokProvider(capturedAt = "2026-12-07T00:00:00.000Z"): QuotaLatestProvider {
+    return {
+      accountKey: "grok@example.com",
+      capturedAt,
+      capturedBy: { id: "dev-1", name: "MacBook-Air" },
+      windows: [
+        {
+          windowKey: "plan",
+          capturedAt,
+          utilization: null,
+          usedRaw: null,
+          limitRaw: null,
+          unit: "label",
+          resetsAt: null,
+          rawJson: { label: "supergrok" },
+        },
+        {
+          windowKey: "credits_pool",
+          capturedAt,
+          utilization: 0.25,
+          usedRaw: 37500,
+          limitRaw: 150000,
+          unit: "percent",
+          resetsAt: "2026-12-14T00:00:00.000Z",
+          rawJson: {
+            limit_window_seconds: 604800,
+            products: [{ product: "GrokBuild", usagePercent: 20 }],
+          },
+        },
+      ],
+    };
+  }
+
+  function cursorQuotaProvider(capturedAt = "2026-12-07T00:00:00.000Z"): QuotaLatestProvider {
+    return {
+      accountKey: "dev@cursor.sh",
+      capturedAt,
+      capturedBy: { id: "dev-1", name: "MacBook-Air" },
+      windows: [
+        {
+          windowKey: "plan",
+          capturedAt,
+          utilization: null,
+          usedRaw: null,
+          limitRaw: null,
+          unit: "label",
+          resetsAt: null,
+          rawJson: { label: "Premium" },
+        },
+        {
+          windowKey: "plan_included",
+          capturedAt,
+          utilization: 0.4,
+          usedRaw: 2400,
+          limitRaw: 6000,
+          unit: "percent",
+          resetsAt: "2026-12-31T00:00:00.000Z",
+          rawJson: { limit_window_seconds: 2592000 },
+        },
+      ],
+    };
+  }
+
+  it.each([
+    { locale: "en", messages: JSON.parse(readFileSync("messages/en.json", "utf8")) },
+    { locale: "zh-CN", messages: JSON.parse(readFileSync("messages/zh-CN.json", "utf8")) },
+  ])("renders Grok Build card alone without lg:grid-cols-2 and enforces 15m freshness ($locale)", async ({ locale, messages }) => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-07T00:05:00.000Z"));
+    mocks.getLocale.mockResolvedValue(locale);
+    mocks.getUserTimezone.mockResolvedValue("Asia/Shanghai");
+    mocks.getTranslations.mockResolvedValue(createTranslator({ locale, messages, onError: (e) => { throw e; } }));
+    mocks.getQuotaLatest.mockResolvedValue({
+      byProvider: { "grok-build": grokProvider() },
+      accountsByProvider: { "grok-build": [grokProvider()] },
+    });
+
+    const html = await render();
+    expect(html).toContain("Grok Build / xAI");
+    expect(html).not.toContain("lg:grid-cols-2");
+    expect(html).toContain("supergrok");
+    expect(html).toContain("75%");
+    expect(html).toContain("GrokBuild: 20%");
+    expect(html).not.toMatch(/Awaiting refresh|待刷新|subscription\./);
+
+    // Move clock past 15m TTL -> awaiting refresh & hides stale remaining/products
+    vi.setSystemTime(new Date("2026-12-07T00:25:00.000Z"));
+    const staleHtml = await render();
+    expect(staleHtml).toContain(locale === "en" ? "Awaiting refresh" : "待刷新");
+    expect(staleHtml).not.toContain("75%");
+    expect(staleHtml).not.toContain("GrokBuild: 20%");
+  });
+
+  it("renders Cursor alone without lg:grid-cols-2, and all 4 providers together in lg:grid-cols-2", async () => {
+    const enMessages = JSON.parse(readFileSync("messages/en.json", "utf8"));
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-07T00:05:00.000Z"));
+    mocks.getLocale.mockResolvedValue("en");
+    mocks.getUserTimezone.mockResolvedValue("UTC");
+    mocks.getTranslations.mockResolvedValue(createTranslator({ locale: "en", messages: enMessages, onError: (e) => { throw e; } }));
+    mocks.getQuotaLatest.mockResolvedValue({
+      byProvider: { cursor: cursorQuotaProvider() },
+      accountsByProvider: { cursor: [cursorQuotaProvider()] },
+    });
+
+    const cursorOnlyHtml = await render();
+    expect(cursorOnlyHtml).toContain('data-provider="cursor"');
+    expect(cursorOnlyHtml).toContain("Included quota remaining");
+    expect(cursorOnlyHtml).toContain("60%");
+    expect(cursorOnlyHtml).not.toContain("lg:grid-cols-2");
+
+    mocks.getQuotaLatest.mockResolvedValue({
+      byProvider: {
+        "codex-chatgpt": account("acct-codex", "2026-12-07T00:01:00.000Z"),
+        antigravity: agyProvider("2026-12-07T00:01:00.000Z"),
+        "grok-build": grokProvider("2026-12-07T00:01:00.000Z"),
+        cursor: cursorQuotaProvider("2026-12-07T00:01:00.000Z"),
+      },
+      accountsByProvider: {
+        "codex-chatgpt": [account("acct-codex", "2026-12-07T00:01:00.000Z")],
+        antigravity: [agyProvider("2026-12-07T00:01:00.000Z")],
+        "grok-build": [grokProvider("2026-12-07T00:01:00.000Z")],
+        cursor: [cursorQuotaProvider("2026-12-07T00:01:00.000Z")],
+      },
+    });
+
+    const fourUpHtml = await render();
+    expect(fourUpHtml).toContain("lg:grid-cols-2");
+    expect(fourUpHtml).toContain("Codex / ChatGPT");
+    expect(fourUpHtml).toContain("Google Antigravity");
+    expect(fourUpHtml).toContain("Grok Build / xAI");
+    expect(fourUpHtml).toContain('data-provider="cursor"');
+  });
 });

@@ -22,22 +22,38 @@ export async function SubscriptionCard({ userId }: { userId: string }) {
     latest.accountsByProvider?.["antigravity"] ?? (legacyAntigravity ? [legacyAntigravity] : []),
     now
   );
+  const legacyGrok = latest.byProvider["grok-build"];
+  const grokAccounts = orderQuotaAccounts(
+    latest.accountsByProvider?.["grok-build"] ?? (legacyGrok ? [legacyGrok] : []),
+    now
+  );
+  const legacyCursor = latest.byProvider["cursor"];
+  const cursorAccounts = orderQuotaAccounts(
+    latest.accountsByProvider?.["cursor"] ?? (legacyCursor ? [legacyCursor] : []),
+    now
+  );
 
-  if (codexAccounts.length === 0 && antigravityAccounts.length === 0) {
+  const cards: React.ReactNode[] = [];
+  if (codexAccounts.length > 0) {
+    cards.push(<CodexSubscriptionCard key="codex-chatgpt" accounts={codexAccounts} t={t} tz={tz} locale={locale} now={now} />);
+  }
+  if (antigravityAccounts.length > 0) {
+    cards.push(<AntigravitySubscriptionCard key="antigravity" accounts={antigravityAccounts} t={t} tz={tz} locale={locale} now={now} />);
+  }
+  if (grokAccounts.length > 0) {
+    cards.push(<GrokSubscriptionCard key="grok-build" accounts={grokAccounts} t={t} tz={tz} locale={locale} now={now} />);
+  }
+  if (cursorAccounts.length > 0) {
+    cards.push(<CursorSubscriptionCard key="cursor" accounts={cursorAccounts} t={t} tz={tz} locale={locale} now={now} />);
+  }
+
+  if (cards.length === 0) {
     return <EmptyStateCard t={t} />;
   }
-  if (codexAccounts.length > 0 && antigravityAccounts.length === 0) {
-    return <CodexSubscriptionCard accounts={codexAccounts} t={t} tz={tz} locale={locale} now={now} />;
+  if (cards.length === 1) {
+    return <>{cards[0]}</>;
   }
-  if (antigravityAccounts.length > 0 && codexAccounts.length === 0) {
-    return <AntigravitySubscriptionCard accounts={antigravityAccounts} t={t} tz={tz} locale={locale} now={now} />;
-  }
-  return (
-    <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-      <CodexSubscriptionCard accounts={codexAccounts} t={t} tz={tz} locale={locale} now={now} />
-      <AntigravitySubscriptionCard accounts={antigravityAccounts} t={t} tz={tz} locale={locale} now={now} />
-    </div>
-  );
+  return <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">{cards}</div>;
 }
 
 type Translator = (key: string, values?: Record<string, string | number>) => string;
@@ -170,6 +186,175 @@ function AntigravityAccountSnapshot({ account, t, tz, locale, now }: { account: 
   );
 }
 
+function GrokSubscriptionCard({ accounts, t, tz, locale, now }: { accounts: QuotaLatestProvider[] } & SnapshotContext) {
+  return (
+    <Card extra="p-6" data-provider="grok-build">
+      <div className="mb-4 flex items-center gap-2">
+        <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-orange-500/10 text-orange-500">
+          <MdBolt className="h-5 w-5" />
+        </span>
+        <h3 className="text-lg font-bold text-navy-700 dark:text-white">{t("subscription.grok.title")}</h3>
+      </div>
+      <p className="mb-2 text-xs font-medium text-gray-600 dark:text-gray-400">{t("subscription.grok.latestSnapshot")}</p>
+      <p className="mb-4 text-xs text-gray-500 dark:text-gray-400">{t("subscription.grok.windowTimesHint")}</p>
+      <GrokAccountSnapshot account={accounts[0]} t={t} tz={tz} locale={locale} now={now} />
+      {accounts.length > 1 && (
+        <details className="mt-5 border-t border-gray-200 pt-4 dark:border-white/10">
+          <summary className="cursor-pointer text-sm font-medium text-navy-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500 dark:text-white">
+            {t("subscription.grok.otherAccounts", { count: accounts.length - 1 })}
+          </summary>
+          <div className="mt-4 space-y-5">
+            {accounts.slice(1).map((account) => (
+              <GrokAccountSnapshot key={account.accountKey} account={account} t={t} tz={tz} locale={locale} now={now} />
+            ))}
+          </div>
+        </details>
+      )}
+    </Card>
+  );
+}
+
+function GrokAccountSnapshot({ account, t, tz, locale, now }: { account: QuotaLatestProvider } & SnapshotContext) {
+  const planRow = account.windows.find((w) => w.windowKey === "plan");
+  const poolRow = account.windows.find((w) => w.windowKey === "credits_pool");
+  const onDemandRow = account.windows.find((w) => w.windowKey === "on_demand");
+  const planLabel = (planRow?.rawJson as { label?: string } | null)?.label ?? "—";
+  const reportedAt = getQuotaFreshness({ capturedAt: account.capturedAt }, now).capturedAt;
+  const reportedTime = reportedAt != null ? formatQuotaTimestamp(reportedAt, locale, tz) : t("subscription.codex.timeUnknown");
+
+  const poolRaw = poolRow?.rawJson as { products?: Array<{ product?: string; usagePercent?: number }> } | null;
+  const poolFreshness = poolRow ? getQuotaFreshness(poolRow, now) : { pendingRefresh: true };
+  const products =
+    !poolFreshness.pendingRefresh && Array.isArray(poolRaw?.products)
+      ? poolRaw.products.filter(
+          (item): item is { product: string; usagePercent: number } =>
+            typeof item?.product === "string" && typeof item?.usagePercent === "number"
+        )
+      : [];
+
+  return (
+    <section data-account-key={account.accountKey}>
+      <div className="mb-3">
+        <p className="break-all text-xs text-gray-500">
+          {t("subscription.grok.accountLabel", { account: account.accountKey })}
+        </p>
+        {planRow && (
+          <div className="text-xs text-gray-500" data-window-key="plan">
+            <p>{t("subscription.grok.planLabel", { plan: planLabel })}</p>
+            <CaptureTime window={planRow} t={t} tz={tz} locale={locale} now={now} />
+          </div>
+        )}
+      </div>
+      <div className="space-y-3">
+        {poolRow && (
+          <RateLimitRow
+            window={poolRow}
+            labelOverride={getQuotaWindowDuration(poolRow.rawJson) == null ? t("subscription.grok.creditsPoolRemaining") : undefined}
+            t={t}
+            tz={tz}
+            locale={locale}
+            now={now}
+          />
+        )}
+        {onDemandRow && (
+          <RateLimitRow
+            window={onDemandRow}
+            labelOverride={getQuotaWindowDuration(onDemandRow.rawJson) == null ? t("subscription.grok.onDemandRemaining") : undefined}
+            t={t}
+            tz={tz}
+            locale={locale}
+            now={now}
+          />
+        )}
+      </div>
+      {products.length > 0 && (
+        <div className="mt-3 flex flex-wrap items-center gap-1.5 text-xs text-gray-600 dark:text-gray-300">
+          <span className="text-gray-500 dark:text-gray-400">{t("subscription.grok.productShareTitle")}:</span>
+          {products.map((item) => (
+            <span
+              key={item.product}
+              className="rounded-md bg-orange-50 px-2 py-0.5 text-xs font-medium text-orange-700 dark:bg-orange-500/15 dark:text-orange-300"
+            >
+              {item.product}: {Math.round(item.usagePercent)}%
+            </span>
+          ))}
+        </div>
+      )}
+      <p className="mt-4 break-words text-xs text-gray-500 dark:text-gray-400">
+        {account.capturedBy?.name
+          ? t("subscription.footer.viaDevice", { device: account.capturedBy.name, time: reportedTime })
+          : t("subscription.footer.reportedAt", { time: reportedTime })}
+      </p>
+    </section>
+  );
+}
+
+function CursorSubscriptionCard({ accounts, t, tz, locale, now }: { accounts: QuotaLatestProvider[] } & SnapshotContext) {
+  return (
+    <Card extra="p-6" data-provider="cursor">
+      <div className="mb-4 flex items-center gap-2">
+        <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-indigo-500/10 text-indigo-500">
+          <MdBolt className="h-5 w-5" />
+        </span>
+        <h3 className="text-lg font-bold text-navy-700 dark:text-white">{t("subscription.cursor.title")}</h3>
+      </div>
+      <p className="mb-2 text-xs font-medium text-gray-600 dark:text-gray-400">{t("subscription.cursor.latestSnapshot")}</p>
+      <p className="mb-4 text-xs text-gray-500 dark:text-gray-400">{t("subscription.cursor.windowTimesHint")}</p>
+      <CursorAccountSnapshot account={accounts[0]} t={t} tz={tz} locale={locale} now={now} />
+      {accounts.length > 1 && (
+        <details className="mt-5 border-t border-gray-200 pt-4 dark:border-white/10">
+          <summary className="cursor-pointer text-sm font-medium text-navy-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500 dark:text-white">
+            {t("subscription.cursor.otherAccounts", { count: accounts.length - 1 })}
+          </summary>
+          <div className="mt-4 space-y-5">
+            {accounts.slice(1).map((account) => (
+              <CursorAccountSnapshot key={account.accountKey} account={account} t={t} tz={tz} locale={locale} now={now} />
+            ))}
+          </div>
+        </details>
+      )}
+    </Card>
+  );
+}
+
+function CursorAccountSnapshot({ account, t, tz, locale, now }: { account: QuotaLatestProvider } & SnapshotContext) {
+  const planRow = account.windows.find((w) => w.windowKey === "plan");
+  const includedRow = account.windows.find((w) => w.windowKey === "plan_included");
+  const autoRow = account.windows.find((w) => w.windowKey === "plan_auto");
+  const apiRow = account.windows.find((w) => w.windowKey === "plan_api");
+  const onDemandRow = account.windows.find((w) => w.windowKey === "on_demand");
+  const planLabel = (planRow?.rawJson as { label?: string } | null)?.label ?? "—";
+  const reportedAt = getQuotaFreshness({ capturedAt: account.capturedAt }, now).capturedAt;
+  const reportedTime = reportedAt != null ? formatQuotaTimestamp(reportedAt, locale, tz) : t("subscription.codex.timeUnknown");
+
+  return (
+    <section data-account-key={account.accountKey}>
+      <div className="mb-3">
+        <p className="break-all text-xs text-gray-500">
+          {t("subscription.cursor.accountLabel", { account: account.accountKey })}
+        </p>
+        {planRow && (
+          <div className="text-xs text-gray-500" data-window-key="plan">
+            <p>{t("subscription.cursor.planLabel", { plan: planLabel })}</p>
+            <CaptureTime window={planRow} t={t} tz={tz} locale={locale} now={now} />
+          </div>
+        )}
+      </div>
+      <div className="space-y-3">
+        {includedRow && <RateLimitRow window={includedRow} labelOverride={t("subscription.cursor.includedRemaining")} t={t} tz={tz} locale={locale} now={now} />}
+        {autoRow && <RateLimitRow window={autoRow} labelOverride={t("subscription.cursor.autoRemaining")} t={t} tz={tz} locale={locale} now={now} />}
+        {apiRow && <RateLimitRow window={apiRow} labelOverride={t("subscription.cursor.apiRemaining")} t={t} tz={tz} locale={locale} now={now} />}
+        {onDemandRow && <RateLimitRow window={onDemandRow} labelOverride={t("subscription.cursor.onDemandRemaining")} t={t} tz={tz} locale={locale} now={now} />}
+      </div>
+      <p className="mt-4 break-words text-xs text-gray-500 dark:text-gray-400">
+        {account.capturedBy?.name
+          ? t("subscription.footer.viaDevice", { device: account.capturedBy.name, time: reportedTime })
+          : t("subscription.footer.reportedAt", { time: reportedTime })}
+      </p>
+    </section>
+  );
+}
+
 function EmptyStateCard({ t }: { t: Translator }) {
   return (
     <Card extra="p-6">
@@ -262,12 +447,12 @@ function CaptureTime({ window, t, tz, locale, now }: { window: QuotaLatestWindow
   );
 }
 
-function RateLimitRow({ codeReview = false, window: w, t, tz, locale, now }: { codeReview?: boolean; window: QuotaLatestWindow } & SnapshotContext) {
+function RateLimitRow({ codeReview = false, labelOverride, window: w, t, tz, locale, now }: { codeReview?: boolean; labelOverride?: string; window: QuotaLatestWindow } & SnapshotContext) {
   const duration = getQuotaWindowDuration(w.rawJson);
   const period = duration == null ? t("subscription.codex.windowUnknown") :
     duration.unit === "week" && duration.value === 1 ? t("subscription.codex.windowWeekly") :
     new Intl.NumberFormat(locale, { style: "unit", unit: duration.unit, unitDisplay: "long" }).format(duration.value);
-  const label = t(codeReview ? "subscription.codex.codeReviewRemaining" : "subscription.codex.rateRemaining", { window: period });
+  const label = labelOverride ?? t(codeReview ? "subscription.codex.codeReviewRemaining" : "subscription.codex.rateRemaining", { window: period });
   // Display as REMAINING capacity (matches Codex CLI's terminology). Bar
   // is full at 100% remaining and empties as the user spends quota. Color
   // thresholds invert: low remaining = danger, high remaining = healthy.

@@ -39,7 +39,7 @@
       "title": "Grok Build 与 Cursor 只读订阅配额 Provider 及多卡 SubscriptionCard UI",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "grokBuildProvider 只读 auth.json OAuth（忽略纯 api_key）并请求 /v1/billing?format=credits；cursorProvider 只读 auth.json 或只读 state.vscdb（绝不弹窗读 Keychain）并请求 GetCurrentPeriodUsage；两 Provider 永不泄露 bearer token 且失败互不阻塞；DEFAULT_PROVIDERS 完成注册；SubscriptionCard 保持单卡无 lg:grid-cols-2、多卡网格布局、15 分钟 freshness 门禁与对称中英 i18n，测试全绿。"
     },
     {

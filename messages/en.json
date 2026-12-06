@@ -456,6 +456,29 @@
       "windowTimesHint": "Each quota bucket has its own capture time. These are reported snapshots, not live connection status.",
       "defaultGroup": "Model quota"
     },
+    "grok": {
+      "title": "Grok Build / xAI",
+      "accountLabel": "Account: {account}",
+      "latestSnapshot": "Most recently reported quota snapshot",
+      "otherAccounts": "Other account snapshots ({count})",
+      "windowTimesHint": "Each quota bucket has its own capture time. These are reported snapshots, not live connection status.",
+      "planLabel": "Reported plan: {plan}",
+      "creditsPoolRemaining": "Pool quota remaining",
+      "onDemandRemaining": "On-demand remaining",
+      "productShareTitle": "Pool breakdown"
+    },
+    "cursor": {
+      "title": "Cursor",
+      "accountLabel": "Account: {account}",
+      "latestSnapshot": "Most recently reported quota snapshot",
+      "otherAccounts": "Other account snapshots ({count})",
+      "windowTimesHint": "Each quota bucket has its own capture time. These are reported snapshots, not live connection status.",
+      "planLabel": "Reported plan: {plan}",
+      "includedRemaining": "Included quota remaining",
+      "autoRemaining": "Auto quota remaining",
+      "apiRemaining": "API quota remaining",
+      "onDemandRemaining": "On-demand spend remaining"
+    },
     "empty": {
       "title": "Codex CLI not detected",
       "hint": "Install it and your ChatGPT subscription status will show up here",

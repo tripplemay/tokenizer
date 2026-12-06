@@ -456,6 +456,29 @@
       "windowTimesHint": "各配额窗口采集时间独立；此处为上报快照，不代表当前连接状态。",
       "defaultGroup": "模型配额"
     },
+    "grok": {
+      "title": "Grok Build / xAI",
+      "accountLabel": "账号：{account}",
+      "latestSnapshot": "最近上报的配额快照",
+      "otherAccounts": "其他账号快照（{count}）",
+      "windowTimesHint": "各配额窗口采集时间独立；此处为上报快照，不代表当前连接状态。",
+      "planLabel": "上报套餐：{plan}",
+      "creditsPoolRemaining": "周期额度剩余",
+      "onDemandRemaining": "按量额度剩余",
+      "productShareTitle": "额度分布"
+    },
+    "cursor": {
+      "title": "Cursor",
+      "accountLabel": "账号：{account}",
+      "latestSnapshot": "最近上报的配额快照",
+      "otherAccounts": "其他账号快照（{count}）",
+      "windowTimesHint": "各配额窗口采集时间独立；此处为上报快照，不代表当前连接状态。",
+      "planLabel": "上报套餐：{plan}",
+      "includedRemaining": "套餐包含额度剩余",
+      "autoRemaining": "Auto 额度剩余",
+      "apiRemaining": "API 额度剩余",
+      "onDemandRemaining": "按量消费额度剩余"
+    },
     "empty": {
       "title": "未检测到 Codex CLI",
       "hint": "安装后这里会显示你的 ChatGPT 订阅状态",
