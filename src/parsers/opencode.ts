@@ -90,12 +90,23 @@ export function parseOpenCodeUsage(config: ParserConfig): ParserResult {
   if (!dbPath) return { events, warnings: ["OpenCode database not found. Run tokenizer diagnose opencode to locate data files."] };
 
   const db = new Database(dbPath, { readonly: true, fileMustExist: true });
-  // Skip messages already covered by the durable queue cursor. The
-  // cursor stores the highest m.time_created we've emitted; ">" (strict) is
-  // safe because (deviceId, sourceEventId) is unique on the server side and
-  // we always emit each message_id exactly once per file.
-  const cutoff = config.cursor?.opencodeLastTimeCreated ?? 0;
-  let maxTimeCreated = cutoff;
+  // Skip messages already covered by the durable queue cursor. We anchor on
+  // coalesce(nullif(time_updated, 0), time_created) with ">=" and a seen-ID
+  // set at the watermark millisecond, and ONLY advance the watermark after
+  // emitting a tokenized assistant event — never for user messages or
+  // in-flight streaming assistant messages whose totalTokens is still 0.
+  const legacyCutoff = config.cursor?.opencodeLastTimeCreated ?? 0;
+  const updatedCutoff = config.cursor?.opencodeLastTimeUpdated ?? 0;
+  const cutoff = Math.max(legacyCutoff, updatedCutoff);
+  const prevSeenAtCutoff =
+    cutoff > 0 &&
+    config.cursor?.opencodeLastTimeUpdated === cutoff &&
+    Array.isArray(config.cursor.opencodeSeenIdsAtWatermark)
+      ? new Set(config.cursor.opencodeSeenIdsAtWatermark)
+      : new Set<string>();
+  let nextWatermark = cutoff;
+  let nextSeenAtWatermark = new Set<string>(prevSeenAtCutoff);
+  let emittedAny = false;
   try {
     const rows = db
       .prepare(
@@ -115,19 +126,24 @@ export function parseOpenCodeUsage(config: ParserConfig): ParserResult {
         from message m
         join session s on s.id = m.session_id
         left join project p on p.id = s.project_id
-        where m.time_created > ?
-        order by m.time_created asc`
+        where coalesce(nullif(m.time_updated, 0), m.time_created) >= ?
+        order by coalesce(nullif(m.time_updated, 0), m.time_created) asc, m.id asc`
       )
       .all(cutoff) as OpenCodeRow[];
 
     for (const row of rows) {
-      if (row.time_created > maxTimeCreated) maxTimeCreated = row.time_created;
+      const rowTimestamp =
+        typeof row.time_updated === "number" && Number.isFinite(row.time_updated) && row.time_updated > 0
+          ? row.time_updated
+          : row.time_created;
       try {
         const message = JSON.parse(row.message_data) as any;
         if (message.role !== "assistant") continue;
 
         const totalTokens = normalizeTokenCount(message.tokens?.total);
         if (totalTokens === 0) continue;
+
+        if (rowTimestamp === cutoff && prevSeenAtCutoff.has(row.message_id)) continue;
 
         const sessionModel = parseSessionModel(row.session_model);
         const workspacePath = findWorkspaceFromPath(message.path?.cwd ?? row.directory ?? row.worktree, config.projectRoots);
@@ -179,6 +195,13 @@ export function parseOpenCodeUsage(config: ParserConfig): ParserResult {
             }
           }
         });
+        emittedAny = true;
+        if (rowTimestamp > nextWatermark) {
+          nextWatermark = rowTimestamp;
+          nextSeenAtWatermark = new Set([row.message_id]);
+        } else if (rowTimestamp === nextWatermark) {
+          nextSeenAtWatermark.add(row.message_id);
+        }
       } catch (error) {
         warnings.push(`Failed to parse OpenCode message ${row.message_id}: ${(error as Error).message}`);
       }
@@ -189,7 +212,11 @@ export function parseOpenCodeUsage(config: ParserConfig): ParserResult {
     db.close();
   }
 
-  if (config.cursor) config.cursor.opencodeLastTimeCreated = maxTimeCreated;
+  if (config.cursor && emittedAny) {
+    config.cursor.opencodeLastTimeUpdated = nextWatermark;
+    config.cursor.opencodeLastTimeCreated = nextWatermark;
+    config.cursor.opencodeSeenIdsAtWatermark = [...nextSeenAtWatermark];
+  }
 
   return { events, warnings };
 }

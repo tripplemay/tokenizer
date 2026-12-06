@@ -2,7 +2,14 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { appendFileSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { appendStartOffset, emptyCursor, recordFile, shouldSkipAppendOnlyFile, shouldSkipFile } from "@/cli/cursor";
+import {
+  appendStartOffset,
+  cloneCursor,
+  emptyCursor,
+  recordFile,
+  shouldSkipAppendOnlyFile,
+  shouldSkipFile
+} from "@/cli/cursor";
 import { readJsonlFile } from "@/parsers/jsonl";
 
 let dir: string;
@@ -108,5 +115,17 @@ describe("cursor", () => {
     expect(JSON.parse(completed.lines[0].text)).toEqual({ label: "\u9879\u76ee" });
     expect(completed.lines[0].endOffset).toBeGreaterThan(first.byteLength);
     expect(completed.byteLength).toBe(Buffer.byteLength(`${prefix}}\n`));
+  });
+
+  it("clones opencode watermark and seen IDs without aliasing", () => {
+    const original = emptyCursor();
+    original.opencodeLastTimeCreated = 1700000005000;
+    original.opencodeLastTimeUpdated = 1700000005000;
+    original.opencodeSeenIdsAtWatermark = ["msg-1"];
+
+    const cloned = cloneCursor(original);
+    expect(cloned).toEqual(original);
+    cloned.opencodeSeenIdsAtWatermark?.push("msg-2");
+    expect(original.opencodeSeenIdsAtWatermark).toEqual(["msg-1"]);
   });
 });

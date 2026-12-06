@@ -14,9 +14,14 @@ export type ParserCursor = {
   // re-read a grown file for context but emit only rows beyond the saved size;
   // rewritten files are replayed from byte zero.
   files: Record<string, FileFingerprint>;
-  // OpenCode keeps usage in SQLite. We track the highest message.time_created
-  // we've already ingested so subsequent runs can WHERE time_created > cursor.
+  // OpenCode keeps usage in SQLite. We track the highest emitted message
+  // update timestamp (coalesce(nullif(time_updated, 0), time_created)) plus
+  // the message IDs already emitted at that exact millisecond so ">=" queries
+  // never drop in-flight streaming updates or same-millisecond messages.
+  // Legacy cursors only populated opencodeLastTimeCreated.
   opencodeLastTimeCreated: number;
+  opencodeLastTimeUpdated?: number;
+  opencodeSeenIdsAtWatermark?: string[];
   // Generation of the Claude JSONL parser that recorded the fingerprints.
   // When the parser's extraction semantics change (e.g. the v2 keep-last +
   // fallback-expansion fix), parseClaudeUsage drops the stale claude
@@ -33,11 +38,20 @@ export function readCursor(): ParserCursor {
   if (!existsSync(cursorPath)) return emptyCursor();
   try {
     const parsed = JSON.parse(readFileSync(cursorPath, "utf8")) as Partial<ParserCursor>;
-    return {
+    const cursor: ParserCursor = {
       files: parsed.files ?? {},
       opencodeLastTimeCreated: parsed.opencodeLastTimeCreated ?? 0,
       claudeParserVersion: parsed.claudeParserVersion ?? 0
     };
+    if (typeof parsed.opencodeLastTimeUpdated === "number" && Number.isFinite(parsed.opencodeLastTimeUpdated)) {
+      cursor.opencodeLastTimeUpdated = parsed.opencodeLastTimeUpdated;
+    }
+    if (Array.isArray(parsed.opencodeSeenIdsAtWatermark)) {
+      cursor.opencodeSeenIdsAtWatermark = parsed.opencodeSeenIdsAtWatermark.filter(
+        (id): id is string => typeof id === "string"
+      );
+    }
+    return cursor;
   } catch {
     return emptyCursor();
   }
@@ -99,9 +113,16 @@ export function recordFile(path: string, cursor: ParserCursor, parsedSize?: numb
 }
 
 export function cloneCursor(cursor: ParserCursor): ParserCursor {
-  return {
+  const cloned: ParserCursor = {
     files: { ...cursor.files },
     opencodeLastTimeCreated: cursor.opencodeLastTimeCreated,
     claudeParserVersion: cursor.claudeParserVersion
   };
+  if (typeof cursor.opencodeLastTimeUpdated === "number") {
+    cloned.opencodeLastTimeUpdated = cursor.opencodeLastTimeUpdated;
+  }
+  if (Array.isArray(cursor.opencodeSeenIdsAtWatermark)) {
+    cloned.opencodeSeenIdsAtWatermark = [...cursor.opencodeSeenIdsAtWatermark];
+  }
+  return cloned;
 }

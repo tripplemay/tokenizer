@@ -7,7 +7,7 @@
       "title": "修复 B-01 [P0]：OpenCode streaming 与同毫秒游标永久丢数",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "ParserCursor 新增可选 opencodeLastTimeUpdated 与 opencodeSeenIdsAtWatermark 保持向后兼容；parseOpenCodeUsage 改为基于 coalesce(nullif(time_updated, 0), time_created) >= cutoff 查询并在发出有效 tokenized assistant 事件后才推进水位与同毫秒已见集合；streaming total=0 或非 assistant 行不推进游标，后续 time_updated 更新后可被补采且空轮询不重复；单测覆盖 streaming 补采、同毫秒新消息、乱序完成与旧 cursor 升级。"
     },
     {
