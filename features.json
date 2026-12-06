@@ -7,7 +7,7 @@
       "title": "Google Antigravity 用量解析器 + 增量 UTF-8 byte cursor + 工作区映射 + 诊断",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "扫描 antigravity-cli/app/ide 三端 transcript.jsonl 统一归入 source=antigravity（rawJson.surface 区分）；inputTokens=input_tokens+cache_read_tokens+cacheWriteTokens；CHECKPOINT 跨增量边界继承最近 PLANNER_RESPONSE.model；rawJson 不含对话正文与 thinking；conversation_summaries.db file:// URI 归属及缺表/锁异常优雅降级；UTF-8 append/skip/shrink/partial line 与 diagnoseAntigravity 测试全绿。"
     },
     {

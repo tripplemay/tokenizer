@@ -1,6 +1,6 @@
 import type { HarnessSyncSnapshot } from "@/shared/harness-health";
 
-export type UsageSource = "claude-code" | "codex" | "opencode" | "aider" | "kimicode";
+export type UsageSource = "claude-code" | "codex" | "opencode" | "aider" | "kimicode" | "antigravity";
 
 export type UsageEventInput = {
   source: UsageSource;
