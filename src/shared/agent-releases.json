@@ -107,6 +107,23 @@
           "Added agy usage --json subscription quota polling for Google Antigravity 5-hour and weekly buckets across Gemini and Claude/GPT model groups."
         ]
       }
+    },
+    {
+      "version": "1.6.0",
+      "released_on": "2026-12-07",
+      "agent_feature_version": 9,
+      "highlights": {
+        "zh-CN": [
+          "新增 xAI Grok Build CLI（grok-build）Token 用量增量解析，以及只读 OAuth 订阅配额采集与首页配额卡展示。",
+          "新增 Cursor 官方 stop hook 用量采集（cursor-hook / install-cursor-hook）与只读周期配额采集，并补齐 xAI/Grok 模型归一化与定价映射。",
+          "修复 POSIX 安装脚本 install.sh 在无运行中 Agent 时因 return 非 0 导致升级提前退出的问题。"
+        ],
+        "en": [
+          "Added xAI Grok Build CLI (grok-build) incremental token usage parsing and read-only OAuth subscription quota polling with dashboard SubscriptionCard support.",
+          "Added Cursor official stop-hook usage collection (cursor-hook / install-cursor-hook), read-only billing cycle quota polling, and xAI/Grok model normalization and pricing seeds.",
+          "Fixed POSIX installer install.sh early exit when stop_existing_agents finds no running agent processes during upgrade."
+        ]
+      }
     }
   ]
 }
