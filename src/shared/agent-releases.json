@@ -92,6 +92,21 @@
           "Dispatch usage model attribution completed: historical \"unknown model\" dispatch events are backfilled with the actually pinned model."
         ]
       }
+    },
+    {
+      "version": "1.5.0",
+      "released_on": "2026-12-06",
+      "agent_feature_version": 9,
+      "highlights": {
+        "zh-CN": [
+          "新增 Google Antigravity（CLI / App 2.0 / IDE）Token 用量增量解析与 diagnose antigravity 支持，统一归入 antigravity 来源并归属本地项目。",
+          "通过 agy usage --json 采集 Google Antigravity（Gemini 与 Claude/GPT 模型组）5 小时与每周订阅配额快照。"
+        ],
+        "en": [
+          "Added Google Antigravity (CLI / App 2.0 / IDE) incremental token usage collection and diagnose antigravity support under the unified antigravity source.",
+          "Added agy usage --json subscription quota polling for Google Antigravity 5-hour and weekly buckets across Gemini and Claude/GPT model groups."
+        ]
+      }
     }
   ]
 }

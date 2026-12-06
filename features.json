@@ -39,7 +39,7 @@
       "title": "Agent 发布台账 v1.5.0 更新与全量 L1 自检",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "src/shared/agent-releases.json 追加 1.5.0（agent_feature_version 维持 9，中英 highlights 对称）；全量 npm run lint、npm run verify、npm test、无 AUTH_SECRET npm run build 全部通过；保持本地提交不自动 push main。"
     },
     {
