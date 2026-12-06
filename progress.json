@@ -1,56 +1,28 @@
 {
-  "status": "done",
-  "user_goal": "新增对 xAI Grok Build CLI 与已被 xAI 收购并内置 Grok 模型的 Cursor CLI/IDE 的完整支持（增量用量采集、CLI 与控制台来源展示、xAI 模型归一化与定价映射、Grok/Cursor 订阅剩余配额采集与首页多 Provider 配额卡展示），顺带修复 public/install.sh 无运行中 Agent 提前退出 Bug 并迭代 Agent v1.6.0。",
-  "total_features": 8,
-  "completed_features": 8,
+  "status": "verifying",
+  "user_goal": "后端代码全量审核（服务端 + 本机 Agent 端），重点审核性能缺陷与隐藏 bug，并对每条发现给出可复现证据与修复方案；审完只交报告，由用户逐条裁决后再排期修复批次。",
+  "total_features": 7,
+  "completed_features": 0,
   "fix_rounds": 0,
-  "current_sprint": "BL-GROK-SUPPORT",
+  "current_sprint": "BL-BACKEND-REVIEW",
   "dashboard_url": null,
-  "last_updated": "2026-12-07T00:40:00Z",
+  "last_updated": "2026-12-07T02:00:00Z",
   "reference_docs": [
-    "docs/test-reports/BL-ANTIGRAVITY-SUPPORT-signoff-2026-12-06.md",
-    "docs/test-reports/BL-ANTIGRAVITY-SUPPORT-verdict.json"
+    "docs/test-reports/frontend-code-review-2026-08-10.md",
+    "docs/test-reports/BL-SECURITY-P1-security-audit-2026-08-22.md",
+    "docs/test-reports/BL-GROK-SUPPORT-signoff-2026-12-07.md"
   ],
   "docs": {
-    "spec": "docs/specs/BL-GROK-SUPPORT-spec.md",
+    "spec": "docs/specs/BL-BACKEND-REVIEW-spec.md",
     "test_cases": null,
-    "signoff": "docs/test-reports/BL-GROK-SUPPORT-signoff-2026-12-07.md",
+    "signoff": null,
     "framework_reviewed": true
   },
   "role_assignments": null,
-  "evaluator_feedback": {
-    "summary": "F001–F008 全部 PASS（fix_rounds=0）：独立审计与 14 条边界探针全绿，全量 L1（lint/verify/1547 tests/无 AUTH_SECRET build）通过，本机只读 diagnose grok-build / cursor 实测通过且零修改产品代码；全部提交暂存本地待用户授权 push 部署。",
-    "pass_count": 8,
-    "partial_count": 0,
-    "fail_count": 0,
-    "issues": []
-  },
-  "generator_handoff": {
-    "task_id": "local-BL-GROK-SUPPORT-20261206T173000Z",
-    "agent": "main",
-    "transport": "local",
-    "outcome": "COMPLETED",
-    "implementation_commits": [
-      "6b75d32fef165ab537f87e458aecf11f63935d2e",
-      "67d0e009d93db8fbd4bd2f7027a2de5df9d7a24c",
-      "1b6d98123abbdd34f170b756497075a1f1d508c0",
-      "ed22b723d0e5fa24b0bbb45abfc84b9a7f19d4b9",
-      "750ebc7af6b8716cd16817543528756f65df1cf1",
-      "64233fc5e3d16cc4228c60a61bc012254df05dd4",
-      "15146f7c3a7d83e930fee2bb80ccf21b7e6239b9",
-      "384c0032d13f96aaba29ce5bf3f06fc2aaa57edb"
-    ],
-    "verification": {
-      "lint": "PASS (No ESLint warnings or errors)",
-      "typecheck": "PASS (prisma generate && tsc --noEmit exit 0)",
-      "test": "PASS (117 files passed | 7 skipped (124), 1533 passed | 20 skipped (1553))",
-      "build": "PASS (env -u AUTH_SECRET DATABASE_URL=... next build 15.5.18 exit 0)"
-    }
-  },
+  "evaluator_feedback": null,
+  "generator_handoff": null,
   "session_notes": {
-    "planning": "【BL-GROK-SUPPORT planning->building，2026-12-07，0/8】用户已批准 Spec Lock（确认执行）。覆盖 F001-F007（Grok Build 解析器、Cursor 官方 stop hook 采集与增量解析、CLI/图表接线、xAI 模型归一化与定价映射、Grok+Cursor 只读配额 Provider 与多卡 SubscriptionCard、install.sh return 0 修复、v1.6.0 发版与 L1）及 F008（隔离 Evaluator 独立验收）。零 DB schema 改动、保持 AGENT_FEATURE_VERSION=9、零 Keychain 弹窗、零静默改动 ~/.cursor/hooks.json，全量保留本地提交不 push。",
-    "building": "【BL-GROK-SUPPORT building 完成，2026-12-07，7/8 -> verifying】F001 Grok Build 解析器=`6b75d32`；F002 Cursor hook/解析器=`67d0e00`；F003 CLI/图表=`1b6d981`；F004 xAI 定价/归一化=`ed22b72`；F005 配额 Provider/SubscriptionCard=`750ebc7`+`15146f7`；F006 install.sh return 0=`64233fc`；F007 v1.6.0+L1=`384c003`。全量 L1：lint 0 warning/error、verify exit 0、117 files passed/7 skipped (1533 passed/20 skipped)、无 AUTH_SECRET build exit 0。保留本地未 push，交隔离 Evaluator 执行 F008。",
-    "evaluator": "【BL-GROK-SUPPORT verifying->done，2026-12-07，8/8，fix_rounds=0】隔离 Evaluator 独立核验 36f73cba..8b24c265（零 DB migration、framework/ 与 AGENT_FEATURE_VERSION=9 未改、install.sh 无静默 hooks 改写、零 Keychain 调用），新增 tests/evaluator/bl-grok-support.test.ts（14/14 probes passed）。全量 L1：npm run lint 0 warnings/errors、npm run verify exit 0、npm test 118 files passed | 7 skipped (1547 passed | 20 skipped)、无 AUTH_SECRET build exit 0；本机只读 diagnose grok-build / cursor exit 0 无泄漏。已落盘 verdict 与 signoff，本地等待用户授权 push 部署。"
+    "planning": "【BL-BACKEND-REVIEW planning->verifying，2026-12-07，0/7】用户 /plan 选定「后端代码全量审核（性能缺陷 + 隐藏 bug + 修复方案）」，裁决：纳入 Agent 端（S6）、审完只交报告不自动修复、合成数据约 50 万 UsageEvent 不放大。Evaluator-only 批次直接进入 verifying：F001–F006 切片审核（S6 由两个子代理分担）+ F007 汇总；Workflow 编排 fan-out → P0/P1 对抗复核 → loop-until-dry 查漏 → 汇总。基线 efa13f5，临时 PostgreSQL 跑在本机 colima profile tokenizer-homepage-repair-20261025，验后销毁容器并停止该 profile。零产品代码改动，本地提交不 push。"
   },
   "features": [],
   "pending_gate": null,

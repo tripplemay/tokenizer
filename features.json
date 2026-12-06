@@ -1,70 +1,62 @@
 {
-  "batch": "BL-GROK-SUPPORT",
-  "spec": "docs/specs/BL-GROK-SUPPORT-spec.md",
+  "batch": "BL-BACKEND-REVIEW",
+  "spec": "docs/specs/BL-BACKEND-REVIEW-spec.md",
   "features": [
     {
       "id": "F001",
-      "title": "xAI Grok Build CLI 增量解析器 + 工作区归属 + diagnoseGrokBuild",
+      "title": "S1 写入链路审核：用量与配额批量入库、项目设备去重、输入清洗",
       "priority": "high",
-      "executor": "generator",
-      "status": "completed",
-      "acceptance": "支持 $GROK_HOME/~/.grok 递归扫描 sessions/**/updates.jsonl（涵盖 subagents 且忽略 logs/unified.jsonl）；UTF-8 byte cursor 增量提交（残行不越过最后有效行）；兼容 ACP 封装与扁平 turn_completed；按 modelUsage 拆分事件（无则回退 summary.json.current_model_id）；inputTokens 不重复加缓存、costUsd = costUsdTicks / 1e10；summary.json 与 URL 解码目录归属工作区；rawJson 仅存脱敏摘要；diagnoseGrokBuild 与单测全绿。"
+      "executor": "evaluator",
+      "status": "pending",
+      "acceptance": "覆盖 spec 列出的 S1 文件；每条发现含 file:line、触发路径、复现（门控探针或 EXPLAIN）、影响量化与修复方案；P0/P1 经独立对抗复核。"
     },
     {
       "id": "F002",
-      "title": "Cursor 官方 stop hook 采集器与增量解析器（cursor-usage.jsonl）",
+      "title": "S2 读取与聚合审核：summaries、时间分桶、批次成本、配额最新值、事件游标",
       "priority": "high",
-      "executor": "generator",
-      "status": "completed",
-      "acceptance": "recordCursorHookPayload 严格剥离 text/prompt/message 等对话正文并仅原子追加脱敏数值行至 cursor-usage.jsonl（0 token 与非法输入静默跳过不阻塞）；installCursorHook/uninstallCursorHook 安全合并/清理 ~/.cursor/hooks.json 且保留既有用户 hook；parseCursorUsage 使用 UTF-8 byte cursor 增量去重并按 workspace_roots 匹配项目；diagnoseCursor 与单测全绿。"
+      "executor": "evaluator",
+      "status": "pending",
+      "acceptance": "覆盖 spec 列出的 S2 文件；热点查询在约 50 万合成事件上给出 EXPLAIN ANALYZE 证据；每条发现含复现与修复方案；P0/P1 经独立对抗复核。"
     },
     {
       "id": "F003",
-      "title": "CLI 采集诊断接线、Cursor Hook 子命令与仪表盘双来源样式",
+      "title": "S3 Harness 控制面审核：上报差分、心跳、模式意图、闸门决策与通知",
       "priority": "high",
-      "executor": "generator",
-      "status": "completed",
-      "acceptance": "UsageSource 增加 grok-build 与 cursor；TokenizerConfig.sources 新增可选 grokBuild/cursor（defaultConfig 为 true，readConfig 自动回填且兼容旧 mock）；collectEvents 与 diagnose grok-build/cursor、cursor-hook/install-cursor-hook/uninstall-cursor-hook 命令接线完整；DailySourceChart、SourceCardGrid、SourcePill 配置 grok-build(#F97316/orange) 与 cursor(#6366F1/indigo) 样式。"
+      "executor": "evaluator",
+      "status": "pending",
+      "acceptance": "覆盖 spec 列出的 S3 文件；重点核查事务锁时长、TOCTOU、重放与签名边界、写放大；每条发现含复现与修复方案；P0/P1 经独立对抗复核。"
     },
     {
       "id": "F004",
-      "title": "xAI / Grok 与 Cursor 变体模型归一化、定价种子与 OpenRouter 映射",
+      "title": "S4 鉴权、设备注册、管理端与定价管线审核",
       "priority": "high",
-      "executor": "generator",
-      "status": "completed",
-      "acceptance": "normalizeModelKey 正确剥离 [...]、仅限 grok 的 x-ai/ 与 xai/ 与 cursor- 前缀、日期后缀、-(xhigh|high|medium|low|max)(?:-fast)? 及 grok-<ver>-build；严格保护 grok-4-fast、grok-build-0.1、grok-code-fast-1、kimi-code/k3 与 kimi-code/kimi-for-coding-highspeed 不被误剥；MODEL_PRICES 收录 6 条 xAI <200K 定价；vendorFamily('grok-*') === 'xai' 与 OPENROUTER_SLUG.xai === 'x-ai' 测试全绿。"
+      "executor": "evaluator",
+      "status": "pending",
+      "acceptance": "覆盖 spec 列出的 S4 文件；重点核查越权、令牌比较、外部调用超时与失败处理；每条发现含复现与修复方案；P0/P1 经独立对抗复核。"
     },
     {
       "id": "F005",
-      "title": "Grok Build 与 Cursor 只读订阅配额 Provider 及多卡 SubscriptionCard UI",
+      "title": "S5 数据模型、索引、保留策略与运维配置审核",
       "priority": "high",
-      "executor": "generator",
-      "status": "completed",
-      "acceptance": "grokBuildProvider 只读 auth.json OAuth（忽略纯 api_key）并请求 /v1/billing?format=credits；cursorProvider 只读 auth.json 或只读 state.vscdb（绝不弹窗读 Keychain）并请求 GetCurrentPeriodUsage；两 Provider 永不泄露 bearer token 且失败互不阻塞；DEFAULT_PROVIDERS 完成注册；SubscriptionCard 保持单卡无 lg:grid-cols-2、多卡网格布局、15 分钟 freshness 门禁与对称中英 i18n，测试全绿。"
+      "executor": "evaluator",
+      "status": "pending",
+      "acceptance": "覆盖 schema、迁移、cleanup、连接池与部署运行期配置；索引对位以实际查询形状和 EXPLAIN 为据；每条发现含复现与修复方案；P0/P1 经独立对抗复核。"
     },
     {
       "id": "F006",
-      "title": "修复 public/install.sh 无运行中 Agent 时提前退出 Bug",
+      "title": "S6 Agent 端审核：采集、游标队列、同步重试、配额 Provider、解析器",
       "priority": "high",
-      "executor": "generator",
-      "status": "completed",
-      "acceptance": "public/install.sh 第 101 行 [ -n \"$pids\" ] || return 0 与第 113 行 [ -z \"$pids\" ] && return 0 显式返回 0；tests/cli/install-agent-lifecycle.test.ts 增补 set -euo pipefail 下空 PID 回归单测并通过。"
+      "executor": "evaluator",
+      "status": "pending",
+      "acceptance": "覆盖 src/cli、src/parsers、src/quota；重点核查游标与队列一致性、内存峰值、重试风暴、并发；每条发现含复现与修复方案；P0/P1 经独立对抗复核。"
     },
     {
       "id": "F007",
-      "title": "Agent 发布台账 v1.6.0 更新与全量 L1 自检门禁",
-      "priority": "high",
-      "executor": "generator",
-      "status": "completed",
-      "acceptance": "src/shared/agent-releases.json 追加 1.6.0（agent_feature_version 维持 9，中英 highlights 对称且通过 i18n 守门测试）；全量 npm run lint、npm run verify、npm test、无 AUTH_SECRET npm run build 全部通过；保持本地提交不自动 push main。"
-    },
-    {
-      "id": "F008",
-      "title": "独立 Evaluator 隔离验收与本地签收",
+      "title": "汇总去重、修复方案与审核报告签收",
       "priority": "high",
       "executor": "evaluator",
-      "status": "completed",
-      "acceptance": "隔离 fresh-context Evaluator 核验 F001-F007 零改动产品代码，编写 tests/evaluator/bl-grok-support.test.ts 边界探针，在本机执行只读 CLI diagnose 核查，重跑全量 L1 并落盘符合 schema 的 verdict.json 与 signoff 报告，仅保留本地提交。"
+      "status": "pending",
+      "acceptance": "机械合并各切片与复核结论（不改写判定），产出 backend-code-review-2026-12-07.md 与符合 schema 的 verdict.json；全量 L1 与基线一致；产品代码零改动；临时 PostgreSQL 已销毁。"
     }
   ]
 }
