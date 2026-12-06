@@ -51,6 +51,14 @@
       "spec": "docs/specs/BL-CODEX-QUOTA-WINDOW-spec.md",
       "source_batch": "BL-CODEX-QUOTA-WINDOW",
       "acceptance": "回流独立批次 F001 的周期标签修复及 F002 的 Kimi 验收产物；秒优先、旧分钟兼容、未知周期不猜测；保持百分比、账号隔离、freshness 和布局。原 F005 保持 pending，不因本次热修复而签收。"
+    },
+    {
+      "id": "F007",
+      "title": "用户批准热修复：登录会话脱敏、SSR 直传与防连接池打爆",
+      "priority": "high",
+      "executor": "generator",
+      "status": "completed",
+      "acceptance": "callbacks.session 仅返回白名单字段（不含 sessionToken）；getRequestSession 请求级去重；RootLayout 直传 session 至 AuthProvider（key 随身份切换且关闭窗口聚焦重拉）；Navbar 区分 loading 与 unauthenticated 并禁用动态导航预取；app 容器 DATABASE_URL 配连接池参数。原 F005 保持 pending，不因本次热修复而签收。"
     }
   ]
 }

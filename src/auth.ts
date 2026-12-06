@@ -3,6 +3,7 @@ import { PrismaAdapter } from "@auth/prisma-adapter";
 import Resend from "next-auth/providers/resend";
 import { prisma } from "@/server/db";
 import { resolveAuthSecret } from "@/server/auth-secret";
+import { shapeClientSession } from "@/shared/auth-session-shape";
 
 // Auth.js v5 root config. The framework hands us:
 //   * handlers — mounted at /api/auth/[...nextauth]/route.ts
@@ -54,9 +55,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
   },
   callbacks: {
     session({ session, user }) {
-      session.user.id = user.id;
-      session.user.role = (user as { role?: string }).role ?? "user";
-      return session;
+      return shapeClientSession(session, user);
     }
   }
 });

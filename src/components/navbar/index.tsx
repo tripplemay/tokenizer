@@ -18,7 +18,7 @@ const Navbar = (props: {
 }) => {
   const { onOpenSidenav, brandText } = props;
   const t = useTranslations();
-  const { data: session } = useSession();
+  const { data: session, status } = useSession();
   const [darkmode, setDarkmode] = React.useState(false);
   const [userMenuOpen, setUserMenuOpen] = React.useState(false);
   const userMenuRef = React.useRef<HTMLDivElement>(null);
@@ -94,6 +94,7 @@ const Navbar = (props: {
 
         <Link
           href="/devices"
+          prefetch={false}
           aria-label="设备管理"
           title="设备管理"
           className="cursor-pointer rounded-full p-1 text-gray-600 hover:text-brand-500 dark:text-white"
@@ -134,6 +135,7 @@ const Navbar = (props: {
                   <>
                     <Link
                       href="/admin/pricing"
+                      prefetch={false}
                       role="menuitem"
                       onClick={() => setUserMenuOpen(false)}
                       className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-gray-700 transition hover:bg-gray-100 dark:text-gray-200 dark:hover:bg-white/5"
@@ -156,9 +158,16 @@ const Navbar = (props: {
               </div>
             ) : null}
           </div>
+        ) : status === "loading" ? (
+          <span
+            aria-hidden="true"
+            data-testid="navbar-auth-loading"
+            className="ml-1 inline-flex h-7 w-7 animate-pulse rounded-full bg-gray-200 dark:bg-white/10"
+          />
         ) : (
           <Link
             href="/login"
+            prefetch={false}
             className="ml-1 rounded-full bg-brand-500 px-3 py-1 text-xs font-medium text-white shadow transition hover:bg-brand-600"
           >
             登录

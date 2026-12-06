@@ -35,7 +35,7 @@ services:
       postgres:
         condition: service_healthy
     environment:
-      DATABASE_URL: postgresql://tokenizer:tokenizer@postgres:5432/tokenizer
+      DATABASE_URL: postgresql://tokenizer:tokenizer@postgres:5432/tokenizer?connection_limit=20&pool_timeout=20
       ADMIN_TOKEN: ${ADMIN_TOKEN:-change-me}
       NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}
       GIT_COMMIT: ${GIT_COMMIT:-unknown}

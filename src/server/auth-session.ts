@@ -1,6 +1,11 @@
+import { cache } from "react";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { DEFAULT_TENANT_ID } from "./auth";
+
+// Request-scoped deduplication so RootLayout, page, and nested Server
+// Components share a single session lookup per render.
+export const getRequestSession = cache(async () => auth());
 
 // Multi-tenant abstraction. In Phase 1 (where tenant === user), this returns
 // the logged-in user's id. Pages and queries thread the resolved tenantId
@@ -14,12 +19,12 @@ import { DEFAULT_TENANT_ID } from "./auth";
 // which redirects unauthenticated visitors to /login.
 
 export async function getCurrentTenantId(): Promise<string> {
-  const session = await auth();
+  const session = await getRequestSession();
   return session?.user?.id ?? DEFAULT_TENANT_ID;
 }
 
 export async function requireSession() {
-  const session = await auth();
+  const session = await getRequestSession();
   if (!session?.user?.id) {
     redirect("/login");
   }
@@ -31,7 +36,7 @@ export async function requireSession() {
 // surface simply doesn't exist for them). role lives on session.user.role and
 // defaults to "user" (see src/auth.ts session callback).
 export async function requireAdmin() {
-  const session = await auth();
+  const session = await getRequestSession();
   if (!session?.user?.id) {
     redirect("/login");
   }
@@ -44,5 +49,5 @@ export async function requireAdmin() {
 // Useful when a page is "auth optional" — show a friendlier message instead
 // of redirecting, e.g. for landing or marketing surfaces.
 export async function getSessionOrNull() {
-  return auth();
+  return getRequestSession();
 }

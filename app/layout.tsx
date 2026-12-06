@@ -8,7 +8,7 @@ import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages } from "next-intl/server";
 import { AdminShell } from "./admin-shell";
 import { AuthProvider } from "./session-provider";
-import { auth } from "@/auth";
+import { getRequestSession } from "@/server/auth-session";
 import { getAgentUpdateSummary, INSTALL_COMMANDS } from "@/server/agent-version";
 import { latestAgentReleaseHighlights } from "@/shared/agent-release-version";
 import { shouldRenderUpgradeBanner, UpgradeBanner } from "./_components/upgrade-banner";
@@ -21,7 +21,7 @@ export const metadata: Metadata = {
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const locale = await getLocale();
   const messages = await getMessages();
-  const session = await auth();
+  const session = await getRequestSession();
   const updateSummary = session?.user?.id
     ? await getAgentUpdateSummary(session.user.id)
     : null;
@@ -40,7 +40,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang={locale}>
       <body id="root">
         <NextIntlClientProvider locale={locale} messages={messages}>
-          <AuthProvider>
+          <AuthProvider session={session}>
             <AdminShell banner={banner}>
               {children}
             </AdminShell>

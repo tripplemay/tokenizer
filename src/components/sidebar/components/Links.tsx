@@ -27,7 +27,7 @@ export const SidebarLinks = (props: { routes: RoutesType[] }): JSX.Element => {
       // route.name is a translation key (e.g. "nav.overview").
       const label = t(route.name);
       return (
-        <NavLink key={index} href={href}>
+        <NavLink key={index} href={href} prefetch={false}>
           <div className="relative mb-3 flex hover:cursor-pointer">
             <li
               className="my-[3px] flex cursor-pointer items-center px-8"
