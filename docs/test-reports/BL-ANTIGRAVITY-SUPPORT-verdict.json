@@ -1,0 +1,44 @@
+{
+  "batch_id": "BL-ANTIGRAVITY-SUPPORT",
+  "fix_round": 0,
+  "created_at": "2026-12-06T11:46:00Z",
+  "waiting": null,
+  "verdicts": [
+    {
+      "feature_id": "F001",
+      "result": "PASS",
+      "evidence": "Audited src/parsers/antigravity.ts (333 lines), src/shared/usage.ts, and zero-diff prisma/schema.prisma (b722392..825e8d2). Confirmed 3-surface scanning (antigravity-cli/antigravity/antigravity-ide -> source='antigravity' with rawJson.surface), inputTokens = rawInput + cachedInputTokens + cacheWriteTokens, CHECKPOINT lastModel inheritance across UTF-8 byte-cursor boundaries, compactRawJson stripping content/thinking/tool_calls/error, and readonly conversation_summaries.db fallback. All 5 evaluator F001 boundary probes in tests/evaluator/bl-antigravity-support.test.ts and 4 generator tests in tests/parsers/antigravity.test.ts passed.",
+      "steps_to_reproduce": "npx vitest run tests/evaluator/bl-antigravity-support.test.ts tests/parsers/antigravity.test.ts"
+    },
+    {
+      "feature_id": "F002",
+      "result": "PASS",
+      "evidence": "Audited src/cli/collect.ts, src/cli/config.ts (sources.antigravity=true with readConfig backfill), src/cli/index.ts (diagnose antigravity), app/daily-source-chart.tsx (#0EA5E9), app/_components/source-card-grid.tsx (#0EA5E9), app/_components/source-pill.tsx (sky badge), and src/shared/model-pricing.ts (EFFORT_SUFFIX_RE stripping -(xhigh|high|medium|low)$ after DATE_SUFFIX_RE, zero fabricated MODEL_PRICES entries). Evaluator probes and existing CLI/pricing suites passed.",
+      "steps_to_reproduce": "npx vitest run tests/evaluator/bl-antigravity-support.test.ts tests/cli/config-antigravity.test.ts tests/shared/model-pricing.test.ts"
+    },
+    {
+      "feature_id": "F003",
+      "result": "PASS",
+      "evidence": "Audited src/quota/antigravity.ts (268 lines) and src/quota/registry.ts. Confirmed shell-free execFile(bin, ['usage', '--json'], { timeout: 15000 }), remaining_fraction -> utilization conversion with [0,1] clamping/6-decimal rounding, sentinel 1970-01-01T00:00:00Z -> resetsAt: undefined, exact limit_window_seconds (weekly=604800, 5h=18000, unknown omitted), non-sensitive installation_id fallback to 'default', and DEFAULT_PROVIDERS error isolation preserving codex-chatgpt snapshots. Evaluator F003 probes and tests/quota/antigravity.test.ts (7) + tests/quota/registry.test.ts (4) passed.",
+      "steps_to_reproduce": "npx vitest run tests/evaluator/bl-antigravity-support.test.ts tests/quota/antigravity.test.ts tests/quota/registry.test.ts"
+    },
+    {
+      "feature_id": "F004",
+      "result": "PASS",
+      "evidence": "Audited app/_components/subscription-card.tsx (307 lines), messages/en.json, and messages/zh-CN.json. Confirmed single-provider renders Card without lg:grid-cols-2, dual-provider renders lg:grid-cols-2, Antigravity groups ordered Gemini Models -> Claude and GPT models -> alpha with ascending window duration sort and 15-min freshness guard, and strict en.json/zh-CN.json key & placeholder parity. Evaluator F004 probes (3) and tests/shared/subscription-card.test.ts (39) passed.",
+      "steps_to_reproduce": "npx vitest run tests/evaluator/bl-antigravity-support.test.ts tests/shared/subscription-card.test.ts"
+    },
+    {
+      "feature_id": "F005",
+      "result": "PASS",
+      "evidence": "Audited src/shared/agent-releases.json (v1.5.0 added, released_on 2026-12-06, agent_feature_version 9, symmetric en/zh-CN highlights) and src/shared/agent-feature-version.ts (AGENT_FEATURE_VERSION=9, MIN_AGENT_FEATURE_VERSION=9 untouched). Full L1 passed on HEAD 825e8d2 + evaluator tests: npm run lint (0 warnings/0 errors), npm run verify (exit 0), npm test (112 passed | 7 skipped [119], 1504 passed | 20 skipped [1524]), and Next.js production build without AUTH_SECRET (exit 0).",
+      "steps_to_reproduce": "npm run lint && npm run verify && npm test && env -u AUTH_SECRET DATABASE_URL=postgresql://placeholder:placeholder@localhost:5432/placeholder npm run build"
+    },
+    {
+      "feature_id": "F006",
+      "result": "PASS",
+      "evidence": "Isolated evaluator executed read-only local real-data verification on macOS host: (1) npx tsx src/cli/index.ts diagnose antigravity exited 0 reporting cli summaryDb=yes transcripts=24, app summaryDb=yes transcripts=2, ide summaryDb=yes transcripts=0; (2) read-only parseAntigravityUsage({ homeDir, projectRoots: [~/project] }) dry-run returned eventCount=2880 across surfaces [app, cli], 7 distinct models, 4 distinct workspaces, 0 warnings, and passed all source/token/redaction invariants; (3) read-only antigravityProvider.isConfigured()===true and fetch() returned error=undefined, snapshotCount=4 (gemini-weekly 0.069609/604800s, gemini-5h 0.031039/18000s, 3p-weekly 0/604800s, 3p-5h 0/18000s with resetsAt===undefined).",
+      "steps_to_reproduce": "npx tsx src/cli/index.ts diagnose antigravity && read-only npx tsx -e dry-runs for parseAntigravityUsage and antigravityProvider.fetch()"
+    }
+  ]
+}

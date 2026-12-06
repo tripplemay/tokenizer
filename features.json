@@ -47,7 +47,7 @@
       "title": "独立验收、本机真实 Antigravity 数据实测与签收",
       "priority": "high",
       "executor": "evaluator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "隔离 Evaluator 独立核验 F001-F005 并编写 tests/evaluator/bl-antigravity-support.test.ts 边界探针；HEAD 全量 L1 全绿；本机只读实测 diagnose antigravity、真实 ~/.gemini/antigravity* 解析 dry-run 与真实 agy usage --json 抓取 dry-run 通过；落盘 verdict 与 signoff（标注云端部署与 L2 同步待用户授权 push）。"
     }
   ]
