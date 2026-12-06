@@ -7,7 +7,7 @@
       "title": "xAI Grok Build CLI 增量解析器 + 工作区归属 + diagnoseGrokBuild",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "支持 $GROK_HOME/~/.grok 递归扫描 sessions/**/updates.jsonl（涵盖 subagents 且忽略 logs/unified.jsonl）；UTF-8 byte cursor 增量提交（残行不越过最后有效行）；兼容 ACP 封装与扁平 turn_completed；按 modelUsage 拆分事件（无则回退 summary.json.current_model_id）；inputTokens 不重复加缓存、costUsd = costUsdTicks / 1e10；summary.json 与 URL 解码目录归属工作区；rawJson 仅存脱敏摘要；diagnoseGrokBuild 与单测全绿。"
     },
     {
