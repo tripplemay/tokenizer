@@ -13,6 +13,8 @@ describe("vendorFamily", () => {
     expect(vendorFamily("kimi-for-coding")).toBe("moonshot");
     expect(vendorFamily("minimax-m2.5-free")).toBe("minimax");
     expect(vendorFamily("mimo-v2.5-pro")).toBe("xiaomi");
+    expect(vendorFamily("grok-4.7")).toBe("xai");
+    expect(vendorFamily("grok-code-fast-1")).toBe("xai");
     expect(vendorFamily("totally-unknown")).toBe(null);
   });
 });
@@ -36,6 +38,8 @@ describe("toOpenRouterId", () => {
     expect(toOpenRouterId("gemini-3.1-pro-preview")).toBe("google/gemini-3.1-pro-preview");
     expect(toOpenRouterId("glm-5")).toBe("z-ai/glm-5");
     expect(toOpenRouterId("deepseek-v4-pro")).toBe("deepseek/deepseek-v4-pro");
+    expect(toOpenRouterId("grok-4.7")).toBe("x-ai/grok-4.7");
+    expect(toOpenRouterId("grok-code-fast-1")).toBe("x-ai/grok-code-fast-1");
   });
 
   it("maps a -free suffix to :free", () => {

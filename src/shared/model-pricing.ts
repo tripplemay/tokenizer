@@ -92,7 +92,17 @@ export const MODEL_PRICES: Record<string, ModelPriceRow> = {
   // MiniMax M2.5 accessed via OpenRouter free tier — the "-free" suffix in the
   // model id means literal $0 to the user. The paid tier (minimax-m2.5 without
   // -free) lists at $0.30 / $1.20 per Mtok; add it if we see paid traffic.
-  "minimax-m2.5-free": { input: 0, cacheRead: 0, cacheWrite: 0, output: 0 }
+  "minimax-m2.5-free": { input: 0, cacheRead: 0, cacheWrite: 0, output: 0 },
+
+  // xAI Grok — https://docs.x.ai/docs/models (standard context <200K tokens;
+  // >=200K context doubles rates, same pattern as gemini-3.1-pro-preview above;
+  // no documented cache-write premium, so cacheWrite == base input).
+  "grok-4.7": { input: 2.0, cacheRead: 0.5, cacheWrite: 2.0, output: 6.0 },
+  "grok-4.6": { input: 2.0, cacheRead: 0.5, cacheWrite: 2.0, output: 6.0 },
+  "grok-4.5": { input: 2.0, cacheRead: 0.3, cacheWrite: 2.0, output: 6.0 },
+  "grok-4": { input: 3.0, cacheRead: 0.75, cacheWrite: 3.0, output: 15.0 },
+  "grok-build-0.1": { input: 1.0, cacheRead: 0.2, cacheWrite: 1.0, output: 2.0 },
+  "grok-code-fast-1": { input: 0.2, cacheRead: 0.02, cacheWrite: 0.2, output: 1.5 }
 };
 
 // Xiaomi MiMo is omitted from MODEL_PRICES because its pricing structure
@@ -100,15 +110,29 @@ export const MODEL_PRICES: Record<string, ModelPriceRow> = {
 // official key.
 MODEL_PRICES["mimo-v2.5-pro"] = { input: 1.0, cacheRead: 1.0, cacheWrite: 1.0, output: 3.0 };
 
+const BRACKET_PARAMS_RE = /\[[^\]]+\]$/;
+const XAI_OR_CURSOR_GROK_PREFIX_RE = /^(?:x-ai\/|xai\/|cursor-)(?=grok)/;
 const DATE_SUFFIX_RE = /-\d{8}$/;
-const EFFORT_SUFFIX_RE = /-(xhigh|high|medium|low)$/;
+const EFFORT_SUFFIX_RE = /-(xhigh|high|medium|low|max)(?:-fast)?$/;
+const GROK_BUILD_VARIANT_RE = /^(grok-\d+(?:\.\d+)*)-build$/;
 
-// Some providers append a build date (e.g. claude-haiku-4-5-20251001) or an
-// Antigravity reasoning effort tier (-xhigh/-high/-medium/-low). Strip both so
-// variants share one canonical key for pricing lookup while keeping raw event names.
+// Some providers append a build date (e.g. claude-haiku-4-5-20251001), Cursor
+// bracket parameters ([context=1m,...]), an x-ai/xai/cursor- Grok wrapper
+// prefix, a reasoning effort (+ optional -fast) tier, or a versioned -build
+// channel suffix (grok-4.7-build). Strip them cleanly so variants share one
+// canonical key while keeping protected base IDs (grok-4-fast, grok-build-0.1,
+// grok-code-fast-1, kimi-code/k3) intact.
 export function normalizeModelKey(model: string | null | undefined): string | null {
   if (!model) return null;
-  return model.toLowerCase().trim().replace(DATE_SUFFIX_RE, "").replace(EFFORT_SUFFIX_RE, "");
+  let key = model.toLowerCase().trim();
+  if (!key) return null;
+  key = key
+    .replace(BRACKET_PARAMS_RE, "")
+    .replace(XAI_OR_CURSOR_GROK_PREFIX_RE, "")
+    .replace(DATE_SUFFIX_RE, "")
+    .replace(EFFORT_SUFFIX_RE, "")
+    .replace(GROK_BUILD_VARIANT_RE, "$1");
+  return key || null;
 }
 
 export type TokenAggregate = {

@@ -31,7 +31,7 @@
       "title": "xAI / Grok 与 Cursor 变体模型归一化、定价种子与 OpenRouter 映射",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "normalizeModelKey 正确剥离 [...]、仅限 grok 的 x-ai/ 与 xai/ 与 cursor- 前缀、日期后缀、-(xhigh|high|medium|low|max)(?:-fast)? 及 grok-<ver>-build；严格保护 grok-4-fast、grok-build-0.1、grok-code-fast-1、kimi-code/k3 与 kimi-code/kimi-for-coding-highspeed 不被误剥；MODEL_PRICES 收录 6 条 xAI <200K 定价；vendorFamily('grok-*') === 'xai' 与 OPENROUTER_SLUG.xai === 'x-ai' 测试全绿。"
     },
     {

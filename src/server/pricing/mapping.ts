@@ -12,6 +12,7 @@ export function vendorFamily(modelKey: string): string | null {
   if (/^(kimi|moonshot)/.test(modelKey)) return "moonshot";
   if (/^minimax/.test(modelKey)) return "minimax";
   if (/^mimo/.test(modelKey)) return "xiaomi";
+  if (/^grok/.test(modelKey)) return "xai";
   return null;
 }
 
@@ -25,7 +26,8 @@ const OPENROUTER_SLUG: Record<string, string> = {
   zhipu: "z-ai",
   moonshot: "moonshotai",
   minimax: "minimax",
-  xiaomi: "xiaomi"
+  xiaomi: "xiaomi",
+  xai: "x-ai"
 };
 
 // Explicit overrides where the algorithm can't produce a correct id (research

@@ -27,6 +27,25 @@ describe("normalizeModelKey", () => {
     expect(normalizeModelKey("kimi-code/kimi-for-coding-highspeed")).toBe("kimi-code/kimi-for-coding-highspeed");
     expect(normalizeModelKey("claude-opus-4-8")).toBe("claude-opus-4-8");
   });
+
+  it("normalizes xAI Grok and Cursor model variants while protecting distinct base IDs", () => {
+    expect(normalizeModelKey("x-ai/grok-4.7")).toBe("grok-4.7");
+    expect(normalizeModelKey("xai/grok-4.7-build")).toBe("grok-4.7");
+    expect(normalizeModelKey("grok-4.7-build")).toBe("grok-4.7");
+    expect(normalizeModelKey("grok-4.7-xhigh-fast")).toBe("grok-4.7");
+    expect(normalizeModelKey("cursor-grok-4.6-high-fast")).toBe("grok-4.6");
+    expect(normalizeModelKey("cursor-grok-4.5-high")).toBe("grok-4.5");
+    expect(normalizeModelKey("claude-opus-5-5-max-fast")).toBe("claude-opus-5-5");
+    expect(normalizeModelKey("gpt-5.3-codex-high-fast")).toBe("gpt-5.3-codex");
+    expect(normalizeModelKey("claude-opus-4-8[context=1m,effort=high,fast=false]")).toBe("claude-opus-4-8");
+
+    // Protected base IDs must remain intact and never conflate tiers.
+    expect(normalizeModelKey("grok-4-fast")).toBe("grok-4-fast");
+    expect(estimateCost("grok-4-fast", { inputTokens: 1000, cachedInputTokens: 0, cacheWriteTokens: 0, outputTokens: 500 })).toBeNull();
+    expect(normalizeModelKey("grok-build-0.1")).toBe("grok-build-0.1");
+    expect(normalizeModelKey("grok-code-fast-1")).toBe("grok-code-fast-1");
+    expect(normalizeModelKey("kimi-code/k3")).toBe("kimi-code/k3");
+  });
 });
 
 describe("estimateCost", () => {
@@ -107,7 +126,13 @@ describe("estimateCost", () => {
       "glm-5",
       "glm-4.7",
       "mimo-v2.5-pro",
-      "minimax-m2.5-free"
+      "minimax-m2.5-free",
+      "grok-4.7",
+      "grok-4.6",
+      "grok-4.5",
+      "grok-4",
+      "grok-build-0.1",
+      "grok-code-fast-1"
     ];
     for (const model of observedModels) {
       const cost = estimateCost(model, { inputTokens: 1000, cachedInputTokens: 0, cacheWriteTokens: 0, outputTokens: 500 });
