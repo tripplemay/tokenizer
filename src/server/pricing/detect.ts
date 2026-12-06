@@ -1,6 +1,8 @@
 import { prisma } from "../db";
 import { MODEL_PRICES, normalizeModelKey } from "@/shared/model-pricing";
-import { MODEL_PRICE_STATUS, isFreeConventionKey } from "@/shared/model-price";
+import { MODEL_PRICE_STATUS, isFreeConventionKey, isValidTrackableModelKey } from "@/shared/model-price";
+
+export const MAX_INGEST_DETECT_KEYS_PER_BATCH = 5;
 
 export type DetectedModelRow = {
   modelKey: string;
@@ -28,10 +30,10 @@ export function planModelPriceDetection(
   const out: DetectedModelRow[] = [];
   for (const raw of rawModels) {
     const key = normalizeModelKey(raw);
-    if (!key) continue; // null / unknown model — tracked separately upstream
+    if (!isValidTrackableModelKey(key)) continue; // null / malformed / injection / oversized
     if (seen.has(key)) continue; // dedupe within the batch
     seen.add(key);
-    if (MODEL_PRICES[key]) continue; // already priced by the static seed
+    if (Object.prototype.hasOwnProperty.call(MODEL_PRICES, key)) continue; // already priced by the static seed
     if (existingKeys.has(key)) continue; // already tracked (detected/pending/rejected/...)
     if (isFreeConventionKey(key)) {
       out.push({
@@ -55,17 +57,21 @@ export function planModelPriceDetection(
 // Best-effort DB glue for the ingest path. NEVER throws into ingest — the caller
 // wraps it, but we also keep the DB work minimal and race-safe (createMany with
 // skipDuplicates handles two batches detecting the same new model at once).
+// Bounds new rows inserted per untrusted batch to prevent table/lookup fan-out.
 // Returns the keys that still need a price lookup (status=detected) so the
 // caller can decide whether to kick one off.
 export async function detectAndTrackUnpricedModels(
-  rawModels: Array<string | null | undefined>
+  rawModels: Array<string | null | undefined>,
+  maxKeys: number = MAX_INGEST_DETECT_KEYS_PER_BATCH
 ): Promise<string[]> {
   // Pre-filter against the static seed so we only hit the DB for genuinely new
   // keys — the overwhelmingly common case is a batch of already-priced models.
   const candidateKeys = new Set<string>();
   for (const raw of rawModels) {
     const key = normalizeModelKey(raw);
-    if (key && !MODEL_PRICES[key]) candidateKeys.add(key);
+    if (isValidTrackableModelKey(key) && !Object.prototype.hasOwnProperty.call(MODEL_PRICES, key)) {
+      candidateKeys.add(key);
+    }
   }
   if (candidateKeys.size === 0) return [];
 
@@ -75,7 +81,8 @@ export async function detectAndTrackUnpricedModels(
   });
   const existingKeys = new Set(existing.map((row) => row.modelKey));
 
-  const toCreate = planModelPriceDetection([...candidateKeys], existingKeys);
+  const limit = Math.max(0, Math.trunc(maxKeys));
+  const toCreate = planModelPriceDetection([...candidateKeys], existingKeys).slice(0, limit);
   if (toCreate.length === 0) return [];
 
   await prisma.modelPrice.createMany({ data: toCreate, skipDuplicates: true });

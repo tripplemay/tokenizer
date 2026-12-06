@@ -42,6 +42,21 @@ export const REPROCESSABLE_STATUSES: ModelPriceStatus[] = [
 // the price overlay and the cached dashboards at once.
 export const MODEL_PRICES_CACHE_TAG = "model-prices";
 
+export const MAX_TRACKABLE_MODEL_KEY_LENGTH = 128;
+const TRACKABLE_MODEL_KEY_RE = /^[a-z0-9][a-z0-9._:/-]{0,127}$/;
+
+// Restrict auto-tracked ModelPrice keys to canonical identifier characters so
+// untrusted batch uploads cannot pollute the global pricing table or inject
+// instructions/oversized strings into LLM fallback prompts.
+export function isValidTrackableModelKey(key: string | null | undefined): key is string {
+  return (
+    typeof key === "string" &&
+    key.length > 0 &&
+    key.length <= MAX_TRACKABLE_MODEL_KEY_LENGTH &&
+    TRACKABLE_MODEL_KEY_RE.test(key)
+  );
+}
+
 // A trailing "-free" suffix (OpenRouter free-tier convention) means literal $0
 // to the user, mirroring the hand-curated seed rows deepseek-v4-flash-free and
 // minimax-m2.5-free. Detection auto-applies $0 for these instead of queuing a

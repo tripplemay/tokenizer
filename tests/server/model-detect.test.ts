@@ -56,6 +56,21 @@ describe("planModelPriceDetection (pure)", () => {
   it("ignores null / empty models", () => {
     expect(planModelPriceDetection([null, undefined, ""], new Set())).toEqual([]);
   });
+
+  it("ignores malformed, oversized, underscore-prefixed, and injection model strings", () => {
+    expect(
+      planModelPriceDetection(
+        [
+          "__proto__",
+          "-leading-dash",
+          "bad\ninject",
+          'model"quote',
+          `too-long-${"x".repeat(200)}`
+        ],
+        new Set()
+      )
+    ).toEqual([]);
+  });
 });
 
 describe("detectAndTrackUnpricedModels (DB glue)", () => {
@@ -86,6 +101,18 @@ describe("detectAndTrackUnpricedModels (DB glue)", () => {
     expect(prismaMock.modelPrice.createMany).toHaveBeenCalledWith({ data: created, skipDuplicates: true });
     // Only the detected key needs a lookup; the -free row is already priced.
     expect(keys).toEqual(["brand-new-pro"]);
+  });
+
+  it("caps newly detected keys per ingest batch to 5", async () => {
+    prismaMock.modelPrice.findMany.mockResolvedValue([]);
+    prismaMock.modelPrice.createMany.mockResolvedValue({ count: 5 });
+
+    const many = Array.from({ length: 12 }, (_, i) => `brand-new-cap-${i}`);
+    const keys = await detectAndTrackUnpricedModels(many);
+
+    expect(keys).toHaveLength(5);
+    const created = prismaMock.modelPrice.createMany.mock.calls[0][0].data;
+    expect(created).toHaveLength(5);
   });
 });
 

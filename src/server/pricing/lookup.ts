@@ -1,6 +1,19 @@
 import { revalidateTag } from "next/cache";
 import { prisma } from "../db";
-import { MODEL_PRICES_CACHE_TAG, MODEL_PRICE_STATUS, REPROCESSABLE_STATUSES } from "@/shared/model-price";
+import {
+  isValidTrackableModelKey,
+  MODEL_PRICES_CACHE_TAG,
+  MODEL_PRICE_STATUS,
+  REPROCESSABLE_STATUSES
+} from "@/shared/model-price";
+
+export const MAX_LOOKUP_KEYS_PER_RUN = 25;
+export const MAX_LLM_FALLBACK_CALLS_PER_RUN = 5;
+
+export type LookupRunOptions = {
+  maxKeys?: number;
+  maxLlmCalls?: number;
+};
 import { toLiteLLMKeys, toOpenRouterId } from "./mapping";
 import { classifyStructuredCandidates, parseLiteLLMPrice, parseOpenRouterPrice, type PriceCandidate } from "./sources";
 import { fetchLiteLLMCatalog, fetchOpenRouterCatalog, liteLLMUrl, openRouterUrl } from "./catalog";
@@ -35,8 +48,10 @@ async function updateIfPending(
 // then an optional LLM candidate — with the tiering in
 // classifyStructuredCandidates deciding auto_applied vs pending_review. Runs
 // out-of-band (via after()); safe to call with keys already resolved.
-export async function runPriceLookups(modelKeys: string[]): Promise<void> {
-  const keys = [...new Set(modelKeys.filter((k): k is string => Boolean(k)))];
+export async function runPriceLookups(modelKeys: string[], options: LookupRunOptions = {}): Promise<void> {
+  const maxKeys = Math.max(0, Math.trunc(options.maxKeys ?? MAX_LOOKUP_KEYS_PER_RUN));
+  const maxLlmCalls = Math.max(0, Math.trunc(options.maxLlmCalls ?? MAX_LLM_FALLBACK_CALLS_PER_RUN));
+  const keys = [...new Set(modelKeys.filter(isValidTrackableModelKey))].slice(0, maxKeys);
   if (keys.length === 0) return;
 
   // Only touch rows still awaiting a lookup — a concurrent admin review may have
@@ -53,6 +68,7 @@ export async function runPriceLookups(modelKeys: string[]): Promise<void> {
   const liteUrl = liteLLMUrl();
 
   let anyBillable = false;
+  let llmCalls = 0;
   for (const modelKey of pending) {
     try {
       const liteCandidate = liteLLM ? firstLiteLLMMatch(liteLLM, modelKey, liteUrl) : null;
@@ -83,6 +99,11 @@ export async function runPriceLookups(modelKeys: string[]): Promise<void> {
         continue;
       }
 
+      if (llmCalls >= maxLlmCalls) {
+        // Leave row in its reprocessable status rather than marking failed.
+        continue;
+      }
+      llmCalls += 1;
       const llm = await lookupPriceViaLLM(modelKey);
       if (llm) {
         await updateIfPending(modelKey, {

@@ -1,5 +1,6 @@
 import { after } from "next/server";
-import { runPriceLookups } from "./lookup";
+import { isValidTrackableModelKey } from "@/shared/model-price";
+import { type LookupRunOptions, runPriceLookups } from "./lookup";
 
 // Master switch for the auto-lookup pipeline. Detection (enqueuing) runs
 // regardless; only the outbound price lookups are gated so the feature can ship
@@ -15,11 +16,15 @@ export function isAutoPricingEnabled(): boolean {
 // "event-driven at ingest" trigger. No-op unless auto-pricing is enabled. Never
 // throws into the caller; failures are logged and left as `failed` rows for the
 // next scan to retry.
-export async function maybeTriggerPriceLookup(detectedKeys: string[]): Promise<void> {
-  if (!isAutoPricingEnabled() || detectedKeys.length === 0) return;
+export async function maybeTriggerPriceLookup(
+  detectedKeys: string[],
+  options?: LookupRunOptions
+): Promise<void> {
+  const safeKeys = [...new Set(detectedKeys.filter(isValidTrackableModelKey))];
+  if (!isAutoPricingEnabled() || safeKeys.length === 0) return;
   after(async () => {
     try {
-      await runPriceLookups(detectedKeys);
+      await runPriceLookups(safeKeys, options);
     } catch (error) {
       console.error("price lookup trigger failed", error);
     }

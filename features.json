@@ -23,7 +23,7 @@
       "title": "修复 B-06 & B-25 [P1]：ModelPrice 白名单限流防注入及 pricing scan 重试 failed/detected",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "定义并导出 isValidTrackableModelKey（<=128 且匹配安全字符集）；detect 过滤非法 key、用 hasOwnProperty 查静态表、单批 ingest 最多新增 5 条；lookupPriceViaLLM 校验 key 并使用 system/user(JSON) 分离防注入；runPriceLookups 与 trigger 限流每轮最多 25 key / 5 次 LLM 调用且超限行保持可重试状态；POST /api/admin/pricing/scan 将既有 failed/detected 合法 key 一并纳入待查触发并在 dryRun summary 体现；单测全绿。"
     },
     {
