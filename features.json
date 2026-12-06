@@ -23,7 +23,7 @@
       "title": "Antigravity 订阅配额 Provider（agy usage --json）与注册表集成",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "无 shell 调用 agy usage --json 并转换 remaining_fraction -> utilization；1970-01-01T00:00:00Z 哨兵置空 resetsAt；精确写入 limit_window_seconds（weekly/5h 等），未知周期不猜测；使用非敏感 installation_id（回退 default）；注册入 DEFAULT_PROVIDERS 且失败完全隔离不影响 codex-chatgpt。"
     },
     {

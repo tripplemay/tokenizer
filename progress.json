@@ -2,11 +2,11 @@
   "status": "building",
   "user_goal": "新增对 Google Antigravity（CLI / App 2.0 / IDE）的完整支持：Token 用量增量解析与控制台展示、推理档位模型归一化、以及基于 agy usage --json 的订阅配额采集与首页多 Provider 配额卡展示。",
   "total_features": 6,
-  "completed_features": 2,
+  "completed_features": 3,
   "fix_rounds": 0,
   "current_sprint": "BL-ANTIGRAVITY-SUPPORT",
   "dashboard_url": null,
-  "last_updated": "2026-12-06T11:29:00Z",
+  "last_updated": "2026-12-06T11:30:30Z",
   "reference_docs": [
     "docs/test-reports/BL-HOMEPAGE-FRESHNESS-signoff-2026-12-06.md",
     "docs/test-reports/BL-CODEX-QUOTA-WINDOW-verdict.json"

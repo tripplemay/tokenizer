@@ -1,9 +1,10 @@
+import { antigravityProvider } from "./antigravity";
 import { codexChatgptProvider } from "./codex-chatgpt";
 import type { QuotaProvider, QuotaProviderError, QuotaSnapshotInput } from "./types";
 
 // Default list. Tests pass an explicit array; production calls
 // runConfiguredProviders() with no args and uses this.
-const DEFAULT_PROVIDERS: QuotaProvider[] = [codexChatgptProvider];
+const DEFAULT_PROVIDERS: QuotaProvider[] = [codexChatgptProvider, antigravityProvider];
 
 export async function runConfiguredProviders(providers: QuotaProvider[] = DEFAULT_PROVIDERS): Promise<{
   snapshots: QuotaSnapshotInput[];
