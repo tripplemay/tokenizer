@@ -15,7 +15,7 @@
       "title": "修复 B-02 & B-03 [P1]：用量批量入库边界清洗/行级隔离与 ensureProject 并发唯一性（含迁移）",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "normalizeTokenCount/computeTotalTokens 钳制 INT4 上限 2147483647；stripNullBytesDeep 清洗对象键与值且 ensureDevice/ensureProject/detect 均消费预清洗字段；/api/usage/events/batch 对畸形 JSON 或缺失 device/events 返回 400；ingestUsageEvents 行级隔离无效 occurredAt/非 string 必需字段并在 costUsd 越界/NaN/非数字串时安全置 null；ensureProject 并发 repoKey P2002 回查、(userId, workspacePath) upsert 不覆盖规范名称、纯名称分支限定 repoKey=null 并捕获 P2002；新增去重+部分唯一索引迁移 20261207000000_unique_name_only_project；单测全绿。"
     },
     {

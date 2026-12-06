@@ -97,6 +97,8 @@ model Project {
 
   @@unique([userId, workspacePath])
   @@unique([userId, repoKey])
+  // Name-only rows (workspacePath IS NULL AND repoKey IS NULL) are also enforced
+  // unique per (userId, name) via partial index "Project_userId_name_nameonly_key".
   @@index([userId])
   @@index([name])
 }

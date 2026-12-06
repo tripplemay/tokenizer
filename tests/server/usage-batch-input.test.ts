@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
   prisma: {
     device: { upsert: vi.fn() },
     deviceToken: { update: vi.fn() },
-    project: { findFirst: vi.fn(), create: vi.fn() },
+    project: { findFirst: vi.fn(), create: vi.fn(), upsert: vi.fn() },
     usageEvent: { createMany: vi.fn() }
   }
 }));
@@ -73,5 +73,101 @@ describe("usage batch hot-path input cleaning", () => {
     expect(eventRows[0].source).toBe(`kimicode${"x".repeat(92)}`);
     expect(eventRows[0].source).toHaveLength(100);
     expect(eventRows[0].source).not.toMatch(/[\u0000-\u001F\u007F-\u009F]/);
+  });
+
+  it("returns 400 on malformed JSON or missing required device/events fields", async () => {
+    const badJson = new Request("http://localhost/api/usage/events/batch", {
+      method: "POST",
+      headers: { authorization: "Bearer token", "content-type": "application/json" },
+      body: "{not-json"
+    }) as never;
+    expect((await POST(badJson)).status).toBe(400);
+
+    const badEvents = new Request("http://localhost/api/usage/events/batch", {
+      method: "POST",
+      headers: { authorization: "Bearer token", "content-type": "application/json" },
+      body: JSON.stringify({ device: { id: "device-1", name: "ok" }, events: "not-an-array" })
+    }) as never;
+    expect((await POST(badEvents)).status).toBe(400);
+  });
+
+  it("isolates invalid rows, clamps costUsd/tokens, and strips NUL bytes from keys, device fields, repoKey, and model", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    mocks.prisma.project.upsert.mockResolvedValue({ id: "project-git" });
+
+    const req = new Request("http://localhost/api/usage/events/batch", {
+      method: "POST",
+      headers: { authorization: "Bearer token", "content-type": "application/json" },
+      body: JSON.stringify({
+        device: {
+          id: "device-1",
+          name: "My Mac",
+          hostname: "host\u0000name",
+          platform: "darwin\u0000arm64",
+          metadata: { ["k\u00001"]: "v\u00001" }
+        },
+        events: [
+          {
+            source: "claude-code",
+            sourceEventId: "evt-invalid-date",
+            occurredAt: "not-a-date",
+            inputTokens: 10,
+            outputTokens: 5
+          },
+          {
+            source: "claude-code",
+            sourceEventId: 12345,
+            occurredAt: "2026-12-01T00:00:00.000Z",
+            inputTokens: 10,
+            outputTokens: 5
+          },
+          {
+            source: "opencode",
+            sourceEventId: "evt-valid",
+            occurredAt: "2026-12-01T00:00:00.000Z",
+            repoKey: "github.com/acme/re\u0000po",
+            model: 999,
+            inputTokens: 1_500_000_000,
+            outputTokens: 1_500_000_000,
+            costUsd: "NaN",
+            rawJson: { ["nested\u0000key"]: "val\u0000ue" }
+          },
+          {
+            source: "opencode",
+            sourceEventId: "evt-cost-overflow",
+            occurredAt: "2026-12-01T00:00:01.000Z",
+            model: "new\u0000-model",
+            inputTokens: 1,
+            outputTokens: 1,
+            costUsd: 1e10
+          }
+        ]
+      })
+    }) as never;
+
+    const response = await POST(req);
+    warnSpy.mockRestore();
+
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { inserted: number; rejected: number; received: number };
+    expect(body).toMatchObject({ inserted: 2, rejected: 2, received: 4 });
+
+    const deviceWrite = mocks.prisma.device.upsert.mock.calls[0][0];
+    expect(deviceWrite.update.hostname).toBe("hostname");
+    expect(deviceWrite.update.platform).toBe("darwinarm64");
+    expect(deviceWrite.update.metadata).toEqual({ k1: "v1" });
+
+    const projectCall = mocks.prisma.project.upsert.mock.calls[0][0];
+    expect(projectCall.where).toEqual({ userId_repoKey: { userId: "user-1", repoKey: "github.com/acme/repo" } });
+
+    const rows = mocks.prisma.usageEvent.createMany.mock.calls[0][0].data;
+    expect(rows).toHaveLength(2);
+    expect(rows[0].totalTokens).toBe(2_147_483_647);
+    expect(rows[0].costUsd).toBeNull();
+    expect(rows[0].model).toBeNull();
+    expect(rows[0].rawJson).toEqual({ nestedkey: "value" });
+    expect(rows[1].costUsd).toBeNull();
+
+    expect(mocks.detectAndTrackUnpricedModels).toHaveBeenCalledWith([null, "new-model"]);
   });
 });

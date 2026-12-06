@@ -11,8 +11,22 @@ export async function POST(request: NextRequest) {
   const token = await authenticateDeviceToken(request);
   if (!token) return unauthorized();
 
-  const body = (await request.json()) as BatchUsageRequest;
-  if (!body?.device?.id || !body.device.name || !Array.isArray(body.events)) {
+  let body: BatchUsageRequest;
+  try {
+    body = (await request.json()) as BatchUsageRequest;
+  } catch {
+    return Response.json({ error: "invalid JSON body" }, { status: 400 });
+  }
+  if (
+    !body ||
+    typeof body !== "object" ||
+    Array.isArray(body) ||
+    typeof body.device?.id !== "string" ||
+    body.device.id.length === 0 ||
+    typeof body.device?.name !== "string" ||
+    body.device.name.length === 0 ||
+    !Array.isArray(body.events)
+  ) {
     return Response.json({ error: "device and events are required" }, { status: 400 });
   }
   if (body.device.id !== token.deviceId) return forbidden("device token does not match device");

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeTotalTokens, normalizeTokenCount } from "@/shared/usage";
+import { computeTotalTokens, MAX_TOKEN_COUNT, normalizeTokenCount } from "@/shared/usage";
 
 describe("normalizeTokenCount", () => {
   it("returns positive integers as-is", () => {
@@ -66,6 +66,12 @@ describe("normalizeTokenCount", () => {
     expect(normalizeTokenCount(true)).toBe(0);
     expect(normalizeTokenCount(false)).toBe(0);
   });
+
+  it("clamps oversized integers and numeric strings to INT4 max", () => {
+    expect(normalizeTokenCount(MAX_TOKEN_COUNT)).toBe(MAX_TOKEN_COUNT);
+    expect(normalizeTokenCount(3_000_000_000)).toBe(MAX_TOKEN_COUNT);
+    expect(normalizeTokenCount("9999999999")).toBe(MAX_TOKEN_COUNT);
+  });
 });
 
 describe("computeTotalTokens", () => {
@@ -100,5 +106,14 @@ describe("computeTotalTokens", () => {
         outputTokens: "20" as unknown as number
       })
     ).toBe(30);
+  });
+
+  it("clamps summed fallback tokens to INT4 max", () => {
+    expect(
+      computeTotalTokens({
+        inputTokens: 1_500_000_000,
+        outputTokens: 1_500_000_000
+      })
+    ).toBe(MAX_TOKEN_COUNT);
   });
 });

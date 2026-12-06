@@ -69,11 +69,18 @@ export type BatchUsageRequest = {
   timezone?: string;
 };
 
+// Signed 32-bit INT4 ceiling enforced by Postgres integer token columns.
+export const MAX_TOKEN_COUNT = 2_147_483_647;
+
 export function normalizeTokenCount(value: unknown): number {
-  if (typeof value === "number" && Number.isFinite(value)) return Math.max(0, Math.trunc(value));
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return Math.min(MAX_TOKEN_COUNT, Math.max(0, Math.trunc(value)));
+  }
   if (typeof value === "string") {
     const parsed = Number(value);
-    if (Number.isFinite(parsed)) return Math.max(0, Math.trunc(parsed));
+    if (Number.isFinite(parsed)) {
+      return Math.min(MAX_TOKEN_COUNT, Math.max(0, Math.trunc(parsed)));
+    }
   }
   return 0;
 }
@@ -81,5 +88,5 @@ export function normalizeTokenCount(value: unknown): number {
 export function computeTotalTokens(event: Pick<UsageEventInput, "inputTokens" | "outputTokens" | "totalTokens">): number {
   const explicit = normalizeTokenCount(event.totalTokens);
   if (explicit > 0) return explicit;
-  return normalizeTokenCount(event.inputTokens) + normalizeTokenCount(event.outputTokens);
+  return Math.min(MAX_TOKEN_COUNT, normalizeTokenCount(event.inputTokens) + normalizeTokenCount(event.outputTokens));
 }

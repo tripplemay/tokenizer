@@ -134,6 +134,66 @@ describe("ingestUsageEvents project resolution", () => {
     expect(prismaMock.project.update).not.toHaveBeenCalled();
     consoleError.mockRestore();
   });
+
+  it("recovers from concurrent userId_repoKey P2002 during workspacePath adoption", async () => {
+    prismaMock.project.upsert.mockRejectedValue(uniqueConstraintError(["workspacePath"]));
+    prismaMock.project.findUnique
+      .mockResolvedValueOnce({ id: "proj-legacy" })
+      .mockResolvedValueOnce({ id: "proj-winner" });
+    prismaMock.project.update.mockRejectedValue(uniqueConstraintError(["userId", "repoKey"]));
+
+    const result = await ingestUsageEvents(
+      [event({ repoKey: "github.com/acme/app", workspacePath: "/Users/a/app" })],
+      device,
+      "tok-1",
+      "user-1"
+    );
+
+    expect(result.inserted).toBe(1);
+    const rows = prismaMock.usageEvent.createMany.mock.calls[0][0].data;
+    expect(rows[0].projectId).toBe("proj-winner");
+  });
+
+  it("never overwrites canonical project name during workspacePath-only upsert", async () => {
+    prismaMock.project.upsert.mockResolvedValue({ id: "proj-git" });
+
+    await ingestUsageEvents(
+      [event({ repoKey: null, workspacePath: "/Users/a/local-folder", projectName: "local-folder" })],
+      device,
+      "tok-1",
+      "user-1"
+    );
+
+    expect(prismaMock.project.upsert).toHaveBeenCalledWith({
+      where: { userId_workspacePath: { userId: "user-1", workspacePath: "/Users/a/local-folder" } },
+      update: {},
+      create: { userId: "user-1", name: "local-folder", workspacePath: "/Users/a/local-folder" }
+    });
+  });
+
+  it("scopes name-only project lookup to repoKey=null and recovers on concurrent P2002 create", async () => {
+    prismaMock.project.findFirst
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ id: "proj-name-winner" });
+    prismaMock.project.create.mockRejectedValue(uniqueConstraintError(["userId", "name"]));
+
+    const result = await ingestUsageEvents(
+      [event({ repoKey: null, workspacePath: null, projectName: "SharedName" })],
+      device,
+      "tok-1",
+      "user-1"
+    );
+
+    expect(prismaMock.project.findFirst).toHaveBeenNthCalledWith(1, {
+      where: { userId: "user-1", name: "SharedName", workspacePath: null, repoKey: null }
+    });
+    expect(prismaMock.project.findFirst).toHaveBeenNthCalledWith(2, {
+      where: { userId: "user-1", name: "SharedName", workspacePath: null, repoKey: null }
+    });
+    const rows = prismaMock.usageEvent.createMany.mock.calls[0][0].data;
+    expect(rows[0].projectId).toBe("proj-name-winner");
+    expect(result.inserted).toBe(1);
+  });
 });
 
 describe("projectNameFromPath", () => {

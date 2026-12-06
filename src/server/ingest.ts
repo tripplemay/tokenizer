@@ -3,30 +3,39 @@ import { PARSER_CORRECTION_FEATURE_VERSION } from "@/shared/agent-feature-versio
 import { codexCanonicalSourceEventId } from "@/shared/codex-usage";
 import { computeTotalTokens, DeviceInput, normalizeTokenCount, UsageEventInput } from "@/shared/usage";
 import { pathSegments } from "@/shared/path";
-import { sanitizeDeviceForIngest, sanitizeUsageEventForIngest } from "@/shared/input-sanitization";
+import {
+  sanitizeDeviceForIngest,
+  sanitizeUsageEventForIngest,
+  stripNullBytesDeep,
+  stripNullBytesFromString
+} from "@/shared/input-sanitization";
 import { prisma } from "./db";
 import { detectAndTrackUnpricedModels } from "./pricing/detect";
 
-// Postgres' jsonb type rejects NUL bytes (U+0000). Old per-event create
-// quietly dropped bad rows; createMany fails the whole batch on any single
-// bad row, so we sanitize defensively here before we ever hit the wire.
-const NUL = String.fromCharCode(0);
-function stripNullBytesFromString(value: string): string {
-  return value.indexOf(NUL) === -1 ? value : value.split(NUL).join("");
+function parseValidOccurredAt(value: unknown): Date | null {
+  if (typeof value !== "string" && !(value instanceof Date)) return null;
+  if (typeof value === "string" && value.trim().length === 0) return null;
+  const date = value instanceof Date ? new Date(value.getTime()) : new Date(value);
+  if (!Number.isFinite(date.getTime())) return null;
+  const year = date.getUTCFullYear();
+  if (year < 1970 || year > 9999) return null;
+  return date;
 }
-function stripNullBytesDeep(value: unknown): unknown {
-  if (typeof value === "string") return stripNullBytesFromString(value);
-  if (Array.isArray(value)) return value.map(stripNullBytesDeep);
-  if (value && typeof value === "object") {
-    const out: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(value as Record<string, unknown>)) out[k] = stripNullBytesDeep(v);
-    return out;
+
+function normalizeCostUsd(value: unknown): Prisma.Decimal | null {
+  if (value == null) return null;
+  if (typeof value !== "number" && (typeof value !== "string" || value.trim().length === 0)) {
+    return null;
   }
-  return value;
-}
-function sanitizeNullableString<T extends string | null | undefined>(value: T): T {
-  if (value == null) return value;
-  return stripNullBytesFromString(value) as T;
+  const num = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(num) || num < 0 || num >= 1e10) return null;
+  try {
+    const decimal = new Prisma.Decimal(num).toDecimalPlaces(8);
+    if (decimal.isNegative() || decimal.gte("10000000000")) return null;
+    return decimal;
+  } catch {
+    return null;
+  }
 }
 
 // Separator handling is shape-driven (see @/shared/path): a Windows client
@@ -79,35 +88,65 @@ async function ensureProject(event: UsageEventInput, userId: string) {
       // A folder that synced before it had a git remote already owns this
       // workspacePath as a repoKey-less row, so the create above trips the
       // (userId, workspacePath) unique. Adopt that row: stamping its repoKey
-      // makes every future sync match on (userId, repoKey) directly.
-      if (!isUniqueConstraintError(error) || !workspacePath) throw error;
-      const existing = await prisma.project.findUnique({
-        where: { userId_workspacePath: { userId, workspacePath } }
+      // makes every future sync match on (userId, repoKey) directly. If another
+      // device concurrently adopted or created the (userId, repoKey) row,
+      // re-fetch the winning row instead of dropping projectId to null.
+      if (!isUniqueConstraintError(error)) throw error;
+      if (workspacePath) {
+        const existing = await prisma.project.findUnique({
+          where: { userId_workspacePath: { userId, workspacePath } }
+        });
+        if (existing) {
+          try {
+            return await prisma.project.update({
+              where: { id: existing.id },
+              data: { name: canonicalName, repoKey, repoRemote: event.gitRemote ?? null }
+            });
+          } catch (updateError) {
+            if (!isUniqueConstraintError(updateError)) throw updateError;
+            const byRepo = await prisma.project.findUnique({
+              where: { userId_repoKey: { userId, repoKey } }
+            });
+            if (byRepo) return byRepo;
+            throw updateError;
+          }
+        }
+      }
+      const byRepo = await prisma.project.findUnique({
+        where: { userId_repoKey: { userId, repoKey } }
       });
-      if (!existing) throw error;
-      return prisma.project.update({
-        where: { id: existing.id },
-        data: { name: canonicalName, repoKey, repoRemote: event.gitRemote ?? null }
-      });
+      if (byRepo) return byRepo;
+      throw error;
     }
   }
 
   // Below: best-effort dedup for non-git projects. workspacePath is per-machine
   // so two devices opening the same folder under different paths will create
-  // separate Project rows. That's a known limitation — without git remote
-  // there's no canonical identity to merge on.
+  // separate Project rows. Never overwrite an existing row's name here: it may
+  // already carry the canonical repoKey-derived display name.
   const fallbackName = event.projectName?.trim() || projectNameFromPath(workspacePath);
   if (workspacePath) {
     return prisma.project.upsert({
       where: { userId_workspacePath: { userId, workspacePath } },
-      update: { name: fallbackName },
+      update: {},
       create: { userId, name: fallbackName, workspacePath }
     });
   }
 
-  const existing = await prisma.project.findFirst({ where: { userId, name: fallbackName, workspacePath: null } });
+  const existing = await prisma.project.findFirst({
+    where: { userId, name: fallbackName, workspacePath: null, repoKey: null }
+  });
   if (existing) return existing;
-  return prisma.project.create({ data: { userId, name: fallbackName } });
+  try {
+    return await prisma.project.create({ data: { userId, name: fallbackName } });
+  } catch (error) {
+    if (!isUniqueConstraintError(error)) throw error;
+    const winner = await prisma.project.findFirst({
+      where: { userId, name: fallbackName, workspacePath: null, repoKey: null }
+    });
+    if (winner) return winner;
+    throw error;
+  }
 }
 
 async function ensureDevice(device: DeviceInput, lastSyncAt: Date, userId: string) {
@@ -136,13 +175,40 @@ async function ensureDevice(device: DeviceInput, lastSyncAt: Date, userId: strin
 
 export async function ingestUsageEvents(events: UsageEventInput[], deviceInput: DeviceInput, deviceTokenId: string, userId: string) {
   const safeDevice = sanitizeDeviceForIngest(deviceInput);
-  const safeEvents = events.map(sanitizeUsageEventForIngest);
+  const validEntries: Array<{ event: UsageEventInput; occurredAt: Date }> = [];
+  let rejected = 0;
+  for (const raw of events) {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+      rejected += 1;
+      continue;
+    }
+    const safe = sanitizeUsageEventForIngest(raw);
+    const occurredAt = parseValidOccurredAt(safe.occurredAt);
+    if (!safe.source || !safe.sourceEventId || !occurredAt) {
+      rejected += 1;
+      continue;
+    }
+    validEntries.push({ event: safe, occurredAt });
+  }
+  if (rejected > 0) {
+    console.warn(`ingestUsageEvents skipped ${rejected} invalid event(s) (user ${userId}, device ${safeDevice.id})`);
+  }
+
+  const safeEvents = validEntries.map((entry) => entry.event);
   const now = new Date();
   const device = await ensureDevice(safeDevice, now, userId);
   await prisma.deviceToken.update({ where: { id: deviceTokenId }, data: { lastUsedAt: now } });
 
-  if (safeEvents.length === 0) {
-    return { inserted: 0, duplicates: 0, received: 0, deviceId: device.id };
+  if (validEntries.length === 0) {
+    return {
+      inserted: 0,
+      updated: 0,
+      duplicates: 0,
+      rejected,
+      received: events.length,
+      deviceId: device.id,
+      newModelKeys: [] as string[]
+    };
   }
 
   // 1) Reduce N events to the small set of distinct Projects they reference,
@@ -164,12 +230,12 @@ export async function ingestUsageEvents(events: UsageEventInput[], deviceInput: 
     }
   }
 
-  // 2) Build the row payload for createMany. Every user-supplied string and
-  // the rawJson payload pass through stripNullBytesDeep / sanitizeNullableString —
-  // Postgres jsonb / text columns refuse U+0000, and a single bad row would
-  // otherwise fail the entire batch (createMany is not row-isolated the way
-  // the old per-event create loop was).
-  const rows = safeEvents.map((event) => toRow(event, userId, device.id, projectIdByKey.get(projectKey(event)) ?? null));
+  // 2) Build the row payload for createMany. Every user-supplied string,
+  // numeric token/cost bound, and rawJson payload are already validated and
+  // stripped of NUL bytes so one bad row cannot fail the whole createMany batch.
+  const rows = validEntries.map(({ event, occurredAt }) =>
+    toRow(event, occurredAt, userId, device.id, projectIdByKey.get(projectKey(event)) ?? null)
+  );
 
   // 3) Single createMany — Postgres ON CONFLICT DO NOTHING on the unique
   // (deviceId, source, sourceEventId) index handles dedup atomically.
@@ -204,8 +270,9 @@ export async function ingestUsageEvents(events: UsageEventInput[], deviceInput: 
   return {
     inserted: result.count,
     updated,
-    duplicates: safeEvents.length - result.count - updated,
-    received: safeEvents.length,
+    duplicates: validEntries.length - result.count - updated,
+    rejected,
+    received: events.length,
     deviceId: device.id,
     // Keys needing a price lookup. The batch route triggers an out-of-band
     // lookup for these after responding (see app/api/usage/events/batch).
@@ -215,7 +282,13 @@ export async function ingestUsageEvents(events: UsageEventInput[], deviceInput: 
 
 type IngestRow = ReturnType<typeof toRow>;
 
-function toRow(event: UsageEventInput, userId: string, deviceId: string, projectId: string | null) {
+function toRow(
+  event: UsageEventInput,
+  occurredAt: Date,
+  userId: string,
+  deviceId: string,
+  projectId: string | null
+) {
   const legacySourceEventId = stripNullBytesFromString(event.sourceEventId);
   const sourceEventId =
     event.source === "codex"
@@ -227,14 +300,14 @@ function toRow(event: UsageEventInput, userId: string, deviceId: string, project
     source: event.source,
     sourceEventId,
     projectId,
-    sessionId: sanitizeNullableString(event.sessionId ?? null),
-    workspacePath: sanitizeNullableString(event.workspacePath ?? null),
-    localWorkspacePath: sanitizeNullableString(event.localWorkspacePath ?? event.workspacePath ?? null),
-    repoKey: sanitizeNullableString(event.repoKey ?? null),
-    gitRemote: sanitizeNullableString(event.gitRemote ?? null),
-    gitBranch: sanitizeNullableString(event.gitBranch ?? null),
-    gitCommit: sanitizeNullableString(event.gitCommit ?? null),
-    model: sanitizeNullableString(event.model ?? null),
+    sessionId: event.sessionId ?? null,
+    workspacePath: event.workspacePath ?? null,
+    localWorkspacePath: event.localWorkspacePath ?? event.workspacePath ?? null,
+    repoKey: event.repoKey ?? null,
+    gitRemote: event.gitRemote ?? null,
+    gitBranch: event.gitBranch ?? null,
+    gitCommit: event.gitCommit ?? null,
+    model: event.model ?? null,
     inputTokens: normalizeTokenCount(event.inputTokens),
     outputTokens: normalizeTokenCount(event.outputTokens),
     cachedInputTokens: normalizeTokenCount(event.cachedInputTokens),
@@ -244,12 +317,12 @@ function toRow(event: UsageEventInput, userId: string, deviceId: string, project
     cacheEphemeral1hInputTokens: normalizeTokenCount(event.cacheEphemeral1hInputTokens),
     webSearchRequests: normalizeTokenCount(event.webSearchRequests),
     webFetchRequests: normalizeTokenCount(event.webFetchRequests),
-    serviceTier: sanitizeNullableString(event.serviceTier ?? null),
-    fallbackFromModel: sanitizeNullableString(event.fallbackFromModel ?? null),
-    fallbackToModel: sanitizeNullableString(event.fallbackToModel ?? null),
+    serviceTier: event.serviceTier ?? null,
+    fallbackFromModel: event.fallbackFromModel ?? null,
+    fallbackToModel: event.fallbackToModel ?? null,
     totalTokens: computeTotalTokens(event),
-    costUsd: event.costUsd == null ? null : new Prisma.Decimal(event.costUsd),
-    occurredAt: new Date(event.occurredAt),
+    costUsd: normalizeCostUsd(event.costUsd),
+    occurredAt,
     rawJson:
       event.rawJson === undefined
         ? Prisma.JsonNull
