@@ -23,7 +23,7 @@
       "title": "CLI 采集诊断接线、Cursor Hook 子命令与仪表盘双来源样式",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "UsageSource 增加 grok-build 与 cursor；TokenizerConfig.sources 新增可选 grokBuild/cursor（defaultConfig 为 true，readConfig 自动回填且兼容旧 mock）；collectEvents 与 diagnose grok-build/cursor、cursor-hook/install-cursor-hook/uninstall-cursor-hook 命令接线完整；DailySourceChart、SourceCardGrid、SourcePill 配置 grok-build(#F97316/orange) 与 cursor(#6366F1/indigo) 样式。"
     },
     {

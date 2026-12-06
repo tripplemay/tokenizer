@@ -7,6 +7,9 @@ import { clearQueue, readQueue, syncEvents } from "./sync";
 import { diagnoseOpenCode } from "@/parsers/opencode";
 import { diagnoseKimiCode } from "@/parsers/kimicode";
 import { diagnoseAntigravity } from "@/parsers/antigravity";
+import { diagnoseGrokBuild } from "@/parsers/grok-build";
+import { diagnoseCursor } from "@/parsers/cursor";
+import { installCursorHook, recordCursorHookPayload, uninstallCursorHook } from "./cursor-hook";
 import { enrollDevice } from "./enroll";
 import { runAgent, runHeartbeat, runOnce } from "./agent";
 import { runHarnessCommand } from "./harness-command";
@@ -113,7 +116,62 @@ program.command("diagnose [source]").description("Diagnose parser source availab
     if (found.length === 0) console.log("No Antigravity data directories found.");
     else console.log(found.join("\n"));
   }
+  if (!source || source === "grok-build") {
+    const found = diagnoseGrokBuild(homedir());
+    if (found.length === 0) console.log("No Grok Build data directories found.");
+    else console.log(found.join("\n"));
+  }
+  if (!source || source === "cursor") {
+    const found = diagnoseCursor(homedir());
+    if (found.length === 0) console.log("No Cursor data directories or hooks found.");
+    else console.log(found.join("\n"));
+  }
 });
+
+program
+  .command("cursor-hook")
+  .description("Ingest one Cursor stop/afterAgentResponse hook payload from stdin (tokens & metadata only)")
+  .action(async () => {
+    try {
+      const chunks: Buffer[] = [];
+      let totalBytes = 0;
+      const maxBytes = 256 * 1024;
+      for await (const chunk of process.stdin) {
+        const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(String(chunk));
+        if (totalBytes + buf.length > maxBytes) {
+          return;
+        }
+        chunks.push(buf);
+        totalBytes += buf.length;
+      }
+      recordCursorHookPayload(Buffer.concat(chunks).toString("utf8"));
+    } catch {
+      // Never block or fail a Cursor IDE/CLI turn hook.
+    }
+  });
+
+program
+  .command("install-cursor-hook")
+  .description("Install Tokenizer stop hook into ~/.cursor/hooks.json")
+  .option("--command <command>", "Override hook command written to hooks.json")
+  .action((options: { command?: string }) => {
+    const res = installCursorHook({ command: options.command });
+    console.log(
+      `${res.changed ? "Installed" : "Already installed"} Cursor stop hook in ${res.hooksPath} -> ${res.command}`
+    );
+  });
+
+program
+  .command("uninstall-cursor-hook")
+  .description("Remove Tokenizer stop hook from ~/.cursor/hooks.json")
+  .action(() => {
+    const res = uninstallCursorHook();
+    console.log(
+      res.removed > 0
+        ? `Removed ${res.removed} Tokenizer hook entr${res.removed === 1 ? "y" : "ies"} from ${res.hooksPath}`
+        : `No Tokenizer hook entries found in ${res.hooksPath}`
+    );
+  });
 
 program.parseAsync(process.argv).catch((error) => {
   console.error(error instanceof Error ? error.message : error);

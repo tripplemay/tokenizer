@@ -4,7 +4,9 @@ const colorByName: Record<string, string> = {
   opencode: "bg-cyan-100 text-cyan-700 dark:bg-cyan-500/20 dark:text-cyan-300",
   aider: "bg-amber-100 text-amber-700 dark:bg-amber-500/20 dark:text-amber-300",
   kimicode: "bg-fuchsia-100 text-fuchsia-700 dark:bg-fuchsia-500/20 dark:text-fuchsia-300",
-  antigravity: "bg-sky-100 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300"
+  antigravity: "bg-sky-100 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300",
+  "grok-build": "bg-orange-100 text-orange-700 dark:bg-orange-500/20 dark:text-orange-300",
+  cursor: "bg-indigo-100 text-indigo-700 dark:bg-indigo-500/20 dark:text-indigo-300"
 };
 
 const fallback = "bg-gray-100 text-gray-700 dark:bg-white/10 dark:text-gray-300";

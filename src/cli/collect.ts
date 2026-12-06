@@ -6,6 +6,8 @@ import { parseOpenCodeUsage } from "@/parsers/opencode";
 import { parseAiderUsage } from "@/parsers/aider";
 import { parseKimiCodeUsage } from "@/parsers/kimicode";
 import { parseAntigravityUsage } from "@/parsers/antigravity";
+import { parseGrokBuildUsage } from "@/parsers/grok-build";
+import { parseCursorUsage } from "@/parsers/cursor";
 import { UsageEventInput } from "@/shared/usage";
 import { queuePath, TokenizerConfig } from "./config";
 import { ParserCursor } from "./cursor";
@@ -47,6 +49,16 @@ export function collectEvents(config: TokenizerConfig, cursor?: ParserCursor) {
   }
   if (config.sources.antigravity) {
     const result = parseAntigravityUsage(parserConfig);
+    events.push(...result.events);
+    warnings.push(...result.warnings);
+  }
+  if (config.sources.grokBuild) {
+    const result = parseGrokBuildUsage(parserConfig);
+    events.push(...result.events);
+    warnings.push(...result.warnings);
+  }
+  if (config.sources.cursor) {
+    const result = parseCursorUsage(parserConfig);
     events.push(...result.events);
     warnings.push(...result.warnings);
   }

@@ -18,7 +18,9 @@ const SPARK_COLORS: Record<string, string> = {
   opencode: "#01B574",
   aider: "#FFB547",
   kimicode: "#D946EF",
-  antigravity: "#0EA5E9"
+  antigravity: "#0EA5E9",
+  "grok-build": "#F97316",
+  cursor: "#6366F1"
 };
 
 // 替代 Sources 表格 — 每个 source 一张卡,带:source 徽章 / 计算量 / 成本 /
