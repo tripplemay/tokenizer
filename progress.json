@@ -1,12 +1,12 @@
 {
-  "status": "building",
+  "status": "verifying",
   "user_goal": "新增对 Google Antigravity（CLI / App 2.0 / IDE）的完整支持：Token 用量增量解析与控制台展示、推理档位模型归一化、以及基于 agy usage --json 的订阅配额采集与首页多 Provider 配额卡展示。",
   "total_features": 6,
   "completed_features": 5,
   "fix_rounds": 0,
   "current_sprint": "BL-ANTIGRAVITY-SUPPORT",
   "dashboard_url": null,
-  "last_updated": "2026-12-06T11:40:00Z",
+  "last_updated": "2026-12-06T11:41:00Z",
   "reference_docs": [
     "docs/test-reports/BL-HOMEPAGE-FRESHNESS-signoff-2026-12-06.md",
     "docs/test-reports/BL-CODEX-QUOTA-WINDOW-verdict.json"
@@ -19,9 +19,28 @@
   },
   "role_assignments": null,
   "evaluator_feedback": null,
-  "generator_handoff": null,
+  "generator_handoff": {
+    "task_id": "local-BL-ANTIGRAVITY-SUPPORT-20261206T114100Z",
+    "agent": "main",
+    "transport": "local",
+    "outcome": "COMPLETED",
+    "implementation_commits": [
+      "2f120a4a3f851d7fc88d51ca99852019a899409b",
+      "d1ff211e10209ab8995bb741fc65d5cb37e7cb87",
+      "377dc52af5c9a4dfad6a3e69bf0cdbbd7f8ca973",
+      "3886bd412d1548dc9f5c9ebbc5b46eddd23cb5c2",
+      "a8a7765025e9e4111b226b383ef791919a3a918e"
+    ],
+    "verification": {
+      "lint": "PASS (No ESLint warnings or errors)",
+      "typecheck": "PASS (prisma generate && tsc --noEmit exit 0)",
+      "test": "PASS (111 files passed | 7 skipped (118), 1492 passed | 20 skipped (1512))",
+      "build": "PASS (env -u AUTH_SECRET DATABASE_URL=... next build 15.5.18 exit 0)"
+    }
+  },
   "session_notes": {
-    "planning": "【BL-ANTIGRAVITY-SUPPORT planning->building，2026-12-06，0/6】用户确认将 Google Antigravity 用量采集+控制台展示+模型归一化，以及 agy usage --json 订阅配额+多 Provider SubscriptionCard 纳入本批；CLI/App/IDE 统一归入 source=antigravity（rawJson.surface 区分）；CHECKPOINT 行继承最近 PLANNER_RESPONSE 模型；走本机快车道。已完成调研与防坑锁定（input_tokens=未缓存输入需加 cache_read_tokens；1970-01-01 哨兵置空 resetsAt；单 Provider 不输出 lg:grid-cols-2），进入 building 阶段，全部提交保留本地待用户授权再 push/deploy。"
+    "planning": "【BL-ANTIGRAVITY-SUPPORT planning->building，2026-12-06，0/6】用户确认将 Google Antigravity 用量采集+控制台展示+模型归一化，以及 agy usage --json 订阅配额+多 Provider SubscriptionCard 纳入本批；CLI/App/IDE 统一归入 source=antigravity（rawJson.surface 区分）；CHECKPOINT 行继承最近 PLANNER_RESPONSE 模型；走本机快车道。已完成调研与防坑锁定（input_tokens=未缓存输入需加 cache_read_tokens；1970-01-01 哨兵置空 resetsAt；单 Provider 不输出 lg:grid-cols-2），进入 building 阶段，全部提交保留本地待用户授权再 push/deploy。",
+    "building": "【BL-ANTIGRAVITY-SUPPORT building 完成，2026-12-06，5/6 -> verifying】F001 解析器=`2f120a4`；F002 CLI/图表/归一化=`d1ff211`；F003 agy 配额=`377dc52`；F004 SubscriptionCard 多 Provider=`3886bd4`；F005 v1.5.0+全量 L1=`a8a7765`。全量 L1：lint 0 warning/error、verify exit 0、111 files passed/7 skipped（1492 passed/20 skipped）、无 AUTH_SECRET build exit 0。全部保留本地未 push，交隔离 Evaluator 执行 F006 独立验收与本机真实只读实测。"
   },
   "features": [],
   "pending_gate": null,
