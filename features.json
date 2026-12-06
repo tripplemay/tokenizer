@@ -15,7 +15,7 @@
       "title": "Cursor 官方 stop hook 采集器与增量解析器（cursor-usage.jsonl）",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "recordCursorHookPayload 严格剥离 text/prompt/message 等对话正文并仅原子追加脱敏数值行至 cursor-usage.jsonl（0 token 与非法输入静默跳过不阻塞）；installCursorHook/uninstallCursorHook 安全合并/清理 ~/.cursor/hooks.json 且保留既有用户 hook；parseCursorUsage 使用 UTF-8 byte cursor 增量去重并按 workspace_roots 匹配项目；diagnoseCursor 与单测全绿。"
     },
     {

@@ -2,11 +2,11 @@
   "status": "building",
   "user_goal": "新增对 xAI Grok Build CLI 与已被 xAI 收购并内置 Grok 模型的 Cursor CLI/IDE 的完整支持（增量用量采集、CLI 与控制台来源展示、xAI 模型归一化与定价映射、Grok/Cursor 订阅剩余配额采集与首页多 Provider 配额卡展示），顺带修复 public/install.sh 无运行中 Agent 提前退出 Bug 并迭代 Agent v1.6.0。",
   "total_features": 8,
-  "completed_features": 1,
+  "completed_features": 2,
   "fix_rounds": 0,
   "current_sprint": "BL-GROK-SUPPORT",
   "dashboard_url": null,
-  "last_updated": "2026-12-07T00:17:00Z",
+  "last_updated": "2026-12-07T00:18:30Z",
   "reference_docs": [
     "docs/test-reports/BL-ANTIGRAVITY-SUPPORT-signoff-2026-12-06.md",
     "docs/test-reports/BL-ANTIGRAVITY-SUPPORT-verdict.json"
