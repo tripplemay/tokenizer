@@ -98,7 +98,7 @@ stop_existing_service() {
 stop_existing_agents() {
   local pids pid attempts
   pids="$(agent_pids || true)"
-  [ -n "$pids" ] || return
+  [ -n "$pids" ] || return 0
 
   for pid in $pids; do
     if agent_pid_matches "$pid"; then
@@ -110,7 +110,7 @@ stop_existing_agents() {
   attempts=0
   while [ "$attempts" -lt 10 ]; do
     pids="$(agent_pids || true)"
-    [ -z "$pids" ] && return
+    [ -z "$pids" ] && return 0
     attempts=$((attempts + 1))
     sleep 1
   done

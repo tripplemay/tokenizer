@@ -47,7 +47,7 @@
       "title": "修复 public/install.sh 无运行中 Agent 时提前退出 Bug",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "public/install.sh 第 101 行 [ -n \"$pids\" ] || return 0 与第 113 行 [ -z \"$pids\" ] && return 0 显式返回 0；tests/cli/install-agent-lifecycle.test.ts 增补 set -euo pipefail 下空 PID 回归单测并通过。"
     },
     {

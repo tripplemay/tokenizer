@@ -107,6 +107,32 @@ stop_existing_agents
     }
   });
 
+  it("returns 0 under set -euo pipefail when no matching agent process is running", () => {
+    const home = mkdtempSync(join(tmpdir(), "tokenizer-install-empty-"));
+    const script = join(home, "stop-empty.sh");
+    try {
+      writeFileSync(
+        script,
+        `#!/usr/bin/env bash
+set -euo pipefail
+HOME=${shellQuote(home)}
+INSTALL_DIR="$HOME/.tokenizer/app"
+BIN_DIR="$HOME/.local/bin"
+log() { :; }
+${lifecycleFunctionSource()}
+# Simulate stop_existing_service leaving $?=1 (or returning 0) before stop_existing_agents:
+(exit 1) || true
+stop_existing_agents
+echo "after-stop-ok"
+`
+      );
+      const output = execFileSync("bash", [script], { encoding: "utf8", timeout: 10_000 });
+      expect(output.trim()).toBe("after-stop-ok");
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+
   it("uses directory-scoped matching instead of broad tokenizer-agent process search", () => {
     const source = readFileSync("public/install.sh", "utf8");
     expect(source).toContain("stop_existing_service\nstop_existing_agents");
