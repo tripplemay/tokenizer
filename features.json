@@ -1,54 +1,70 @@
 {
-  "batch": "BL-ANTIGRAVITY-SUPPORT",
-  "spec": "docs/specs/BL-ANTIGRAVITY-SUPPORT-spec.md",
+  "batch": "BL-GROK-SUPPORT",
+  "spec": "docs/specs/BL-GROK-SUPPORT-spec.md",
   "features": [
     {
       "id": "F001",
-      "title": "Google Antigravity 用量解析器 + 增量 UTF-8 byte cursor + 工作区映射 + 诊断",
+      "title": "xAI Grok Build CLI 增量解析器 + 工作区归属 + diagnoseGrokBuild",
       "priority": "high",
       "executor": "generator",
-      "status": "completed",
-      "acceptance": "扫描 antigravity-cli/app/ide 三端 transcript.jsonl 统一归入 source=antigravity（rawJson.surface 区分）；inputTokens=input_tokens+cache_read_tokens+cacheWriteTokens；CHECKPOINT 跨增量边界继承最近 PLANNER_RESPONSE.model；rawJson 不含对话正文与 thinking；conversation_summaries.db file:// URI 归属及缺表/锁异常优雅降级；UTF-8 append/skip/shrink/partial line 与 diagnoseAntigravity 测试全绿。"
+      "status": "pending",
+      "acceptance": "支持 $GROK_HOME/~/.grok 递归扫描 sessions/**/updates.jsonl（涵盖 subagents 且忽略 logs/unified.jsonl）；UTF-8 byte cursor 增量提交（残行不越过最后有效行）；兼容 ACP 封装与扁平 turn_completed；按 modelUsage 拆分事件（无则回退 summary.json.current_model_id）；inputTokens 不重复加缓存、costUsd = costUsdTicks / 1e10；summary.json 与 URL 解码目录归属工作区；rawJson 仅存脱敏摘要；diagnoseGrokBuild 与单测全绿。"
     },
     {
       "id": "F002",
-      "title": "CLI 采集与诊断接线、控制台来源展示与推理档位模型归一化",
+      "title": "Cursor 官方 stop hook 采集器与增量解析器（cursor-usage.jsonl）",
       "priority": "high",
       "executor": "generator",
-      "status": "completed",
-      "acceptance": "UsageSource 与 TokenizerConfig.sources.antigravity（旧配置自动回填 true）接线完成；collectEvents 与 tokenizer diagnose antigravity 可用；DailySourceChart/SourceCardGrid/SourcePill 配置 #0EA5E9/sky 配色；normalizeModelKey 剥离 -(xhigh|high|medium|low)$ 且不破坏既有模型键与定价逻辑。"
+      "status": "pending",
+      "acceptance": "recordCursorHookPayload 严格剥离 text/prompt/message 等对话正文并仅原子追加脱敏数值行至 cursor-usage.jsonl（0 token 与非法输入静默跳过不阻塞）；installCursorHook/uninstallCursorHook 安全合并/清理 ~/.cursor/hooks.json 且保留既有用户 hook；parseCursorUsage 使用 UTF-8 byte cursor 增量去重并按 workspace_roots 匹配项目；diagnoseCursor 与单测全绿。"
     },
     {
       "id": "F003",
-      "title": "Antigravity 订阅配额 Provider（agy usage --json）与注册表集成",
+      "title": "CLI 采集诊断接线、Cursor Hook 子命令与仪表盘双来源样式",
       "priority": "high",
       "executor": "generator",
-      "status": "completed",
-      "acceptance": "无 shell 调用 agy usage --json 并转换 remaining_fraction -> utilization；1970-01-01T00:00:00Z 哨兵置空 resetsAt；精确写入 limit_window_seconds（weekly/5h 等），未知周期不猜测；使用非敏感 installation_id（回退 default）；注册入 DEFAULT_PROVIDERS 且失败完全隔离不影响 codex-chatgpt。"
+      "status": "pending",
+      "acceptance": "UsageSource 增加 grok-build 与 cursor；TokenizerConfig.sources 新增可选 grokBuild/cursor（defaultConfig 为 true，readConfig 自动回填且兼容旧 mock）；collectEvents 与 diagnose grok-build/cursor、cursor-hook/install-cursor-hook/uninstall-cursor-hook 命令接线完整；DailySourceChart、SourceCardGrid、SourcePill 配置 grok-build(#F97316/orange) 与 cursor(#6366F1/indigo) 样式。"
     },
     {
       "id": "F004",
-      "title": "首页 SubscriptionCard 多 Provider 展示（Codex + Antigravity）与双语 i18n",
+      "title": "xAI / Grok 与 Cursor 变体模型归一化、定价种子与 OpenRouter 映射",
       "priority": "high",
       "executor": "generator",
-      "status": "completed",
-      "acceptance": "单 Provider 保持既有单卡 DOM（不含 lg:grid-cols-2）；Codex 与 Antigravity 共存时双列渲染；Antigravity 按 group 分组复用 RateLimitRow 与 15 分钟 freshness 保护；en.json 与 zh-CN.json 键与占位符完全对称，既有 Codex 测试零回归。"
+      "status": "pending",
+      "acceptance": "normalizeModelKey 正确剥离 [...]、仅限 grok 的 x-ai/ 与 xai/ 与 cursor- 前缀、日期后缀、-(xhigh|high|medium|low|max)(?:-fast)? 及 grok-<ver>-build；严格保护 grok-4-fast、grok-build-0.1、grok-code-fast-1、kimi-code/k3 与 kimi-code/kimi-for-coding-highspeed 不被误剥；MODEL_PRICES 收录 6 条 xAI <200K 定价；vendorFamily('grok-*') === 'xai' 与 OPENROUTER_SLUG.xai === 'x-ai' 测试全绿。"
     },
     {
       "id": "F005",
-      "title": "Agent 发布台账 v1.5.0 更新与全量 L1 自检",
+      "title": "Grok Build 与 Cursor 只读订阅配额 Provider 及多卡 SubscriptionCard UI",
       "priority": "high",
       "executor": "generator",
-      "status": "completed",
-      "acceptance": "src/shared/agent-releases.json 追加 1.5.0（agent_feature_version 维持 9，中英 highlights 对称）；全量 npm run lint、npm run verify、npm test、无 AUTH_SECRET npm run build 全部通过；保持本地提交不自动 push main。"
+      "status": "pending",
+      "acceptance": "grokBuildProvider 只读 auth.json OAuth（忽略纯 api_key）并请求 /v1/billing?format=credits；cursorProvider 只读 auth.json 或只读 state.vscdb（绝不弹窗读 Keychain）并请求 GetCurrentPeriodUsage；两 Provider 永不泄露 bearer token 且失败互不阻塞；DEFAULT_PROVIDERS 完成注册；SubscriptionCard 保持单卡无 lg:grid-cols-2、多卡网格布局、15 分钟 freshness 门禁与对称中英 i18n，测试全绿。"
     },
     {
       "id": "F006",
-      "title": "独立验收、本机真实 Antigravity 数据实测与签收",
+      "title": "修复 public/install.sh 无运行中 Agent 时提前退出 Bug",
+      "priority": "high",
+      "executor": "generator",
+      "status": "pending",
+      "acceptance": "public/install.sh 第 101 行 [ -n \"$pids\" ] || return 0 与第 113 行 [ -z \"$pids\" ] && return 0 显式返回 0；tests/cli/install-agent-lifecycle.test.ts 增补 set -euo pipefail 下空 PID 回归单测并通过。"
+    },
+    {
+      "id": "F007",
+      "title": "Agent 发布台账 v1.6.0 更新与全量 L1 自检门禁",
+      "priority": "high",
+      "executor": "generator",
+      "status": "pending",
+      "acceptance": "src/shared/agent-releases.json 追加 1.6.0（agent_feature_version 维持 9，中英 highlights 对称且通过 i18n 守门测试）；全量 npm run lint、npm run verify、npm test、无 AUTH_SECRET npm run build 全部通过；保持本地提交不自动 push main。"
+    },
+    {
+      "id": "F008",
+      "title": "独立 Evaluator 隔离验收与本地签收",
       "priority": "high",
       "executor": "evaluator",
-      "status": "completed",
-      "acceptance": "隔离 Evaluator 独立核验 F001-F005 并编写 tests/evaluator/bl-antigravity-support.test.ts 边界探针；HEAD 全量 L1 全绿；本机只读实测 diagnose antigravity、真实 ~/.gemini/antigravity* 解析 dry-run 与真实 agy usage --json 抓取 dry-run 通过；落盘 verdict 与 signoff（标注云端部署与 L2 同步待用户授权 push）。"
+      "status": "pending",
+      "acceptance": "隔离 fresh-context Evaluator 核验 F001-F007 零改动产品代码，编写 tests/evaluator/bl-grok-support.test.ts 边界探针，在本机执行只读 CLI diagnose 核查，重跑全量 L1 并落盘符合 schema 的 verdict.json 与 signoff 报告，仅保留本地提交。"
     }
   ]
 }

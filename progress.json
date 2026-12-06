@@ -1,53 +1,27 @@
 {
-  "status": "done",
-  "user_goal": "新增对 Google Antigravity（CLI / App 2.0 / IDE）的完整支持：Token 用量增量解析与控制台展示、推理档位模型归一化、以及基于 agy usage --json 的订阅配额采集与首页多 Provider 配额卡展示。",
-  "total_features": 6,
-  "completed_features": 6,
+  "status": "building",
+  "user_goal": "新增对 xAI Grok Build CLI 与已被 xAI 收购并内置 Grok 模型的 Cursor CLI/IDE 的完整支持（增量用量采集、CLI 与控制台来源展示、xAI 模型归一化与定价映射、Grok/Cursor 订阅剩余配额采集与首页多 Provider 配额卡展示），顺带修复 public/install.sh 无运行中 Agent 提前退出 Bug 并迭代 Agent v1.6.0。",
+  "total_features": 8,
+  "completed_features": 0,
   "fix_rounds": 0,
-  "current_sprint": "BL-ANTIGRAVITY-SUPPORT",
+  "current_sprint": "BL-GROK-SUPPORT",
   "dashboard_url": null,
-  "last_updated": "2026-12-06T11:46:00Z",
+  "last_updated": "2026-12-07T00:15:00Z",
   "reference_docs": [
-    "docs/test-reports/BL-HOMEPAGE-FRESHNESS-signoff-2026-12-06.md",
-    "docs/test-reports/BL-CODEX-QUOTA-WINDOW-verdict.json"
+    "docs/test-reports/BL-ANTIGRAVITY-SUPPORT-signoff-2026-12-06.md",
+    "docs/test-reports/BL-ANTIGRAVITY-SUPPORT-verdict.json"
   ],
   "docs": {
-    "spec": "docs/specs/BL-ANTIGRAVITY-SUPPORT-spec.md",
+    "spec": "docs/specs/BL-GROK-SUPPORT-spec.md",
     "test_cases": null,
-    "signoff": "docs/test-reports/BL-ANTIGRAVITY-SUPPORT-signoff-2026-12-06.md",
+    "signoff": null,
     "framework_reviewed": true
   },
   "role_assignments": null,
-  "evaluator_feedback": {
-    "summary": "F001–F006 全部 PASS（fix_rounds=0）：独立审计与 12 条边界探针全绿，全量 L1（lint/verify/1504 tests/build）通过，本机只读真实 ~/.gemini/antigravity*（2880 events）与 agy usage --json（4 buckets）实测通过；全部提交暂存本地待用户授权 push 部署。",
-    "pass_count": 6,
-    "partial_count": 0,
-    "fail_count": 0,
-    "issues": []
-  },
-  "generator_handoff": {
-    "task_id": "local-BL-ANTIGRAVITY-SUPPORT-20261206T114100Z",
-    "agent": "main",
-    "transport": "local",
-    "outcome": "COMPLETED",
-    "implementation_commits": [
-      "2f120a4a3f851d7fc88d51ca99852019a899409b",
-      "d1ff211e10209ab8995bb741fc65d5cb37e7cb87",
-      "377dc52af5c9a4dfad6a3e69bf0cdbbd7f8ca973",
-      "3886bd412d1548dc9f5c9ebbc5b46eddd23cb5c2",
-      "a8a7765025e9e4111b226b383ef791919a3a918e"
-    ],
-    "verification": {
-      "lint": "PASS (No ESLint warnings or errors)",
-      "typecheck": "PASS (prisma generate && tsc --noEmit exit 0)",
-      "test": "PASS (111 files passed | 7 skipped (118), 1492 passed | 20 skipped (1512))",
-      "build": "PASS (env -u AUTH_SECRET DATABASE_URL=... next build 15.5.18 exit 0)"
-    }
-  },
+  "evaluator_feedback": null,
+  "generator_handoff": null,
   "session_notes": {
-    "planning": "【BL-ANTIGRAVITY-SUPPORT planning->building，2026-12-06，0/6】用户确认将 Google Antigravity 用量采集+控制台展示+模型归一化，以及 agy usage --json 订阅配额+多 Provider SubscriptionCard 纳入本批；CLI/App/IDE 统一归入 source=antigravity（rawJson.surface 区分）；CHECKPOINT 行继承最近 PLANNER_RESPONSE 模型；走本机快车道。已完成调研与防坑锁定（input_tokens=未缓存输入需加 cache_read_tokens；1970-01-01 哨兵置空 resetsAt；单 Provider 不输出 lg:grid-cols-2），进入 building 阶段，全部提交保留本地待用户授权再 push/deploy。",
-    "building": "【BL-ANTIGRAVITY-SUPPORT building 完成，2026-12-06，5/6 -> verifying】F001 解析器=`2f120a4`；F002 CLI/图表/归一化=`d1ff211`；F003 agy 配额=`377dc52`；F004 SubscriptionCard 多 Provider=`3886bd4`；F005 v1.5.0+全量 L1=`a8a7765`。全量 L1：lint 0 warning/error、verify exit 0、111 files passed/7 skipped（1492 passed/20 skipped）、无 AUTH_SECRET build exit 0。全部保留本地未 push，交隔离 Evaluator 执行 F006 独立验收与本机真实只读实测。",
-    "evaluator": "【BL-ANTIGRAVITY-SUPPORT verifying->done，2026-12-06，6/6，fix_rounds=0】隔离 Evaluator 独立核验 b722392..825e8d2（零 DB migration、AGENT_FEATURE_VERSION=9 与 MODEL_PRICES 均未篡改），新增 tests/evaluator/bl-antigravity-support.test.ts（12 probes passed）。全量 L1：npm run lint 0 warnings/errors、npm run verify exit 0、npm test 112 files passed | 7 skipped (1504 passed | 20 skipped)、无 AUTH_SECRET build exit 0。本机只读实测通过：diagnose antigravity exit 0（cli=24/app=2/ide=0）、parseAntigravityUsage dry-run 2880 events / 7 models / 4 workspaces / 0 warnings、antigravityProvider.fetch() 4 buckets（3p-5h resetsAt=undefined）。已落盘 verdict 与 signoff，本地等待用户授权 push 部署。"
+    "planning": "【BL-GROK-SUPPORT planning->building，2026-12-07，0/8】用户已批准 Spec Lock（确认执行）。覆盖 F001-F007（Grok Build 解析器、Cursor 官方 stop hook 采集与增量解析、CLI/图表接线、xAI 模型归一化与定价映射、Grok+Cursor 只读配额 Provider 与多卡 SubscriptionCard、install.sh return 0 修复、v1.6.0 发版与 L1）及 F008（隔离 Evaluator 独立验收）。零 DB schema 改动、保持 AGENT_FEATURE_VERSION=9、零 Keychain 弹窗、零静默改动 ~/.cursor/hooks.json，全量保留本地提交不 push。"
   },
   "features": [],
   "pending_gate": null,
