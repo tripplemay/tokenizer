@@ -63,7 +63,7 @@
       "title": "独立 Evaluator 隔离验收与本地签收",
       "priority": "high",
       "executor": "evaluator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "隔离 fresh-context Evaluator 核验 F001-F007 零改动产品代码，编写 tests/evaluator/bl-grok-support.test.ts 边界探针，在本机执行只读 CLI diagnose 核查，重跑全量 L1 并落盘符合 schema 的 verdict.json 与 signoff 报告，仅保留本地提交。"
     }
   ]

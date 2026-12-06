@@ -1,0 +1,56 @@
+{
+  "batch_id": "BL-GROK-SUPPORT",
+  "fix_round": 0,
+  "created_at": "2026-12-06T17:38:30Z",
+  "waiting": null,
+  "verdicts": [
+    {
+      "feature_id": "F001",
+      "result": "PASS",
+      "evidence": "Audited src/parsers/grok-build.ts (375 lines) and diff 36f73cba..8b24c265 (zero diff to prisma/schema.prisma and framework/). Confirmed $GROK_HOME or ~/.grok/sessions/**/updates.jsonl recursive scanning (including nested subagents/ and excluding logs/unified.jsonl), ACP wrapped and flat turn_completed parsing, modelUsage split with summary.json fallback, inputTokens = Math.max(rawInput, cachedReadTokens + cacheCreationTokens) without double counting, costUsdTicks / 1e10 conversion, summary.json + URL-decoded workspace resolution, compact rawJson redaction, UTF-8 byte cursor incremental + incomplete line recovery, and diagnoseGrokBuild. All 4 tests in tests/parsers/grok-build.test.ts and 2 F001 evaluator probes in tests/evaluator/bl-grok-support.test.ts passed.",
+      "steps_to_reproduce": "npx vitest run tests/parsers/grok-build.test.ts tests/evaluator/bl-grok-support.test.ts"
+    },
+    {
+      "feature_id": "F002",
+      "result": "PASS",
+      "evidence": "Audited src/cli/cursor-hook.ts (221 lines) and src/parsers/cursor.ts (231 lines). Confirmed recordCursorHookPayload enforces strict allowlist stripping text/prompt/message/transcript_path/unknown keys and skips empty/invalid/zero-token inputs; installCursorHook and uninstallCursorHook safely merge/remove ~/.cursor/hooks.json while preserving existing hooks and rejecting malformed/non-object JSON; parseCursorUsage uses UTF-8 byte cursor, deduplicates cursor:<conversation_id>:<generation_id> within pass (backed by UsageEvent @@unique([deviceId, source, sourceEventId]) across passes), and resolves multi-workspace_roots under projectRoots; diagnoseCursor reports hook/log/auth status without leaking secrets. All 6 tests in tests/parsers/cursor.test.ts and 3 F002 evaluator probes in tests/evaluator/bl-grok-support.test.ts passed.",
+      "steps_to_reproduce": "npx vitest run tests/parsers/cursor.test.ts tests/evaluator/bl-grok-support.test.ts"
+    },
+    {
+      "feature_id": "F003",
+      "result": "PASS",
+      "evidence": "Audited src/shared/usage.ts, src/cli/config.ts, src/cli/collect.ts, src/cli/index.ts, app/daily-source-chart.tsx, app/_components/source-card-grid.tsx, and app/_components/source-pill.tsx. Confirmed UsageSource includes 'grok-build' and 'cursor', optional grokBuild/cursor flags default to true and backfill via readConfig() while preserving explicit false, collectEvents gates both parsers, CLI registers diagnose grok-build/cursor plus cursor-hook/install-cursor-hook/uninstall-cursor-hook, and all three dashboard components configure grok-build (#F97316/orange) and cursor (#6366F1/indigo). All 3 tests in tests/cli/config-grok-cursor.test.ts and 2 F003 evaluator probes in tests/evaluator/bl-grok-support.test.ts passed.",
+      "steps_to_reproduce": "npx vitest run tests/cli/config-grok-cursor.test.ts tests/evaluator/bl-grok-support.test.ts"
+    },
+    {
+      "feature_id": "F004",
+      "result": "PASS",
+      "evidence": "Audited src/shared/model-pricing.ts (232 lines) and src/server/pricing/mapping.ts (76 lines). Confirmed normalizeModelKey strips [...], grok-guarded ^(?:x-ai/|xai/|cursor-), -YYYYMMDD, -(xhigh|high|medium|low|max)(?:-fast)?, and ^(grok-\\d+(?:\\.\\d+)*)-build while protecting grok-4-fast (remains null in estimateCost), grok-build-0.1, grok-code-fast-1, kimi-code/k3, and kimi-code/kimi-for-coding-highspeed; MODEL_PRICES contains 6 xAI <200K seeds (grok-4.7, grok-4.6, grok-4.5, grok-4, grok-build-0.1, grok-code-fast-1); vendorFamily('grok-*') === 'xai' and OPENROUTER_SLUG.xai === 'x-ai'. All 18 tests in tests/shared/model-pricing.test.ts, 7 tests in tests/server/pricing-mapping.test.ts, and F004 evaluator probe in tests/evaluator/bl-grok-support.test.ts passed.",
+      "steps_to_reproduce": "npx vitest run tests/shared/model-pricing.test.ts tests/server/pricing-mapping.test.ts tests/evaluator/bl-grok-support.test.ts"
+    },
+    {
+      "feature_id": "F005",
+      "result": "PASS",
+      "evidence": "Audited src/quota/grok-build.ts (338 lines), src/quota/cursor.ts (385 lines), src/quota/registry.ts (50 lines), app/_components/subscription-card.tsx (492 lines), messages/en.json, and messages/zh-CN.json. Confirmed grokBuildProvider reads OAuth credentials only (ignoring api_key), cursorProvider reads file auth or readonly state.vscdb without Keychain/child_process calls, both redact bearer tokens and omit non-hourly limit_window_seconds (e.g. 23:59:59), DEFAULT_PROVIDERS includes all 4 providers with isolated failure handling, SubscriptionCard renders single-provider cards without lg:grid-cols-2 and 2-4 providers in lg:grid-cols-2 with 15m TTL freshness (Awaiting refresh / 待刷新), and en/zh-CN subscription keys and placeholders are aligned. All tests in tests/quota/grok-build.test.ts (6), tests/quota/cursor.test.ts (5), tests/quota/registry.test.ts (4), tests/shared/subscription-card.test.ts (42), and 3 F005 evaluator probes passed.",
+      "steps_to_reproduce": "npx vitest run tests/quota/grok-build.test.ts tests/quota/cursor.test.ts tests/quota/registry.test.ts tests/shared/subscription-card.test.ts tests/evaluator/bl-grok-support.test.ts"
+    },
+    {
+      "feature_id": "F006",
+      "result": "PASS",
+      "evidence": "Audited public/install.sh (lines 98-133) confirming line 101 '[ -n \"$pids\" ] || return 0', line 113 '[ -z \"$pids\" ] && return 0', and zero references to hooks.json or install-cursor-hook. All 3 tests in tests/cli/install-agent-lifecycle.test.ts and the F006 evaluator probe in tests/evaluator/bl-grok-support.test.ts passed under bash set -euo pipefail.",
+      "steps_to_reproduce": "npx vitest run tests/cli/install-agent-lifecycle.test.ts tests/evaluator/bl-grok-support.test.ts"
+    },
+    {
+      "feature_id": "F007",
+      "result": "PASS",
+      "evidence": "Audited src/shared/agent-releases.json (v1.6.0 added, released_on 2026-12-07, agent_feature_version 9, symmetric en/zh-CN highlights) and src/shared/agent-feature-version.ts (AGENT_FEATURE_VERSION=9, MIN_AGENT_FEATURE_VERSION=9 unchanged). Full L1 verification on HEAD 8b24c265 + evaluator test suite passed: npm run lint (0 warnings/0 errors), npm run verify (prisma generate + tsc --noEmit exit 0), npm test (118 passed | 7 skipped [125], 1547 passed | 20 skipped [1567]), and env -u AUTH_SECRET DATABASE_URL=postgresql://tokenizer:tokenizer@localhost:5432/tokenizer npm run build (Next.js 15.5.18 exit 0). All changes remain local without pushing main.",
+      "steps_to_reproduce": "npm run lint && npm run verify && npm test && env -u AUTH_SECRET DATABASE_URL=postgresql://tokenizer:tokenizer@localhost:5432/tokenizer npm run build"
+    },
+    {
+      "feature_id": "F008",
+      "result": "PASS",
+      "evidence": "Isolated fresh-context Evaluator verified invariants (zero diff on prisma/schema.prisma and framework/, AGENT_FEATURE_VERSION=9, MIN_AGENT_FEATURE_VERSION=9, zero silent hooks.json mutation in public/install.sh), authored 14 independent probes in tests/evaluator/bl-grok-support.test.ts (14/14 passed), executed read-only host CLI diagnostics (npx tsx src/cli/index.ts diagnose grok-build -> exit 0 'No Grok Build data directories found.'; npx tsx src/cli/index.ts diagnose cursor -> exit 0 reporting /Users/yixingzhou/.cursor, stop hook not installed, usage log missing, quota file auth not found, zero secrets emitted), re-ran full L1 suite (118 passed | 7 skipped, build exit 0), and wrote verdict + signoff locally with zero product code edits.",
+      "steps_to_reproduce": "npx tsx src/cli/index.ts diagnose grok-build && npx tsx src/cli/index.ts diagnose cursor && npm run lint && npm run verify && npm test && env -u AUTH_SECRET DATABASE_URL=postgresql://tokenizer:tokenizer@localhost:5432/tokenizer npm run build"
+    }
+  ]
+}
