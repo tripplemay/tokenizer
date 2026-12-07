@@ -55,7 +55,7 @@ function reportWithGate(gateOverrides: Record<string, unknown> = {}) {
   return {
     repoKey: "github.com/acme/tokenizer",
     name: "tokenizer",
-    agent: { releaseVersion: "1.6.0", featureVersion: 9 },
+    agent: { releaseVersion: "1.7.0", featureVersion: 9 },
     state: {
       status: "verifying",
       batch: "BL-PROBE-02",
@@ -87,7 +87,7 @@ describe("B-24 re-raised gate decision/relay/notification reset", () => {
     mocks.prisma.harnessProject.findMany.mockResolvedValue([]);
     mocks.tx.deviceToken.updateMany.mockResolvedValue({ count: 1 });
     mocks.tx.device.updateMany.mockResolvedValue({ count: 1 });
-    mocks.tx.device.findUnique.mockResolvedValue({ agentReleaseVersion: "1.6.0", agentFeatureVersion: 9 });
+    mocks.tx.device.findUnique.mockResolvedValue({ agentReleaseVersion: "1.7.0", agentFeatureVersion: 9 });
     mocks.tx.harnessProject.findMany.mockResolvedValue([]);
     mocks.tx.harnessProject.findUnique.mockResolvedValue(null);
     mocks.tx.harnessProject.upsert.mockResolvedValue({ id: "hp-1", userId: "user-1", batch: "BL-PROBE-02" });

@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AGENT_FEATURE_VERSION, MIN_AGENT_FEATURE_VERSION } from "@/shared/agent-feature-version";
-import { LATEST_AGENT_RELEASE } from "@/shared/agent-release-version";
+import { LATEST_AGENT_RELEASE, compareSemver } from "@/shared/agent-release-version";
 import {
   CACHE_TAGS,
   getDashboardVersion,
@@ -359,7 +359,7 @@ describe("BL-WEB-PERF-STABILITY Independent Evaluator Probes", () => {
           lastSeenAt: deviceSeen,
           lastSyncAt: null,
           agentVersion: null,
-          agentReleaseVersion: "1.6.0",
+          agentReleaseVersion: LATEST_AGENT_RELEASE.version,
           agentFeatureVersion: 9,
           queueDepth: 0,
           lastError: null,
@@ -382,7 +382,7 @@ describe("BL-WEB-PERF-STABILITY Independent Evaluator Probes", () => {
           device: {
             updateMany: vi.fn().mockResolvedValue({ count: 1 }),
             findUnique: vi.fn().mockResolvedValue({
-              agentReleaseVersion: "1.6.0",
+              agentReleaseVersion: LATEST_AGENT_RELEASE.version,
               agentFeatureVersion: 9
             }),
             update: vi.fn().mockResolvedValue({})
@@ -395,7 +395,7 @@ describe("BL-WEB-PERF-STABILITY Independent Evaluator Probes", () => {
           method: "POST",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({
-            device: { id: "dev-1", name: "Mac", diagnostics: { agentReleaseVersion: "1.6.0", agentFeatureVersion: 9 } }
+            device: { id: "dev-1", name: "Mac", diagnostics: { agentReleaseVersion: LATEST_AGENT_RELEASE.version, agentFeatureVersion: 9 } }
           })
         })
       );
@@ -448,7 +448,7 @@ describe("BL-WEB-PERF-STABILITY Independent Evaluator Probes", () => {
           lastSeenAt: new Date("2026-12-07T08:00:00Z"),
           lastSyncAt: null,
           agentVersion: null,
-          agentReleaseVersion: "1.6.0",
+          agentReleaseVersion: LATEST_AGENT_RELEASE.version,
           agentFeatureVersion: 9,
           queueDepth: 0,
           lastError: null,
@@ -861,10 +861,10 @@ describe("BL-WEB-PERF-STABILITY Independent Evaluator Probes", () => {
   });
 
   describe("4. Invariants & Release Safety", () => {
-    it("preserves AGENT_FEATURE_VERSION=9, MIN_AGENT_FEATURE_VERSION=9, and LATEST_AGENT_RELEASE=1.6.0", () => {
+    it("preserves AGENT_FEATURE_VERSION=9, MIN_AGENT_FEATURE_VERSION=9, and >=1.6.0 release lineage", () => {
       expect(AGENT_FEATURE_VERSION).toBe(9);
       expect(MIN_AGENT_FEATURE_VERSION).toBe(9);
-      expect(LATEST_AGENT_RELEASE.version).toBe("1.6.0");
+      expect(compareSemver(LATEST_AGENT_RELEASE.version, "1.6.0")).toBeGreaterThanOrEqual(0);
     });
   });
 });

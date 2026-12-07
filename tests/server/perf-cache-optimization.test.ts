@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { LATEST_AGENT_RELEASE } from "@/shared/agent-release-version";
 import {
   getDashboardVersion,
   resetFreshCacheStore,
@@ -116,7 +117,7 @@ describe("Server perf, Prisma singleton & heartbeat cache decoupling (F002)", ()
         lastSeenAt: seenAt,
         lastSyncAt: seenAt,
         agentVersion: "abc1234",
-        agentReleaseVersion: "1.6.0",
+        agentReleaseVersion: LATEST_AGENT_RELEASE.version,
         agentFeatureVersion: 9,
         queueDepth: 0,
         lastError: null,
@@ -205,7 +206,7 @@ describe("Server perf, Prisma singleton & heartbeat cache decoupling (F002)", ()
           updateMany: vi.fn().mockResolvedValue({ count: 1 }),
           findUnique: vi.fn().mockResolvedValue({
             name: "Workstation",
-            agentReleaseVersion: "1.6.0",
+            agentReleaseVersion: LATEST_AGENT_RELEASE.version,
             agentFeatureVersion: 9
           }),
           update: vi.fn().mockResolvedValue({})
@@ -222,7 +223,7 @@ describe("Server perf, Prisma singleton & heartbeat cache decoupling (F002)", ()
           device: {
             id: "dev-1",
             name: "Workstation",
-            diagnostics: { agentReleaseVersion: "1.6.0", agentFeatureVersion: 9 }
+            diagnostics: { agentReleaseVersion: LATEST_AGENT_RELEASE.version, agentFeatureVersion: 9 }
           }
         })
       })
@@ -250,7 +251,7 @@ describe("Server perf, Prisma singleton & heartbeat cache decoupling (F002)", ()
           updateMany: vi.fn().mockResolvedValue({ count: 1 }),
           findUnique: vi.fn().mockResolvedValue({
             name: "Workstation",
-            agentReleaseVersion: "1.6.0",
+            agentReleaseVersion: LATEST_AGENT_RELEASE.version,
             agentFeatureVersion: 9
           }),
           update: vi.fn().mockResolvedValue({})
@@ -266,7 +267,7 @@ describe("Server perf, Prisma singleton & heartbeat cache decoupling (F002)", ()
           device: {
             id: "dev-1",
             name: "Workstation-Renamed",
-            diagnostics: { agentReleaseVersion: "1.6.0", agentFeatureVersion: 9 }
+            diagnostics: { agentReleaseVersion: LATEST_AGENT_RELEASE.version, agentFeatureVersion: 9 }
           }
         })
       })
@@ -331,7 +332,7 @@ describe("Server perf, Prisma singleton & heartbeat cache decoupling (F002)", ()
         lastSeenAt: new Date("2026-12-07T08:00:00Z"),
         lastSyncAt: null,
         agentVersion: null,
-        agentReleaseVersion: "1.6.0",
+        agentReleaseVersion: LATEST_AGENT_RELEASE.version,
         agentFeatureVersion: 9,
         queueDepth: 0,
         lastError: null,

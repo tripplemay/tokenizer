@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
+import { LATEST_AGENT_RELEASE } from "@/shared/agent-release-version";
 import {
   getDashboardVersion,
   invalidateModelPricesCache,
@@ -232,7 +233,7 @@ describe("migrated server caches + write-through invalidation wiring (F002)", ()
     let outdated = 0;
     mocks.findManyDevices.mockImplementation(async () =>
       outdated === 0
-        ? [{ agentFeatureVersion: 9, agentReleaseVersion: "1.6.0" }]
+        ? [{ agentFeatureVersion: 9, agentReleaseVersion: LATEST_AGENT_RELEASE.version }]
         : [{ agentFeatureVersion: 8, agentReleaseVersion: "1.5.0" }]
     );
 

@@ -24,6 +24,7 @@ import { toOpenRouterId, vendorFamily } from "@/server/pricing/mapping";
 import type { QuotaLatestProvider } from "@/server/quota";
 import { AGENT_FEATURE_VERSION, MIN_AGENT_FEATURE_VERSION } from "@/shared/agent-feature-version";
 import agentReleasesManifest from "@/shared/agent-releases.json";
+import { LATEST_AGENT_RELEASE, compareSemver } from "@/shared/agent-release-version";
 import { estimateCost, MODEL_PRICES, normalizeModelKey } from "@/shared/model-pricing";
 import type { UsageSource } from "@/shared/usage";
 
@@ -115,16 +116,23 @@ afterEach(() => {
 
 describe("BL-GROK-SUPPORT Independent Evaluator Edge-Case Probes", () => {
   describe("Invariants & F007 release ledger", () => {
-    it("keeps AGENT_FEATURE_VERSION and MIN_AGENT_FEATURE_VERSION pinned at 9 and adds v1.6.0 symmetrically", () => {
+    it("keeps AGENT_FEATURE_VERSION and MIN_AGENT_FEATURE_VERSION pinned at 9 and preserves v1.6.0+ symmetric ledger", () => {
       expect(AGENT_FEATURE_VERSION).toBe(9);
       expect(MIN_AGENT_FEATURE_VERSION).toBe(9);
 
-      const latest = agentReleasesManifest.releases.at(-1);
-      expect(latest).toMatchObject({
+      const v160 = agentReleasesManifest.releases.find((r) => r.version === "1.6.0");
+      expect(v160).toMatchObject({
         version: "1.6.0",
         released_on: "2026-12-07",
         agent_feature_version: 9,
       });
+      expect(v160?.highlights.en.length).toBeGreaterThanOrEqual(3);
+      expect(v160?.highlights["zh-CN"].length).toBe(v160?.highlights.en.length);
+
+      const latest = agentReleasesManifest.releases.at(-1);
+      expect(latest?.version).toBe(LATEST_AGENT_RELEASE.version);
+      expect(compareSemver(latest?.version, "1.6.0")).toBeGreaterThanOrEqual(0);
+      expect(latest?.agent_feature_version).toBe(9);
       expect(latest?.highlights.en.length).toBeGreaterThanOrEqual(3);
       expect(latest?.highlights["zh-CN"].length).toBe(latest?.highlights.en.length);
     });

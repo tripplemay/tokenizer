@@ -23,7 +23,7 @@ import {
   AGENT_FEATURE_VERSION,
   MIN_AGENT_FEATURE_VERSION
 } from "@/shared/agent-feature-version";
-import { LATEST_AGENT_RELEASE } from "@/shared/agent-release-version";
+import { LATEST_AGENT_RELEASE, compareSemver } from "@/shared/agent-release-version";
 import { formatDateTimeSeconds } from "@/shared/format";
 
 const mocks = vi.hoisted(() => ({
@@ -453,7 +453,7 @@ describe("BL-HOMEPAGE-REALTIME-SYNC Evaluator Suite", () => {
           hostname: "mac.local",
           lastSeenAt: timestamps[0],
           agentVersion: null,
-          agentReleaseVersion: "1.6.0",
+          agentReleaseVersion: LATEST_AGENT_RELEASE.version,
           agentFeatureVersion: 9,
           queueDepth: 0,
           lastError: null,
@@ -540,7 +540,7 @@ describe("BL-HOMEPAGE-REALTIME-SYNC Evaluator Suite", () => {
         heartbeatCount = step;
         const shouldPromote = step === 2;
         if (shouldPromote) {
-          releaseVer = "1.6.0";
+          releaseVer = LATEST_AGENT_RELEASE.version;
           featureVer = 9;
         }
         mocks.authDeviceToken.mockResolvedValueOnce({
@@ -755,7 +755,7 @@ describe("BL-HOMEPAGE-REALTIME-SYNC Evaluator Suite", () => {
           body: JSON.stringify({
             repoKey: "github.com/org/repo",
             name: "repo",
-            agent: { releaseVersion: "1.6.0", featureVersion: 9 },
+            agent: { releaseVersion: LATEST_AGENT_RELEASE.version, featureVersion: 9 },
             state: { status: "building", batch: "B1", fixRounds: 0, completed: 0, total: 1 },
             dispatchRuns: [
               {
@@ -811,7 +811,7 @@ describe("BL-HOMEPAGE-REALTIME-SYNC Evaluator Suite", () => {
       const vBeforeRelay = getDashboardVersion("user-1");
       await withHarnessRelayIdentity(
         { id: "tok-1", userId: "user-1", deviceId: "dev-1" },
-        { releaseVersion: "1.6.0", featureVersion: 9 },
+        { releaseVersion: LATEST_AGENT_RELEASE.version, featureVersion: 9 },
         async () => "relayed"
       );
       const vAfterRelay = getDashboardVersion("user-1");
@@ -1255,7 +1255,7 @@ describe("BL-HOMEPAGE-REALTIME-SYNC Evaluator Suite", () => {
 
       expect(AGENT_FEATURE_VERSION).toBe(9);
       expect(MIN_AGENT_FEATURE_VERSION).toBe(9);
-      expect(LATEST_AGENT_RELEASE.version).toBe("1.6.0");
+      expect(compareSemver(LATEST_AGENT_RELEASE.version, "1.6.0")).toBeGreaterThanOrEqual(0);
     });
   });
 });

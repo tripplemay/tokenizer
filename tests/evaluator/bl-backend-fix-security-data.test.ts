@@ -8,7 +8,7 @@ import { parseOpenCodeUsage } from "@/parsers/opencode";
 import { planModelPriceDetection } from "@/server/pricing/detect";
 import { lookupPriceViaLLM } from "@/server/pricing/llm-fallback";
 import { AGENT_FEATURE_VERSION, MIN_AGENT_FEATURE_VERSION } from "@/shared/agent-feature-version";
-import { LATEST_AGENT_RELEASE } from "@/shared/agent-release-version";
+import { LATEST_AGENT_RELEASE, compareSemver } from "@/shared/agent-release-version";
 import {
   sanitizeDeviceForIngest,
   sanitizeUsageEventForIngest,
@@ -61,10 +61,10 @@ afterEach(() => {
 });
 
 describe("BL-BACKEND-FIX-SECURITY-DATA invariants", () => {
-  it("keeps AGENT_FEATURE_VERSION=9, MIN_AGENT_FEATURE_VERSION=9, and LATEST_AGENT_RELEASE=1.6.0", () => {
+  it("keeps AGENT_FEATURE_VERSION=9, MIN_AGENT_FEATURE_VERSION=9, and preserves >=1.6.0 release lineage", () => {
     expect(AGENT_FEATURE_VERSION).toBe(9);
     expect(MIN_AGENT_FEATURE_VERSION).toBe(9);
-    expect(LATEST_AGENT_RELEASE.version).toBe("1.6.0");
+    expect(compareSemver(LATEST_AGENT_RELEASE.version, "1.6.0")).toBeGreaterThanOrEqual(0);
   });
 });
 

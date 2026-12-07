@@ -124,6 +124,23 @@
           "Fixed POSIX installer install.sh early exit when stop_existing_agents finds no running agent processes during upgrade."
         ]
       }
+    },
+    {
+      "version": "1.7.0",
+      "released_on": "2026-12-07",
+      "agent_feature_version": 9,
+      "highlights": {
+        "zh-CN": [
+          "安装包锚定已发布版本（tag/commit 校验）并新增 tokenizer uninstall --purge 完全卸载、状态脱敏显示与密钥轮换/发布手册。",
+          "加固队列并发锁与增量 ACK 压缩、Git 仓库元数据单轮缓存与超时、代理 URL 校验回退、Harness 决策原子回滚与单飞控制、以及 strict tool-integrations/1 派发注册表。",
+          "全量 JSONL 解析器改造为 64 KB 流式分块读取，持久化 Codex cumulative highWater 水位线，并修复 Aider 增量指纹与截断重启 ID 碰撞问题。"
+        ],
+        "en": [
+          "Added release-pinned installers (tag/commit verification via /api/agent/releases), tokenizer uninstall --purge, redacted status output, and release/rotation runbooks.",
+          "Hardened queue locking and O(N) ack compaction, per-run Git cache with timeouts, proxy URL validation/fallback, atomic Git rollback and single-flight Harness sync, and strict tool-integrations/1 dispatch registry resolution.",
+          "Switched JSONL parsers to 64 KB chunked tail streaming, persisted cross-file Codex highWater marks, and made Aider incremental/truncation handling content-addressed."
+        ]
+      }
     }
   ]
 }
