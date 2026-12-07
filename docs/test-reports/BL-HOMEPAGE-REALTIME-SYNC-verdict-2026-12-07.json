@@ -1,0 +1,57 @@
+{
+  "batch_id": "BL-HOMEPAGE-REALTIME-SYNC",
+  "fix_round": 0,
+  "evaluated_at": "2026-12-07T08:28:30Z",
+  "overall": "PASS",
+  "baseline_sha": "8d85501",
+  "generator_handoff_sha": "d8aab42",
+  "push_status": "local-only (Evaluator did not git push)",
+  "summary": {
+    "features_total": 5,
+    "features_pass": 5,
+    "features_partial": 0,
+    "features_fail": 0
+  },
+  "l1_checks": {
+    "lint": "PASS (npm run lint -> 0 warnings, 0 errors)",
+    "verify": "PASS (npm run verify -> prisma generate v5.22.0 + tsc --noEmit 0 errors)",
+    "default_test_suite": "PASS (env -u BACKEND_REVIEW_DB_URL -u EVAL_PERF_INDEX_DB_URL npm test -> 132 passed | 75 skipped (207), 1665 passed | 221 skipped (1886))",
+    "evaluator_suite": "PASS (tests/evaluator/bl-homepage-realtime-sync.test.ts -> 12 passed)",
+    "build": "PASS (env -u AUTH_SECRET DATABASE_URL=postgresql://placeholder:placeholder@localhost:5432/placeholder npm run build -> Next.js 15.5.18 compiled in 9.5s, 6/6 static pages)"
+  },
+  "verified_checks": [
+    {
+      "id": "fresh-cache-singleton-and-hard-ttl",
+      "result": "PASS",
+      "evidence": "src/server/fresh-cache.ts stores singleton on globalThis[Symbol.for(\"@tokenizer/fresh-cache-store\")]; 30s hard TTL triggers immediate synchronous recompute on 1st read after expiry with zero SWR."
+    },
+    {
+      "id": "multi-round-write-through-zero-swr",
+      "result": "PASS",
+      "evidence": "3+ consecutive write-then-read rounds verified across ingestUsageEvents->(getSummary, getHomepageDailyBundle, getProjectSummary, getDeviceSummary, getBreakdown), heartbeat->(getDeviceSummary, getCachedAgentUpdateSummary), quota/snapshots/batch->getQuotaLatest, pricing/review->(getEffectivePrices, getSummary), plus enroll, harness/report, harness-relay-identity, cleanup-claude-legacy, and pricing/lookup."
+    },
+    {
+      "id": "in-flight-write-race",
+      "result": "PASS",
+      "evidence": "Invalidating during an in-flight compute() prevents coalescing onto the stale promise and blocks the stale result from overwriting cache."
+    },
+    {
+      "id": "dashboard-version-endpoint",
+      "result": "PASS",
+      "evidence": "GET /api/dashboard/version returns 401 unauthenticated, 200 with Cache-Control: private, no-store, max-age=0 authenticated, isolates tenants, advances across all domains, and performs 0 DB queries."
+    },
+    {
+      "id": "auto-refresh-and-ui-precision",
+      "result": "PASS",
+      "evidence": "AutoRefresh catches stale initialVersion on mount, polls versionUrl every 15s refreshing only on version change, backs off on error, decouples 3s visibilityCooldownMs on 60s pages, aborts in-flight probes when hidden, and refreshes on pageshow(persisted:true); ClientRelativeTime reuses subscribeSharedStatusClock with second-precision title; Data Quality card uses formatDateTimeSeconds; RangeSelector & GitFilterToggle set prefetch={false}."
+    }
+  ],
+  "invariants": {
+    "AGENT_FEATURE_VERSION": 9,
+    "MIN_AGENT_FEATURE_VERSION": 9,
+    "LATEST_AGENT_RELEASE_version": "1.6.0",
+    "harness_cost_unmodified_vs_8d85501": true,
+    "backend_review_probes_unmodified_vs_8d85501": true,
+    "real_user_state_untouched": true
+  }
+}

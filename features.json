@@ -39,7 +39,7 @@
       "title": "独立隔离 Evaluator 审校、多轮写穿实证与 L1 复验",
       "priority": "high",
       "executor": "evaluator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "独立隔离上下文 Evaluator 逐项核查全部首页卡片与写入链路零遗漏；新增并全过 tests/evaluator/bl-homepage-realtime-sync.test.ts（覆盖 3 轮连续写穿零 SWR、Hard TTL 过期、写竞态、/api/dashboard/version、AutoRefresh、ClientRelativeTime、秒级对齐与不变量）；重跑全量 L1 通过；产出 signoff 与 verdict 并切 status 至 done。"
     }
   ]
