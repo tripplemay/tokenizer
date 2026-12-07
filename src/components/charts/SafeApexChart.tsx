@@ -131,6 +131,7 @@ export function buildSafeChartConfig({
       type,
       width: Math.floor(size.width),
       height: Math.floor(size.height),
+      parentHeightOffset: 0,
       redrawOnParentResize: false,
       redrawOnWindowResize: false
     },
@@ -149,7 +150,8 @@ export function SafeApexChart({
   chartOptions?: Record<string, unknown>;
   ready?: boolean;
 }) {
-  const hostRef = useRef<HTMLDivElement | null>(null);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const chartHostRef = useRef<HTMLDivElement | null>(null);
   const instanceRef = useRef<ApexInstance | null>(null);
   const mountedConfigRef = useRef<{ type: "bar" | "line"; size: ChartContainerSize } | null>(null);
   const [visible, setVisible] = useState(false);
@@ -160,7 +162,7 @@ export function SafeApexChart({
 
   // Defer ApexCharts bundle load & SVG creation until near the viewport.
   useEffect(() => {
-    const el = hostRef.current;
+    const el = containerRef.current;
     if (!el) return;
     if (typeof IntersectionObserver !== "function") {
       setVisible(true);
@@ -179,9 +181,11 @@ export function SafeApexChart({
     return () => observer.disconnect();
   }, []);
 
-  // Measure connected container in explicit pixels; never pass "100%" to ApexCharts.
+  // Measure connected layout container in explicit pixels; never pass "100%" to ApexCharts.
+  // Keep ResizeObserver on the outer flow container while ApexCharts mounts into an
+  // out-of-flow inset child so ApexCharts minHeight mutations cannot trigger a resize loop.
   useEffect(() => {
-    const el = hostRef.current;
+    const el = containerRef.current;
     if (!el) return;
 
     let timer: ReturnType<typeof setTimeout> | null = null;
@@ -221,8 +225,18 @@ export function SafeApexChart({
   }, []);
 
   useEffect(() => {
-    const el = hostRef.current;
-    if (!ready || !visible || !hasData || !isValidChartContainerSize(size) || !el || !el.isConnected) {
+    const containerEl = containerRef.current;
+    const chartEl = chartHostRef.current;
+    if (
+      !ready ||
+      !visible ||
+      !hasData ||
+      !isValidChartContainerSize(size) ||
+      !containerEl ||
+      !containerEl.isConnected ||
+      !chartEl ||
+      !chartEl.isConnected
+    ) {
       if (!hasData && instanceRef.current) {
         destroyApexInstanceSafely(instanceRef.current);
         instanceRef.current = null;
@@ -244,12 +258,12 @@ export function SafeApexChart({
       const prevMeta = mountedConfigRef.current;
 
       if (existing && prevMeta && prevMeta.type === type) {
-        if (cancelled || !el.isConnected) return;
+        if (cancelled || !chartEl.isConnected) return;
         mountedConfigRef.current = { type, size };
         try {
           await existing.updateOptions(config, prevMeta.size.width !== size.width || prevMeta.size.height !== size.height, false);
         } catch {
-          if (cancelled || !el.isConnected) return;
+          if (cancelled || !chartEl.isConnected) return;
           destroyApexInstanceSafely(existing);
           instanceRef.current = null;
           mountedConfigRef.current = null;
@@ -264,13 +278,13 @@ export function SafeApexChart({
       }
 
       const mod = await import("apexcharts");
-      if (cancelled || !el.isConnected) return;
+      if (cancelled || !chartEl.isConnected) return;
 
       const ApexChartsCtor = mod.default as unknown as new (
         target: HTMLElement,
         opts: Record<string, unknown>
       ) => ApexInstance;
-      const next = new ApexChartsCtor(el, config);
+      const next = new ApexChartsCtor(chartEl, config);
       instanceRef.current = next;
       mountedConfigRef.current = { type, size };
       try {
@@ -290,5 +304,9 @@ export function SafeApexChart({
     };
   }, [ready, visible, hasData, size, type, cleanSeries, chartOptions]);
 
-  return <div ref={hostRef} className="relative h-full w-full min-h-[1px]" />;
+  return (
+    <div ref={containerRef} className="relative h-full w-full min-h-[1px]">
+      <div ref={chartHostRef} className="absolute inset-0" />
+    </div>
+  );
 }

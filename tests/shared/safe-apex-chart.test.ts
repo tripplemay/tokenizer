@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import {
+  SafeApexChart,
   buildSafeChartConfig,
   destroyApexInstanceSafely,
   hasPlottableSeriesData,
@@ -56,7 +57,10 @@ describe("SafeApexChart & AnimatedNumber stability (F001)", () => {
       type: "bar",
       size: { width: 640.8, height: 288.2 },
       chartData: [{ name: "USD", data: [1, 2] }],
-      chartOptions: { chart: { stacked: true, fontFamily: "DM Sans" }, legend: { show: false } }
+      chartOptions: {
+        chart: { stacked: true, fontFamily: "DM Sans", parentHeightOffset: 15 },
+        legend: { show: false }
+      }
     });
 
     expect(config.chart).toMatchObject({
@@ -64,9 +68,22 @@ describe("SafeApexChart & AnimatedNumber stability (F001)", () => {
       stacked: true,
       width: 640,
       height: 288,
+      parentHeightOffset: 0,
       redrawOnParentResize: false,
       redrawOnWindowResize: false
     });
+  });
+
+  it("decouples layout ResizeObserver container from out-of-flow ApexCharts mount host", () => {
+    const html = renderToStaticMarkup(React.createElement(SafeApexChart, { type: "line", chartData: [] }));
+    expect(html).toContain('class="relative h-full w-full min-h-[1px]"');
+    expect(html).toContain('<div class="absolute inset-0"></div>');
+    expect(html).not.toContain("overflow-hidden");
+
+    const src = readFileSync(resolve(process.cwd(), "src/components/charts/SafeApexChart.tsx"), "utf8");
+    expect(src).toContain("const el = containerRef.current;");
+    expect(src).toContain("ro.observe(el);");
+    expect(src).toContain("new ApexChartsCtor(chartEl, config)");
   });
 
   it("clears pending w.globals.resizeTimer and neutralizes resize hooks before destroy()", () => {
