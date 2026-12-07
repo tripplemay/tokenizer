@@ -1,46 +1,46 @@
 {
-  "batch": "BL-HOMEPAGE-REALTIME-SYNC",
-  "spec": "docs/specs/BL-HOMEPAGE-REALTIME-SYNC-spec.md",
+  "batch": "BL-WEB-PERF-STABILITY",
+  "spec": "docs/specs/BL-WEB-PERF-STABILITY-spec.md",
   "features": [
     {
       "id": "F001",
-      "title": "实现零 SWR 写穿失效进程内缓存层 src/server/fresh-cache.ts",
+      "title": "纯 SSR SVG Sparkline、SafeApexChart 防 NaN 风暴容器与水合零闪烁修复",
       "priority": "high",
       "executor": "generator",
-      "status": "completed",
-      "acceptance": "globalThis[Symbol.for(\"@tokenizer/fresh-cache-store\")] 单例共享 entries/inFlight/epochs/bootId；严格 Hard TTL 过期同步重算无 SWR；invalidateFreshCacheTags 支持同 tag 无限次连续递增生效；Single-Flight 并发合并且写竞态禁止旧结果回写污染；getDashboardVersion O(1) 零 DB 产出；tests/server/fresh-cache.test.ts 与 verify 全绿。"
+      "status": "pending",
+      "acceptance": "Sparkline 改为零 react-apexcharts 的纯 inline SVG（NaN/Infinity 安全清洗，保留 color hex 与 0/1/多点分支）；SafeApexChart 关闭内置 resize 监听、使用 IntersectionObserver(200px) 视口延迟加载、仅在 isConnected 且 >=16px 时传像素宽高并清理 resizeTimer 与安全 destroy()；BarChart/LineChart 保持既有导出契约并透传 ready={hydrated}；AnimatedNumber 首帧直接渲染 value；tests/shared/sparkline.test.ts 与 tests/shared/safe-apex-chart.test.ts 及 verify 全绿。"
     },
     {
       "id": "F002",
-      "title": "迁移全部首页服务端缓存并接通全量 9 处写入端同步失效",
+      "title": "服务端 Prisma 单例、时区/设备名缓存解耦、首页单次聚合与并行预热",
       "priority": "high",
       "executor": "generator",
-      "status": "completed",
-      "acceptance": "summaries.ts（9 导出）、quota.ts、model-prices.ts、agent-version.ts 全部迁移至 React.cache + withFreshCache（不改 harness-cost.ts）；ingestUsageEvents、heartbeat、enroll、quota/snapshots/batch、harness/report、harness-relay-identity、cleanup-claude-legacy、pricing/review 与 lookup 全部按域同步失效并保留原有 tag 测试契约；tests/server/cache-invalidation-wiring.test.ts 与 lint/verify/相关单测全绿。"
+      "status": "pending",
+      "acceptance": "db.ts 在生产环境通过 Symbol.for 挂载 globalThis 单例；fresh-cache 新增 deviceNames/timezone 标签且保持 getDashboardVersion 6 段格式；getStoredUserTimezone 接入缓存并在更新时失效；非改名心跳不再使 getDeviceSummary/getDailyByDevice/getQuotaLatest 重扫 UsageEvent/QuotaSnapshot；summaries/quota/model-prices/agent-version 硬 TTL 升至 120s；首页通过 getHomepageOverviewBundle 单次 GROUPING SETS 扫描与并行预热去除串行瀑布并用 <Link prefetch={false}> 跳转；/devices 并行预热；tests/server/perf-cache-optimization.test.ts 与既有全部测试全绿。"
     },
     {
       "id": "F003",
-      "title": "新增零 DB 版本探针、升级 AutoRefresh、ClientRelativeTime 与秒级时间对齐",
+      "title": "导航即时反馈、流式头优化、CSS/字体瘦身、错误边界与 favicon.ico",
       "priority": "high",
       "executor": "generator",
-      "status": "completed",
-      "acceptance": "新增 GET /api/dashboard/version（auth 401/200、no-store、0 DB 查询）；AutoRefresh 解耦 visibilityCooldownMs=3000ms、支持 versionUrl(15s 探针 + 退避 + 挂载校对 initialVersion) 与 pageshow(persisted) 刷新；新增 ClientRelativeTime 复用共享时钟并带秒级 title，数据质量卡改用 formatDateTimeSeconds，RangeSelector/GitFilterToggle 设 prefetch={false}；首页与 /devices 接线并有单测全绿。"
+      "status": "pending",
+      "acceptance": "新增顶部 NavigationProgress、Links 点击即时高亮与移动端抽屉自动关闭（保留 prefetch={false}）及 /、/events、/devices、/harness 四套 loading.tsx；PendingGatesBadge 依赖收窄至 [isHarnessPage]；next.config.mjs 响应头加 X-Accel-Buffering: no，deploy/nginx/tokenizer.conf 关闭 location / 缓冲并修复 keepalive；去除重复 Tailwind 与 3 条外链 Google Fonts 及无用 CSS；新增双语 app/error.tsx 与 app/global-error.tsx；AutoRefresh 跳过离线刷新并在 online 恢复；新增合法 app/favicon.ico；tests/shared/web-perf-resilience.test.ts 与 verify 全绿。"
     },
     {
       "id": "F004",
-      "title": "全量 L1 门禁验证与状态移交（building -> verifying）",
+      "title": "全量 L1 门禁验证、CSS 产物核验与移交（building -> verifying）",
       "priority": "high",
       "executor": "generator",
-      "status": "completed",
-      "acceptance": "npm run lint（0 warning/error）、npm run verify、env -u BACKEND_REVIEW_DB_URL -u EVAL_PERF_INDEX_DB_URL npm test 与无 AUTH_SECRET 的 npm run build 全部退出 0；AGENT_FEATURE_VERSION=9、LATEST_AGENT_RELEASE=1.6.0、harness-cost.ts 与 backend-review/*.probe.test.ts 均未改动；progress.json 切至 verifying。"
+      "status": "pending",
+      "acceptance": "npm run lint（0 warning/error）、npm run verify、env -u BACKEND_REVIEW_DB_URL -u EVAL_PERF_INDEX_DB_URL npm test 与无 AUTH_SECRET 的 npm run build 全部退出 0；.next/static/css/ 冗余 Tailwind 消除且 /favicon.ico 路由生成；全部不变量与既有探针未改动；progress.json 切至 verifying。"
     },
     {
       "id": "F005",
-      "title": "独立隔离 Evaluator 审校、多轮写穿实证与 L1 复验",
+      "title": "独立隔离 Evaluator 审校、性能与稳定性探针实证与 L1 复验",
       "priority": "high",
       "executor": "evaluator",
-      "status": "completed",
-      "acceptance": "独立隔离上下文 Evaluator 逐项核查全部首页卡片与写入链路零遗漏；新增并全过 tests/evaluator/bl-homepage-realtime-sync.test.ts（覆盖 3 轮连续写穿零 SWR、Hard TTL 过期、写竞态、/api/dashboard/version、AutoRefresh、ClientRelativeTime、秒级对齐与不变量）；重跑全量 L1 通过；产出 signoff 与 verdict 并切 status 至 done。"
+      "status": "pending",
+      "acceptance": "独立隔离上下文 Evaluator 审计全部源码改动与 spec；新增并全过 tests/evaluator/bl-web-perf-stability.test.ts；重跑全量 L1 通过；产出 docs/test-reports/BL-WEB-PERF-STABILITY-signoff-2026-12-07.md 与 verdict json 并切 status 至 done。"
     }
   ]
 }
