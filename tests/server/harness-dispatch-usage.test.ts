@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => {
     harnessDispatchRun: { upsert: vi.fn() },
     harnessTransition: { create: vi.fn() },
     harnessBatchArchive: { upsert: vi.fn() },
-    usageEvent: { upsert: vi.fn(), updateMany: vi.fn() }
+    usageEvent: { findUnique: vi.fn(), upsert: vi.fn(), updateMany: vi.fn() }
   };
   return {
     authenticateDeviceToken: vi.fn(),
@@ -152,6 +152,7 @@ describe("dispatch usage materialization", () => {
     mocks.tx.harnessDispatchRun.upsert.mockResolvedValue({ id: "dispatch-1" });
     mocks.tx.harnessTransition.create.mockResolvedValue({});
     mocks.tx.harnessBatchArchive.upsert.mockResolvedValue({});
+    mocks.tx.usageEvent.findUnique.mockResolvedValue(null);
     mocks.tx.usageEvent.upsert.mockResolvedValue({});
     mocks.tx.usageEvent.updateMany.mockResolvedValue({ count: 0 });
     mocks.prisma.$transaction.mockImplementation(async (callback: (tx: typeof mocks.tx) => unknown) => callback(mocks.tx));
@@ -166,7 +167,7 @@ describe("dispatch usage materialization", () => {
       deviceId_source_sourceEventId: {
         deviceId: "device-1",
         source: "codex",
-        sourceEventId: "dispatch:build-abc123-20260810T000000Z"
+        sourceEventId: "dispatch:harness-project-1:build-abc123-20260810T000000Z"
       }
     });
     expect(call.update).toEqual({});
@@ -230,12 +231,13 @@ describe("dispatch usage materialization", () => {
     );
     expect(response.status).toBe(200);
     expect(mocks.tx.usageEvent.updateMany).toHaveBeenCalledTimes(1);
-    // where 钳住 model: null —— 已有非空 model 的事件在 SQL 层就不可能被覆盖
+    // where 钳住 model: null + repoKey —— 已有非空 model 或其他项目的事件在 SQL 层就不可能被覆盖
     expect(mocks.tx.usageEvent.updateMany.mock.calls[0][0]).toEqual({
       where: {
         deviceId: "device-1",
         source: "codex",
-        sourceEventId: "dispatch:build-abc123-20260810T000000Z",
+        sourceEventId: "dispatch:harness-project-1:build-abc123-20260810T000000Z",
+        repoKey: "github.com/acme/tokenizer",
         model: null
       },
       data: { model: "gpt-5.6-sol" }
@@ -272,5 +274,63 @@ describe("dispatch usage materialization", () => {
     expect(mocks.tx.usageEvent.upsert).not.toHaveBeenCalled();
     const runData = mocks.tx.harnessDispatchRun.upsert.mock.calls[0][0].create;
     expect(runData.usageInputTokens).toBeNull();
+  });
+
+  it("isolates dispatch sourceEventId across different projects sharing the same taskId (B-05)", async () => {
+    mocks.tx.usageEvent.findUnique.mockResolvedValue({
+      id: "existing-legacy",
+      repoKey: "github.com/acme/project-a",
+      projectId: "usage-project-a"
+    });
+    mocks.tx.harnessProject.upsert.mockResolvedValueOnce({
+      id: "harness-project-b",
+      userId: "user-1",
+      batch: "BL-TEST"
+    });
+
+    const response = await POST(
+      request({
+        ...report([run({ taskId: "BL-001-evaluator-w1-r0", usage: usage({ model: "gpt-5.4" }), usageCapture: "materialize" })]),
+        repoKey: "github.com/acme/project-b",
+        name: "project-b"
+      })
+    );
+
+    expect(response.status).toBe(200);
+    expect(mocks.tx.usageEvent.updateMany.mock.calls[0][0]).toEqual({
+      where: {
+        deviceId: "device-1",
+        source: "codex",
+        sourceEventId: "dispatch:harness-project-b:BL-001-evaluator-w1-r0",
+        repoKey: "github.com/acme/project-b",
+        model: null
+      },
+      data: { model: "gpt-5.4" }
+    });
+    expect(mocks.tx.usageEvent.upsert.mock.calls[0][0].create.sourceEventId).toBe(
+      "dispatch:harness-project-b:BL-001-evaluator-w1-r0"
+    );
+  });
+
+  it("reuses legacy dispatch:<taskId> only when repoKey matches the same project", async () => {
+    mocks.tx.usageEvent.findUnique.mockResolvedValue({
+      id: "legacy-same-project",
+      repoKey: "github.com/acme/tokenizer",
+      projectId: "usage-project-1"
+    });
+
+    const response = await POST(
+      request(report([run({ usage: usage({ model: "gpt-5.4" }), usageCapture: "materialize" })]))
+    );
+
+    expect(response.status).toBe(200);
+    expect(mocks.tx.usageEvent.upsert.mock.calls[0][0].where.deviceId_source_sourceEventId.sourceEventId).toBe(
+      "dispatch:build-abc123-20260810T000000Z"
+    );
+    expect(mocks.tx.usageEvent.updateMany.mock.calls[0][0].where).toMatchObject({
+      sourceEventId: "dispatch:build-abc123-20260810T000000Z",
+      repoKey: "github.com/acme/tokenizer",
+      model: null
+    });
   });
 });

@@ -2,7 +2,7 @@
   "status": "building",
   "user_goal": "修复 BL-BACKEND-REVIEW 审核确认的批次 1 全部 9 项 P0/P1 安全与数据正确性缺陷（B-01、B-02、B-03、B-04、B-05、B-06、B-21、B-24、B-25），并将批次 2/3 P1 修复入库 backlog.json。",
   "total_features": 7,
-  "completed_features": 3,
+  "completed_features": 4,
   "fix_rounds": 0,
   "current_sprint": "BL-BACKEND-FIX-SECURITY-DATA",
   "dashboard_url": null,

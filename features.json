@@ -31,7 +31,7 @@
       "title": "修复 B-05 & B-24 [P1]：Harness 上报跨项目 dispatch:<taskId> 碰撞隔离与重提闸门旧 decisionSig 复位",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "POST /api/harness/report 在 relayedAt!=null 或 decisionAction!=null 且请求明确携带更新 gate.raisedAt > existing.raisedAt 时复位全部决策/签名/中继与通知 claim；未传 raisedAt 或未前进时幂等保留；dispatch_usage 物化改用 dispatch:<harnessProjectId>:<taskId>，仅当 legacy dispatch:<taskId> 同 repoKey（或 repoKey=null 且同 projectId）时兼容复用旧 key；model:null 回填 updateMany 约束在同项目范围；单测全绿。"
     },
     {

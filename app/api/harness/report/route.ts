@@ -726,7 +726,17 @@ export async function POST(request: NextRequest) {
           const existing = await tx.harnessGate.findUnique({
             where: { harnessProjectId_gateId: { harnessProjectId: project.id, gateId: gate.id } }
           });
-          if (existing?.consumedAt && raisedAt > existing.raisedAt) {
+          // Re-raising an already consumed, relayed, or human-decided gate with a
+          // strictly newer raisedAt opens a brand-new approval round: clear all prior
+          // decision/signature/relay/notification fields so stale approvals never
+          // replay and fresh notifications still fire.
+          const shouldResetGate =
+            existing !== null &&
+            ((existing.consumedAt !== null && raisedAt > existing.raisedAt) ||
+              ((existing.relayedAt !== null || existing.decisionAction !== null) &&
+                gate.raisedAt !== null &&
+                gate.raisedAt > existing.raisedAt));
+          if (shouldResetGate) {
             await tx.harnessGate.updateMany({
               where: { id: existing.id, harnessProjectId: project.id, userId: token.userId },
               data: {
@@ -836,7 +846,9 @@ export async function POST(request: NextRequest) {
 
           // 派发用量物化（BL-DISPATCH-USAGE-CAPTURE F003）：仅 materialize 模式且带 usage
           // 时把摘要变成 UsageEvent；attribution_only（如 kimi——wire 已被采集器正常收集）
-          // 绝不物化，防双重计费。幂等键 = (deviceId, source, dispatch:<taskId>)。
+          // 绝不物化，防双重计费。新事件幂等键按项目隔离为
+          // (deviceId, source, dispatch:<harnessProjectId>:<taskId>)，避免不同仓库
+          // 同名 taskId 碰撞；仅当历史遗留 dispatch:<taskId> 确属当前项目时兼容复用。
           const dispatchUsageSource = DISPATCH_USAGE_SOURCES[run.modelFamily];
           if (
             run.usageCapture === "materialize" &&
@@ -844,6 +856,28 @@ export async function POST(request: NextRequest) {
             run.usageOutputTokens !== null &&
             dispatchUsageSource !== undefined
           ) {
+            const legacySourceEventId = `dispatch:${run.taskId}`;
+            const scopedSourceEventId = `dispatch:${project.id}:${run.taskId}`;
+            const legacyRow = await tx.usageEvent.findUnique({
+              where: {
+                deviceId_source_sourceEventId: {
+                  deviceId: token.deviceId,
+                  source: dispatchUsageSource,
+                  sourceEventId: legacySourceEventId
+                }
+              },
+              select: { id: true, repoKey: true, projectId: true }
+            });
+            const matchesLegacy =
+              legacyRow !== null &&
+              (legacyRow.repoKey === report.repoKey ||
+                (legacyRow.repoKey === null && linked?.id !== undefined && legacyRow.projectId === linked.id));
+            const effectiveSourceEventId = matchesLegacy ? legacySourceEventId : scopedSourceEventId;
+            const projectScopeWhere =
+              matchesLegacy && legacyRow?.repoKey === null && linked?.id !== undefined
+                ? { repoKey: null, projectId: linked.id }
+                : { repoKey: report.repoKey };
+
             // BL-AGENT-LATENCY F007：既有事件唯一可变的字段是 model——仅当库中为
             // null（提取器补上 argv 兜底档之前物化的历史事件）且本次报文带非空
             // model 时补写；token 数与归因字段保持不可变（幂等语义不破）。
@@ -852,7 +886,8 @@ export async function POST(request: NextRequest) {
                 where: {
                   deviceId: token.deviceId,
                   source: dispatchUsageSource,
-                  sourceEventId: `dispatch:${run.taskId}`,
+                  sourceEventId: effectiveSourceEventId,
+                  ...projectScopeWhere,
                   model: null
                 },
                 data: { model: run.usageModel }
@@ -863,7 +898,7 @@ export async function POST(request: NextRequest) {
                 deviceId_source_sourceEventId: {
                   deviceId: token.deviceId,
                   source: dispatchUsageSource,
-                  sourceEventId: `dispatch:${run.taskId}`
+                  sourceEventId: effectiveSourceEventId
                 }
               },
               update: {},
@@ -871,7 +906,7 @@ export async function POST(request: NextRequest) {
                 userId: token.userId,
                 deviceId: token.deviceId,
                 source: dispatchUsageSource,
-                sourceEventId: `dispatch:${run.taskId}`,
+                sourceEventId: effectiveSourceEventId,
                 projectId: linked?.id ?? null,
                 repoKey: report.repoKey,
                 model: run.usageModel,
