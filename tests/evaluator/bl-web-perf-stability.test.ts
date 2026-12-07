@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AGENT_FEATURE_VERSION, MIN_AGENT_FEATURE_VERSION } from "@/shared/agent-feature-version";
-import { LATEST_AGENT_RELEASE, compareSemver } from "@/shared/agent-release-version";
+import { LATEST_AGENT_RELEASE, compareAgentReleaseVersion } from "@/shared/agent-release-version";
 import {
   CACHE_TAGS,
   getDashboardVersion,
@@ -864,7 +864,7 @@ describe("BL-WEB-PERF-STABILITY Independent Evaluator Probes", () => {
     it("preserves AGENT_FEATURE_VERSION=9, MIN_AGENT_FEATURE_VERSION=9, and >=1.6.0 release lineage", () => {
       expect(AGENT_FEATURE_VERSION).toBe(9);
       expect(MIN_AGENT_FEATURE_VERSION).toBe(9);
-      expect(compareSemver(LATEST_AGENT_RELEASE.version, "1.6.0")).toBeGreaterThanOrEqual(0);
+      expect(compareAgentReleaseVersion(LATEST_AGENT_RELEASE.version, "1.6.0")).toBeGreaterThanOrEqual(0);
     });
   });
 });

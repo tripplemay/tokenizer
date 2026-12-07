@@ -16,7 +16,7 @@ describe("BL-BACKEND-FIX-PERF-INDEX invariants & backlog", () => {
     const rv = await import("@/shared/agent-release-version");
     expect(fv.AGENT_FEATURE_VERSION).toBe(9);
     expect(fv.MIN_AGENT_FEATURE_VERSION).toBe(9);
-    expect(rv.compareSemver(rv.LATEST_AGENT_RELEASE.version, "1.6.0")).toBeGreaterThanOrEqual(0);
+    expect(rv.compareAgentReleaseVersion(rv.LATEST_AGENT_RELEASE.version, "1.6.0")).toBeGreaterThanOrEqual(0);
   });
 
   it("removes BL-BACKEND-FIX-PERF-INDEX and BL-COST-PERF from backlog.json", () => {

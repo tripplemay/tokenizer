@@ -23,7 +23,7 @@ import {
   AGENT_FEATURE_VERSION,
   MIN_AGENT_FEATURE_VERSION
 } from "@/shared/agent-feature-version";
-import { LATEST_AGENT_RELEASE, compareSemver } from "@/shared/agent-release-version";
+import { LATEST_AGENT_RELEASE, compareAgentReleaseVersion } from "@/shared/agent-release-version";
 import { formatDateTimeSeconds } from "@/shared/format";
 
 const mocks = vi.hoisted(() => ({
@@ -1255,7 +1255,7 @@ describe("BL-HOMEPAGE-REALTIME-SYNC Evaluator Suite", () => {
 
       expect(AGENT_FEATURE_VERSION).toBe(9);
       expect(MIN_AGENT_FEATURE_VERSION).toBe(9);
-      expect(compareSemver(LATEST_AGENT_RELEASE.version, "1.6.0")).toBeGreaterThanOrEqual(0);
+      expect(compareAgentReleaseVersion(LATEST_AGENT_RELEASE.version, "1.6.0")).toBeGreaterThanOrEqual(0);
     });
   });
 });
