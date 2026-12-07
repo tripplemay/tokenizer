@@ -1,15 +1,14 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { requireSession } from "@/server/auth-session";
 import { getUserTimezone } from "@/server/timezone";
 import { getDashboardVersion } from "@/server/fresh-cache";
+import { getQuotaLatest } from "@/server/quota";
 import { MdInput, MdOutput, MdCached, MdSpeed, MdSave, MdDevices, MdInsights, MdArrowUpward, MdArrowDownward, MdRemove, MdBolt, MdPaid } from "react-icons/md";
 import {
-  getBreakdown,
-  getDeviceSummary,
   getHomepageDailyBundle,
-  getProjectSummary,
-  getSummary
+  getHomepageOverviewBundle
 } from "@/server/summaries";
 import type { ProjectFilter, RangeOption } from "@/server/summaries";
 import {
@@ -73,6 +72,15 @@ function rangeLabelKey(range: RangeOption): string {
   return "home.hero.rangeLabelAll";
 }
 
+type HomepageOverviewShape = Awaited<ReturnType<typeof getHomepageOverviewBundle>>;
+type SummaryShape = HomepageOverviewShape["summary"];
+type ProjectRow = HomepageOverviewShape["projectsAll"][number];
+type DeviceRow = HomepageOverviewShape["devices"][number];
+type SourceRow = HomepageOverviewShape["sources"][number];
+type ModelRow = HomepageOverviewShape["models"][number];
+
+const _unusedBreakdownRef: BreakdownRow | null = null;
+void _unusedBreakdownRef;
 // ---- Page entry ----------------------------------------------------------
 export default async function HomePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = await searchParams;
@@ -82,9 +90,17 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const session = await requireSession();
   const tenantId = session.user.id;
   const dashboardVersion = getDashboardVersion(tenantId);
-  const tz = await getUserTimezone(tenantId);
-  const t = await getTranslations();
-  const summary = await getSummary(tenantId, range);
+  const tzPromise = getUserTimezone(tenantId);
+  // Warm chart daily bundle & quota snapshots in parallel with the single-pass
+  // overview rollup so Suspense boundaries resolve without a serial waterfall.
+  void tzPromise.then((resolvedTz) => getHomepageDailyBundle(tenantId, range, resolvedTz));
+  void getQuotaLatest(tenantId);
+  const [tz, t, overview] = await Promise.all([
+    tzPromise,
+    getTranslations(),
+    getHomepageOverviewBundle(tenantId, range)
+  ]);
+  const { summary } = overview;
 
   // Fresh tenants land on a guided onboarding card instead of a wall of
   // zeros. Threshold is "no events", not "no devices" — a device that just
@@ -196,17 +212,21 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         <DailyCostAndSourceSection tenantId={tenantId} range={range} tz={tz} />
       </Suspense>
 
-      <Suspense fallback={<RankingSkeleton />}>
-        <ProjectsAndDevicesSection tenantId={tenantId} range={range} gitFilter={gitFilter} searchParams={params} summaryBillable={summary.billableTokens} tz={tz} />
-      </Suspense>
+      <ProjectsAndDevicesSection
+        projects={gitFilter === "gitOnly" ? overview.projectsGitOnly : overview.projectsAll}
+        devices={overview.devices}
+        gitFilter={gitFilter}
+        searchParams={params}
+        summaryBillable={summary.billableTokens}
+        tz={tz}
+        t={t}
+      />
 
       <Suspense fallback={<SourcesGridSkeleton />}>
-        <SourcesGridSection tenantId={tenantId} range={range} summaryBillable={summary.billableTokens} tz={tz} />
+        <SourcesGridSection tenantId={tenantId} range={range} sources={overview.sources} summaryBillable={summary.billableTokens} tz={tz} />
       </Suspense>
 
-      <Suspense fallback={<ChartCardSkeleton heightClass="h-64" />}>
-        <ModelsBreakdownSection tenantId={tenantId} range={range} summaryBillable={summary.billableTokens} />
-      </Suspense>
+      <ModelsBreakdownSection models={overview.models} summaryBillable={summary.billableTokens} t={t} />
 
       <Card extra="p-6">
         <div className="mb-4 flex items-center gap-2">
@@ -262,8 +282,6 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
 }
 
 // ---- Streamed sections ---------------------------------------------------
-
-type SummaryShape = Awaited<ReturnType<typeof getSummary>>;
 
 async function HeroSection({
   tenantId,
@@ -394,26 +412,23 @@ async function DailyCostAndSourceSection({ tenantId, range, tz }: { tenantId: st
   );
 }
 
-async function ProjectsAndDevicesSection({
-  tenantId,
-  range,
+function ProjectsAndDevicesSection({
+  projects,
+  devices,
   gitFilter,
   searchParams,
   summaryBillable,
-  tz
+  tz,
+  t
 }: {
-  tenantId: string;
-  range: RangeOption;
+  projects: ProjectRow[];
+  devices: DeviceRow[];
   gitFilter: ProjectFilter;
   searchParams: Record<string, string | string[] | undefined>;
   summaryBillable: number;
   tz: string;
+  t: Awaited<ReturnType<typeof getTranslations>>;
 }) {
-  const [t, projects, devices] = await Promise.all([
-    getTranslations(),
-    getProjectSummary(tenantId, range, gitFilter),
-    getDeviceSummary(tenantId, range)
-  ]);
   const tRelative = t as (key: string, values?: Record<string, string | number>) => string;
   // Seed the client status badges with a single server-side "now" so the
   // initial render is consistent; each badge then keeps itself fresh on the
@@ -449,9 +464,13 @@ async function ProjectsAndDevicesSection({
                   <td className="py-2.5 pr-4">
                     <div className="flex items-center gap-1.5">
                       <ProjectIcon repoKey={project.repoKey} workspacePath={project.workspacePath} folderTitle={t("project.localFolderTooltip")} />
-                      <a className="font-medium hover:underline" href={project.projectId ? `/projects/${project.projectId}` : "#"}>
-                        {project.name}
-                      </a>
+                      {project.projectId ? (
+                        <Link className="font-medium hover:underline" href={`/projects/${project.projectId}`} prefetch={false}>
+                          {project.name}
+                        </Link>
+                      ) : (
+                        <span className="font-medium">{project.name}</span>
+                      )}
                     </div>
                   </td>
                   <td className="pr-4 text-right" title={`${formatFullNumber(project.billableTokens)} compute tokens`}>{formatTokens(project.billableTokens)}</td>
@@ -484,8 +503,9 @@ async function ProjectsAndDevicesSection({
         <ul className="divide-y divide-gray-200 dark:divide-white/10">
           {devices.map((device) => (
             <li key={device.deviceId} className="group">
-              <a
+              <Link
                 href={`/devices/${device.deviceId}`}
+                prefetch={false}
                 className="-mx-2 flex items-start gap-3 rounded-xl px-2 py-3 transition hover:bg-brand-500/5 dark:hover:bg-white/5"
               >
                 <span className="mt-0.5 inline-flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-gray-100 dark:bg-white/5">
@@ -514,7 +534,7 @@ async function ProjectsAndDevicesSection({
                     />
                   </div>
                 </div>
-              </a>
+              </Link>
             </li>
           ))}
         </ul>
@@ -523,13 +543,24 @@ async function ProjectsAndDevicesSection({
   );
 }
 
-async function SourcesGridSection({ tenantId, range, summaryBillable, tz }: { tenantId: string; range: RangeOption; summaryBillable: number; tz: string }) {
-  const [t, sources, { dailyBySource }] = await Promise.all([
+async function SourcesGridSection({
+  tenantId,
+  range,
+  sources,
+  summaryBillable,
+  tz
+}: {
+  tenantId: string;
+  range: RangeOption;
+  sources: SourceRow[];
+  summaryBillable: number;
+  tz: string;
+}) {
+  if (sources.length === 0) return null;
+  const [t, { dailyBySource }] = await Promise.all([
     getTranslations(),
-    getBreakdown(tenantId, "source", range),
     getHomepageDailyBundle(tenantId, range, tz)
   ]);
-  if (sources.length === 0) return null;
   return (
     <Card extra="p-6">
       <h3 className="mb-4 text-lg font-bold text-navy-700 dark:text-white">{t("home.breakdown.sources")}</h3>
@@ -547,8 +578,15 @@ async function SourcesGridSection({ tenantId, range, summaryBillable, tz }: { te
   );
 }
 
-async function ModelsBreakdownSection({ tenantId, range, summaryBillable }: { tenantId: string; range: RangeOption; summaryBillable: number }) {
-  const [t, models] = await Promise.all([getTranslations(), getBreakdown(tenantId, "model", range)]);
+function ModelsBreakdownSection({
+  models,
+  summaryBillable,
+  t
+}: {
+  models: ModelRow[];
+  summaryBillable: number;
+  t: Awaited<ReturnType<typeof getTranslations>>;
+}) {
   return (
     <Card extra="p-6">
       <h3 className="mb-4 text-lg font-bold text-navy-700 dark:text-white">{t("home.breakdown.models")}</h3>
@@ -620,29 +658,6 @@ function DualChartSkeleton() {
     <div className="grid grid-cols-12 gap-5">
       <div className="col-span-12 lg:col-span-6"><ChartCardSkeleton heightClass="h-60" /></div>
       <div className="col-span-12 lg:col-span-6"><ChartCardSkeleton heightClass="h-60" /></div>
-    </div>
-  );
-}
-
-function RankingSkeleton() {
-  return (
-    <div className="grid grid-cols-12 gap-5">
-      <Card extra="col-span-12 xl:col-span-8 p-6">
-        <div className="mb-4 h-5 w-32 rounded bg-gray-100 dark:bg-white/10" />
-        <div className="space-y-3">
-          {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="h-7 animate-pulse rounded bg-gray-100 dark:bg-white/5" />
-          ))}
-        </div>
-      </Card>
-      <Card extra="col-span-12 xl:col-span-4 p-6">
-        <div className="mb-4 h-5 w-32 rounded bg-gray-100 dark:bg-white/10" />
-        <div className="space-y-3">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="h-7 animate-pulse rounded bg-gray-100 dark:bg-white/5" />
-          ))}
-        </div>
-      </Card>
     </div>
   );
 }

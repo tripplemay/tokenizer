@@ -11,7 +11,7 @@ import {
 } from "@/server/serializable-transaction";
 import { isValidDeviceName } from "@/shared/input-sanitization";
 import { revalidateAgentUpdateCache } from "@/server/agent-version";
-import { invalidateUserDevicesCache } from "@/server/fresh-cache";
+import { invalidateUserDeviceNamesCache, invalidateUserDevicesCache } from "@/server/fresh-cache";
 
 export const dynamic = "force-dynamic";
 
@@ -114,6 +114,7 @@ export async function POST(request: NextRequest) {
   }
 
   invalidateUserDevicesCache(result.device.userId);
+  invalidateUserDeviceNamesCache(result.device.userId);
   revalidateAgentUpdateCache(result.device.userId);
   return Response.json({ device: { id: result.device.id, name: result.device.name }, deviceToken: result.deviceToken });
 }

@@ -1,11 +1,13 @@
 import { PrismaClient } from "@prisma/client";
 
-const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient };
+const PRISMA_SYMBOL = Symbol.for("@tokenizer/prisma");
+
+const globalForPrisma = globalThis as Record<symbol, PrismaClient | undefined>;
 
 export const prisma =
-  globalForPrisma.prisma ??
+  globalForPrisma[PRISMA_SYMBOL] ??
   new PrismaClient({
     log: process.env.NODE_ENV === "development" ? ["error", "warn"] : ["error"]
   });
 
-if (process.env.NODE_ENV !== "production") globalForPrisma.prisma = prisma;
+globalForPrisma[PRISMA_SYMBOL] = prisma;

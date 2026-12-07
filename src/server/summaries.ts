@@ -8,10 +8,9 @@ import { CACHE_TAGS, withFreshCache } from "./fresh-cache";
 import { bucketKeys, granularityForSpan, sqlBucket } from "./time-buckets";
 
 // Short-TTL in-memory cache with hard expiration (zero SWR) and immediate
-// write-through invalidation on ingest/heartbeat/pricing mutations. Every
-// summary function is wrapped at the bottom of this file + React.cache() for
-// in-render dedup.
-const CACHE_REVALIDATE_SECONDS = 30;
+// write-through invalidation on ingest/heartbeat/pricing mutations. Longer 120s
+// TTL reduces cold DB scans while keeping every write mutation instantly fresh.
+const CACHE_REVALIDATE_SECONDS = 120;
 const CACHE_TTL_MS = CACHE_REVALIDATE_SECONDS * 1000;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -246,69 +245,30 @@ async function getSummaryImpl(tenantId: string, range: RangeOption = "all") {
   };
 }
 
-async function getDeviceSummaryImpl(tenantId: string, range: RangeOption = "all") {
-  const prices = await getEffectivePrices();
-  const where = rangeWhere(range, tenantId);
-  const [costRows, devices] = await Promise.all([
-    prisma.usageEvent.groupBy({
-      by: ["deviceId", "model"],
-      where,
-      _sum: {
-        totalTokens: true,
-        inputTokens: true,
-        outputTokens: true,
-        cachedInputTokens: true,
-        cacheWriteTokens: true,
-        reasoningOutputTokens: true
-      },
-      _count: true,
-      _max: { occurredAt: true }
-    }),
-    prisma.device.findMany({ where: { userId: tenantId } })
-  ]);
+type DeviceUsageAgg = {
+  deviceId: string;
+  totalTokens: number;
+  inputTokens: number;
+  outputTokens: number;
+  cachedInputTokens: number;
+  cacheWriteTokens: number;
+  reasoningOutputTokens: number;
+  cost: number;
+  events: number;
+  maxOccurredAt: string | null;
+};
 
-  const byDevice = new Map<string, {
-    totalTokens: number;
-    inputTokens: number;
-    outputTokens: number;
-    cachedInputTokens: number;
-    cacheWriteTokens: number;
-    reasoningOutputTokens: number;
-    cost: number;
-    events: number;
-    maxOccurredAt: Date | null;
-  }>();
-  for (const row of costRows) {
-    const i = row._sum.inputTokens ?? 0;
-    const c = row._sum.cachedInputTokens ?? 0;
-    const w = row._sum.cacheWriteTokens ?? 0;
-    const o = row._sum.outputTokens ?? 0;
-    const prev = byDevice.get(row.deviceId) ?? {
-      totalTokens: 0,
-      inputTokens: 0,
-      outputTokens: 0,
-      cachedInputTokens: 0,
-      cacheWriteTokens: 0,
-      reasoningOutputTokens: 0,
-      cost: 0,
-      events: 0,
-      maxOccurredAt: null
-    };
-    prev.totalTokens += row._sum.totalTokens ?? 0;
-    prev.inputTokens += i;
-    prev.outputTokens += o;
-    prev.cachedInputTokens += c;
-    prev.cacheWriteTokens += w;
-    prev.reasoningOutputTokens += row._sum.reasoningOutputTokens ?? 0;
-    prev.events += row._count;
-    const rowCost = estimateCost(row.model, { inputTokens: i, cachedInputTokens: c, cacheWriteTokens: w, outputTokens: o }, prices);
-    if (rowCost != null) prev.cost += rowCost;
-    if (row._max.occurredAt && (!prev.maxOccurredAt || row._max.occurredAt.getTime() > prev.maxOccurredAt.getTime())) {
-      prev.maxOccurredAt = row._max.occurredAt;
-    }
-    byDevice.set(row.deviceId, prev);
-  }
+type CachedDeviceRecord = Awaited<ReturnType<typeof prisma.device.findMany>>[number];
 
+function maxIsoTimestamp(a: string | null, b: Date | string | null | undefined): string | null {
+  if (!b) return a;
+  const bIso = b instanceof Date ? b.toISOString() : String(b);
+  if (!a || bIso > a) return bIso;
+  return a;
+}
+
+function mergeDevicesWithUsage(devices: CachedDeviceRecord[], usageRows: DeviceUsageAgg[]) {
+  const byDevice = new Map(usageRows.map((row) => [row.deviceId, row]));
   const deviceById = new Map(devices.map((device) => [device.id, device]));
   const ids = new Set([...devices.map((device) => device.id), ...byDevice.keys()]);
   return Array.from(ids)
@@ -325,7 +285,7 @@ async function getDeviceSummaryImpl(tenantId: string, range: RangeOption = "all"
         platform: device?.platform ?? null,
         lastSeenAt: device?.lastSeenAt?.toISOString() ?? null,
         lastSyncAt: device?.lastSyncAt?.toISOString() ?? null,
-        lastEventAt: agg?.maxOccurredAt?.toISOString() ?? null,
+        lastEventAt: agg?.maxOccurredAt ?? null,
         agentVersion: device?.agentVersion ?? null,
         agentReleaseVersion: device?.agentReleaseVersion ?? null,
         agentFeatureVersion: device?.agentFeatureVersion ?? null,
@@ -349,6 +309,57 @@ async function getDeviceSummaryImpl(tenantId: string, range: RangeOption = "all"
       };
     })
     .sort((a, b) => b.totalTokens - a.totalTokens || (b.lastSeenAt ?? "").localeCompare(a.lastSeenAt ?? "") || a.name.localeCompare(b.name));
+}
+
+async function getDeviceUsageAggImpl(tenantId: string, range: RangeOption = "all"): Promise<DeviceUsageAgg[]> {
+  const prices = await getEffectivePrices();
+  const where = rangeWhere(range, tenantId);
+  const costRows = await prisma.usageEvent.groupBy({
+    by: ["deviceId", "model"],
+    where,
+    _sum: {
+      totalTokens: true,
+      inputTokens: true,
+      outputTokens: true,
+      cachedInputTokens: true,
+      cacheWriteTokens: true,
+      reasoningOutputTokens: true
+    },
+    _count: true,
+    _max: { occurredAt: true }
+  });
+
+  const byDevice = new Map<string, DeviceUsageAgg>();
+  for (const row of costRows) {
+    const i = row._sum.inputTokens ?? 0;
+    const c = row._sum.cachedInputTokens ?? 0;
+    const w = row._sum.cacheWriteTokens ?? 0;
+    const o = row._sum.outputTokens ?? 0;
+    const prev = byDevice.get(row.deviceId) ?? {
+      deviceId: row.deviceId,
+      totalTokens: 0,
+      inputTokens: 0,
+      outputTokens: 0,
+      cachedInputTokens: 0,
+      cacheWriteTokens: 0,
+      reasoningOutputTokens: 0,
+      cost: 0,
+      events: 0,
+      maxOccurredAt: null
+    };
+    prev.totalTokens += row._sum.totalTokens ?? 0;
+    prev.inputTokens += i;
+    prev.outputTokens += o;
+    prev.cachedInputTokens += c;
+    prev.cacheWriteTokens += w;
+    prev.reasoningOutputTokens += row._sum.reasoningOutputTokens ?? 0;
+    prev.events += row._count;
+    const rowCost = estimateCost(row.model, { inputTokens: i, cachedInputTokens: c, cacheWriteTokens: w, outputTokens: o }, prices);
+    if (rowCost != null) prev.cost += rowCost;
+    prev.maxOccurredAt = maxIsoTimestamp(prev.maxOccurredAt, row._max.occurredAt);
+    byDevice.set(row.deviceId, prev);
+  }
+  return Array.from(byDevice.values());
 }
 
 type DeviceDetailGroupingRow = {
@@ -1775,8 +1786,355 @@ function instrument<T extends (...args: never[]) => Promise<unknown>>(name: stri
   }) as T;
 }
 
+type HomepageOverviewGroupingRow = {
+  groupingMask: number | bigint;
+  model: string | null;
+  projectId: string | null;
+  deviceId: string | null;
+  source: string | null;
+  events: number | bigint | null;
+  totalTokens: number | bigint | null;
+  inputTokens: number | bigint | null;
+  outputTokens: number | bigint | null;
+  cachedInputTokens: number | bigint | null;
+  cacheWriteTokens: number | bigint | null;
+  reasoningOutputTokens: number | bigint | null;
+  fallbackEvents: number | bigint | null;
+  maxOccurredAt: Date | string | null;
+};
+
+/**
+ * Single-pass homepage overview rollup (summary + projects + device usage +
+ * source breakdown + model breakdown) so cold loads scan UsageEvent once
+ * instead of 6+ independent queries, while Device list freshness stays
+ * decoupled under devices:<userId>.
+ */
+async function getHomepageUsageRollupImpl(tenantId: string, range: RangeOption = "all") {
+  const prices = await getEffectivePrices();
+  const now = new Date();
+  const since = rangeStart(range);
+  const prior = priorWindow(range, now);
+  const sinceFilter = since ? Prisma.sql`AND "occurredAt" >= ${since}` : Prisma.empty;
+
+  const [projects, groupingRows, lastEvent, priorMetrics] = await Promise.all([
+    prisma.project.findMany({
+      where: { userId: tenantId },
+      select: { id: true, name: true, workspacePath: true, repoKey: true, repoRemote: true }
+    }),
+    prisma.$queryRaw<HomepageOverviewGroupingRow[]>(Prisma.sql`
+      SELECT
+        GROUPING("model", "projectId", "deviceId", "source")::int AS "groupingMask",
+        "model",
+        "projectId",
+        "deviceId",
+        "source",
+        COUNT(*)::bigint AS "events",
+        SUM("totalTokens")::bigint AS "totalTokens",
+        SUM("inputTokens")::bigint AS "inputTokens",
+        SUM("outputTokens")::bigint AS "outputTokens",
+        SUM("cachedInputTokens")::bigint AS "cachedInputTokens",
+        SUM("cacheWriteTokens")::bigint AS "cacheWriteTokens",
+        SUM("reasoningOutputTokens")::bigint AS "reasoningOutputTokens",
+        COUNT(*) FILTER (WHERE "fallbackFromModel" IS NOT NULL)::bigint AS "fallbackEvents",
+        MAX("occurredAt") AS "maxOccurredAt"
+      FROM "UsageEvent"
+      WHERE "userId" = ${tenantId}
+        ${sinceFilter}
+      GROUP BY GROUPING SETS (("model"), ("projectId", "model"), ("deviceId", "model"), ("source", "model"))
+    `),
+    prisma.usageEvent.findFirst({ where: { userId: tenantId }, orderBy: { occurredAt: "desc" }, select: { occurredAt: true } }),
+    prior ? computeAndCostFor({ userId: tenantId, occurredAt: { gte: prior.gte, lt: prior.lt } }, prices) : Promise.resolve(null)
+  ]);
+
+  const projectById = new Map(projects.map((p) => [p.id, p]));
+  const unknownProjectIds = new Set(projects.filter((p) => p.name === "Unknown Project").map((p) => p.id));
+
+  let totalTokens = 0;
+  let inputTokens = 0;
+  let outputTokens = 0;
+  let cachedInputTokens = 0;
+  let cacheWriteTokens = 0;
+  let reasoningOutputTokens = 0;
+  let eventCount = 0;
+  let fallbackEvents = 0;
+  let unknownProjectTotal = 0;
+  let unknownProjectInput = 0;
+  let unknownProjectOutput = 0;
+  let unknownProjectCached = 0;
+  let unknownModelTokens = 0;
+  let unknownModelInput = 0;
+  let unknownModelOutput = 0;
+  let unknownModelCached = 0;
+
+  const costByModelRows: Array<{
+    model: string | null;
+    inputTokens: number;
+    cachedInputTokens: number;
+    cacheWriteTokens: number;
+    outputTokens: number;
+  }> = [];
+
+  const modelsAll: Array<{
+    name: string;
+    totalTokens: number;
+    inputTokens: number;
+    outputTokens: number;
+    cachedInputTokens: number;
+    cacheWriteTokens: number;
+    billableTokens: number;
+    cost: number;
+    events: number;
+    avgTokensPerEvent: number;
+    avgBillablePerEvent: number;
+  }> = [];
+
+  const byProject = new Map<string, {
+    projectId: string | null;
+    totalTokens: number;
+    inputTokens: number;
+    outputTokens: number;
+    cachedInputTokens: number;
+    cacheWriteTokens: number;
+    cost: number;
+    events: number;
+    lastActiveAt: string | null;
+  }>();
+
+  const byDevice = new Map<string, DeviceUsageAgg>();
+
+  const bySource = new Map<string, {
+    totalTokens: number;
+    inputTokens: number;
+    outputTokens: number;
+    cachedInputTokens: number;
+    cacheWriteTokens: number;
+    cost: number;
+    events: number;
+  }>();
+
+  for (const row of groupingRows) {
+    const mask = Number(row.groupingMask);
+    const t = bigintToNumber(row.totalTokens);
+    const i = bigintToNumber(row.inputTokens);
+    const o = bigintToNumber(row.outputTokens);
+    const c = bigintToNumber(row.cachedInputTokens);
+    const w = bigintToNumber(row.cacheWriteTokens);
+    const ev = bigintToNumber(row.events);
+
+    if (mask === 7) {
+      // ("model")
+      totalTokens += t;
+      inputTokens += i;
+      outputTokens += o;
+      cachedInputTokens += c;
+      cacheWriteTokens += w;
+      reasoningOutputTokens += bigintToNumber(row.reasoningOutputTokens);
+      eventCount += ev;
+      fallbackEvents += bigintToNumber(row.fallbackEvents);
+      if (row.model === null) {
+        unknownModelTokens += t;
+        unknownModelInput += i;
+        unknownModelOutput += o;
+        unknownModelCached += c;
+      }
+      costByModelRows.push({
+        model: row.model,
+        inputTokens: i,
+        cachedInputTokens: c,
+        cacheWriteTokens: w,
+        outputTokens: o
+      });
+      const billableTokens = billableOf(i, c, o);
+      const modelCost = estimateCost(row.model, { inputTokens: i, cachedInputTokens: c, cacheWriteTokens: w, outputTokens: o }, prices) ?? 0;
+      modelsAll.push({
+        name: String(row.model ?? "unknown"),
+        totalTokens: t,
+        inputTokens: i,
+        outputTokens: o,
+        cachedInputTokens: c,
+        cacheWriteTokens: w,
+        billableTokens,
+        cost: modelCost,
+        events: ev,
+        avgTokensPerEvent: ev > 0 ? Math.round(t / ev) : 0,
+        avgBillablePerEvent: ev > 0 ? Math.round(billableTokens / ev) : 0
+      });
+    } else if (mask === 3) {
+      // ("projectId", "model")
+      if (row.projectId !== null && unknownProjectIds.has(row.projectId)) {
+        unknownProjectTotal += t;
+        unknownProjectInput += i;
+        unknownProjectOutput += o;
+        unknownProjectCached += c;
+      }
+      const key = row.projectId ?? "__null__";
+      const prev = byProject.get(key) ?? {
+        projectId: row.projectId,
+        totalTokens: 0,
+        inputTokens: 0,
+        outputTokens: 0,
+        cachedInputTokens: 0,
+        cacheWriteTokens: 0,
+        cost: 0,
+        events: 0,
+        lastActiveAt: null
+      };
+      prev.totalTokens += t;
+      prev.inputTokens += i;
+      prev.outputTokens += o;
+      prev.cachedInputTokens += c;
+      prev.cacheWriteTokens += w;
+      prev.events += ev;
+      const rowCost = estimateCost(row.model, { inputTokens: i, cachedInputTokens: c, cacheWriteTokens: w, outputTokens: o }, prices);
+      if (rowCost != null) prev.cost += rowCost;
+      prev.lastActiveAt = maxIsoTimestamp(prev.lastActiveAt, row.maxOccurredAt);
+      byProject.set(key, prev);
+    } else if (mask === 5 && row.deviceId !== null) {
+      // ("deviceId", "model")
+      const prev = byDevice.get(row.deviceId) ?? {
+        deviceId: row.deviceId,
+        totalTokens: 0,
+        inputTokens: 0,
+        outputTokens: 0,
+        cachedInputTokens: 0,
+        cacheWriteTokens: 0,
+        reasoningOutputTokens: 0,
+        cost: 0,
+        events: 0,
+        maxOccurredAt: null
+      };
+      prev.totalTokens += t;
+      prev.inputTokens += i;
+      prev.outputTokens += o;
+      prev.cachedInputTokens += c;
+      prev.cacheWriteTokens += w;
+      prev.reasoningOutputTokens += bigintToNumber(row.reasoningOutputTokens);
+      prev.events += ev;
+      const rowCost = estimateCost(row.model, { inputTokens: i, cachedInputTokens: c, cacheWriteTokens: w, outputTokens: o }, prices);
+      if (rowCost != null) prev.cost += rowCost;
+      prev.maxOccurredAt = maxIsoTimestamp(prev.maxOccurredAt, row.maxOccurredAt);
+      byDevice.set(row.deviceId, prev);
+    } else if (mask === 6) {
+      // ("source", "model")
+      const key = String(row.source ?? "unknown");
+      const prev = bySource.get(key) ?? {
+        totalTokens: 0,
+        inputTokens: 0,
+        outputTokens: 0,
+        cachedInputTokens: 0,
+        cacheWriteTokens: 0,
+        cost: 0,
+        events: 0
+      };
+      prev.totalTokens += t;
+      prev.inputTokens += i;
+      prev.outputTokens += o;
+      prev.cachedInputTokens += c;
+      prev.cacheWriteTokens += w;
+      prev.events += ev;
+      const dollars = estimateCost(row.model, { inputTokens: i, cachedInputTokens: c, cacheWriteTokens: w, outputTokens: o }, prices);
+      if (dollars != null) prev.cost += dollars;
+      bySource.set(key, prev);
+    }
+  }
+
+  const metrics = computeSummaryMetrics({ inputTokens, outputTokens, cachedInputTokens });
+  const { cost: totalCost, unpricedTokens } = sumCostAcrossModels(costByModelRows, prices);
+
+  const summary = {
+    range,
+    totalTokens,
+    inputTokens,
+    outputTokens,
+    cachedInputTokens,
+    cacheWriteTokens,
+    reasoningOutputTokens,
+    billableTokens: metrics.billableTokens,
+    cacheHitRate: metrics.cacheHitRate,
+    totalCost,
+    unpricedTokens,
+    priorCompute: priorMetrics?.compute ?? null,
+    priorCost: priorMetrics?.cost ?? null,
+    eventCount,
+    projectCount: byProject.size,
+    deviceCount: byDevice.size,
+    lastEventAt: lastEvent?.occurredAt?.toISOString() ?? null,
+    unknownProjectTokens: unknownProjectTotal,
+    unknownProjectBillable: billableOf(unknownProjectInput, unknownProjectCached, unknownProjectOutput),
+    unknownModelTokens,
+    unknownModelBillable: billableOf(unknownModelInput, unknownModelCached, unknownModelOutput),
+    fallbackEvents
+  };
+
+  const sortedProjects = Array.from(byProject.values())
+    .sort((a, b) => b.totalTokens - a.totalTokens)
+    .map((agg) => {
+      const billableTokens = billableOf(agg.inputTokens, agg.cachedInputTokens, agg.outputTokens);
+      const project = agg.projectId ? projectById.get(agg.projectId) : undefined;
+      return {
+        projectId: agg.projectId,
+        name: project?.name ?? "Unknown Project",
+        workspacePath: project?.workspacePath ?? null,
+        repoKey: project?.repoKey ?? null,
+        repoRemote: project?.repoRemote ?? null,
+        totalTokens: agg.totalTokens,
+        inputTokens: agg.inputTokens,
+        outputTokens: agg.outputTokens,
+        cachedInputTokens: agg.cachedInputTokens,
+        cacheWriteTokens: agg.cacheWriteTokens,
+        billableTokens,
+        cost: agg.cost,
+        events: agg.events,
+        avgTokensPerEvent: agg.events > 0 ? Math.round(agg.totalTokens / agg.events) : 0,
+        avgBillablePerEvent: agg.events > 0 ? Math.round(billableTokens / agg.events) : 0,
+        lastActiveAt: agg.lastActiveAt
+      };
+    });
+
+  const projectsAll = sortedProjects.slice(0, 20);
+  const projectsGitOnly = sortedProjects
+    .filter((row) => row.repoKey && row.repoKey.trim() !== "")
+    .slice(0, 20);
+
+  const sources = Array.from(bySource.entries())
+    .sort((a, b) => b[1].totalTokens - a[1].totalTokens)
+    .slice(0, 20)
+    .map(([name, agg]) => {
+      const billableTokens = billableOf(agg.inputTokens, agg.cachedInputTokens, agg.outputTokens);
+      return {
+        name,
+        totalTokens: agg.totalTokens,
+        inputTokens: agg.inputTokens,
+        outputTokens: agg.outputTokens,
+        cachedInputTokens: agg.cachedInputTokens,
+        cacheWriteTokens: agg.cacheWriteTokens,
+        billableTokens,
+        cost: agg.cost,
+        events: agg.events,
+        avgTokensPerEvent: agg.events > 0 ? Math.round(agg.totalTokens / agg.events) : 0,
+        avgBillablePerEvent: agg.events > 0 ? Math.round(billableTokens / agg.events) : 0
+      };
+    });
+
+  const models = modelsAll
+    .sort((a, b) => b.totalTokens - a.totalTokens)
+    .slice(0, 20);
+
+  return {
+    summary,
+    projectsAll,
+    projectsGitOnly,
+    deviceUsage: Array.from(byDevice.values()),
+    sources,
+    models
+  };
+}
+
 const getSummaryTracked = instrument("getSummary", getSummaryImpl);
-const getDeviceSummaryTracked = instrument("getDeviceSummary", getDeviceSummaryImpl);
+const getDeviceUsageAggTracked = instrument("getDeviceUsageAgg", getDeviceUsageAggImpl);
+const getUserDevicesListTracked = instrument("getUserDevicesList", (tenantId: string) =>
+  prisma.device.findMany({ where: { userId: tenantId } })
+);
 const getProjectSummaryTracked = instrument("getProjectSummary", getProjectSummaryImpl);
 const getDailySummaryTracked = instrument("getDailySummary", getDailySummaryImpl);
 const getDailyCostTracked = instrument("getDailyCost", getDailyCostImpl);
@@ -1784,6 +2142,7 @@ const getDailyBySourceTracked = instrument("getDailyBySource", getDailyBySourceI
 const getDailyByDeviceTracked = instrument("getDailyByDevice", getDailyByDeviceImpl);
 const getBreakdownTracked = instrument("getBreakdown", getBreakdownImpl);
 const getHomepageDailyBundleTracked = instrument("getHomepageDailyBundle", getHomepageDailyBundleImpl);
+const getHomepageUsageRollupTracked = instrument("getHomepageUsageRollup", getHomepageUsageRollupImpl);
 
 const getSummaryCached = (tenantId: string, range: RangeOption) =>
   withFreshCache({
@@ -1793,19 +2152,29 @@ const getSummaryCached = (tenantId: string, range: RangeOption) =>
     compute: () => getSummaryTracked(tenantId, range)
   });
 
-const getDeviceSummaryCached = (tenantId: string, range: RangeOption) =>
+const getDeviceUsageAggCached = (tenantId: string, range: RangeOption) =>
   withFreshCache({
-    key: `summary:getDeviceSummary:${JSON.stringify([tenantId, range])}`,
+    key: `summary:getDeviceUsageAgg:${JSON.stringify([tenantId, range])}`,
     ttlMs: CACHE_TTL_MS,
-    tags: [
-      CACHE_TAGS.usage(tenantId),
-      CACHE_TAGS.usageAll(),
-      CACHE_TAGS.devices(tenantId),
-      CACHE_TAGS.devicesAll(),
-      CACHE_TAGS.modelPrices()
-    ],
-    compute: () => getDeviceSummaryTracked(tenantId, range)
+    tags: [CACHE_TAGS.usage(tenantId), CACHE_TAGS.usageAll(), CACHE_TAGS.modelPrices()],
+    compute: () => getDeviceUsageAggTracked(tenantId, range)
   });
+
+const getUserDevicesListCached = (tenantId: string) =>
+  withFreshCache({
+    key: `devices:list:${tenantId}`,
+    ttlMs: CACHE_TTL_MS,
+    tags: [CACHE_TAGS.devices(tenantId), CACHE_TAGS.devicesAll()],
+    compute: () => getUserDevicesListTracked(tenantId)
+  });
+
+const getDeviceSummaryCached = async (tenantId: string, range: RangeOption) => {
+  const [usageRows, devices] = await Promise.all([
+    getDeviceUsageAggCached(tenantId, range),
+    getUserDevicesListCached(tenantId)
+  ]);
+  return mergeDevicesWithUsage(devices, usageRows);
+};
 
 const getProjectSummaryCached = (tenantId: string, range: RangeOption, filter: ProjectFilter) =>
   withFreshCache({
@@ -1846,8 +2215,8 @@ const getDailyByDeviceCached = (tenantId: string, range: RangeOption, timezone: 
     tags: [
       CACHE_TAGS.usage(tenantId),
       CACHE_TAGS.usageAll(),
-      CACHE_TAGS.devices(tenantId),
-      CACHE_TAGS.devicesAll(),
+      CACHE_TAGS.deviceNames(tenantId),
+      CACHE_TAGS.deviceNamesAll(),
       CACHE_TAGS.modelPrices()
     ],
     compute: () => getDailyByDeviceTracked(tenantId, range, timezone)
@@ -1868,6 +2237,29 @@ const getHomepageDailyBundleCached = (tenantId: string, range: RangeOption, time
     tags: [CACHE_TAGS.usage(tenantId), CACHE_TAGS.usageAll(), CACHE_TAGS.modelPrices()],
     compute: () => getHomepageDailyBundleTracked(tenantId, range, timezone)
   });
+
+const getHomepageUsageRollupCached = (tenantId: string, range: RangeOption) =>
+  withFreshCache({
+    key: `summary:getHomepageUsageRollup:${JSON.stringify([tenantId, range])}`,
+    ttlMs: CACHE_TTL_MS,
+    tags: [CACHE_TAGS.usage(tenantId), CACHE_TAGS.usageAll(), CACHE_TAGS.modelPrices()],
+    compute: () => getHomepageUsageRollupTracked(tenantId, range)
+  });
+
+const getHomepageOverviewBundleCached = async (tenantId: string, range: RangeOption) => {
+  const [rollup, devices] = await Promise.all([
+    getHomepageUsageRollupCached(tenantId, range),
+    getUserDevicesListCached(tenantId)
+  ]);
+  return {
+    summary: rollup.summary,
+    projectsAll: rollup.projectsAll,
+    projectsGitOnly: rollup.projectsGitOnly,
+    devices: mergeDevicesWithUsage(devices, rollup.deviceUsage),
+    sources: rollup.sources,
+    models: rollup.models
+  };
+};
 
 // Normalize default arguments BEFORE React.cache() and unstable_cache so
 // concurrent Suspense siblings and API callers with omitted defaults share one
@@ -1929,4 +2321,11 @@ const getHomepageDailyBundleDeduped = cache((tenantId: string, range: RangeOptio
 );
 export function getHomepageDailyBundle(tenantId: string, range: RangeOption = "all", timezone: string = "Asia/Shanghai") {
   return getHomepageDailyBundleDeduped(tenantId, range, timezone);
+}
+
+const getHomepageOverviewBundleDeduped = cache((tenantId: string, range: RangeOption) =>
+  getHomepageOverviewBundleCached(tenantId, range)
+);
+export function getHomepageOverviewBundle(tenantId: string, range: RangeOption = "all") {
+  return getHomepageOverviewBundleDeduped(tenantId, range);
 }

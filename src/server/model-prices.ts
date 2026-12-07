@@ -46,7 +46,7 @@ export async function loadEffectivePrices(): Promise<Record<string, ModelPriceRo
 
 // Cached accessor for the render path. 30s hard TTL matches summary caches;
 // price approvals/lookups call invalidateModelPricesCache() immediately.
-const MODEL_PRICES_CACHE_TTL_MS = 30_000;
+const MODEL_PRICES_CACHE_TTL_MS = 120_000;
 
 export const getEffectivePrices = cache(() =>
   withFreshCache({

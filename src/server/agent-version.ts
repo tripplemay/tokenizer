@@ -96,7 +96,7 @@ async function computeAgentUpdateSummary(userId: string): Promise<AgentUpdateSum
 // unstable_cache) for tests and callers needing immediate uncached reads.
 export const getAgentUpdateSummary = cache(computeAgentUpdateSummary);
 
-const AGENT_UPDATE_CACHE_TTL_MS = 30_000;
+const AGENT_UPDATE_CACHE_TTL_MS = 120_000;
 
 /** Short-TTL cached summary for RootLayout; invalidated immediately on enroll/heartbeat/report. */
 export const getCachedAgentUpdateSummary = cache((userId: string) =>

@@ -22,11 +22,14 @@ export const CACHE_TAGS = {
   usageAll: () => "usage:*",
   devices: (userId: string) => `devices:${userId}`,
   devicesAll: () => "devices:*",
+  deviceNames: (userId: string) => `device-names:${userId}`,
+  deviceNamesAll: () => "device-names:*",
   quota: (userId: string) => `quota:${userId}`,
   quotaAll: () => "quota:*",
   agentUpdate: (userId: string) => `agent-update:${userId}`,
   agentUpdateAll: () => "agent-update:*",
-  modelPrices: () => "model-prices"
+  modelPrices: () => "model-prices",
+  timezone: (userId: string) => `timezone:${userId}`
 } as const;
 
 function createStore(): FreshCacheStore {
@@ -85,6 +88,14 @@ export function invalidateAllUsageCache(): void {
 
 export function invalidateUserDevicesCache(userId: string): void {
   invalidateFreshCacheTags([CACHE_TAGS.devices(userId)]);
+}
+
+export function invalidateUserDeviceNamesCache(userId: string): void {
+  invalidateFreshCacheTags([CACHE_TAGS.deviceNames(userId)]);
+}
+
+export function invalidateUserTimezoneCache(userId: string): void {
+  invalidateFreshCacheTags([CACHE_TAGS.timezone(userId)]);
 }
 
 export function invalidateUserQuotaCache(userId: string): void {

@@ -4,7 +4,7 @@ import { authenticateDeviceToken, forbidden, unauthorized } from "@/server/auth"
 import { prisma } from "@/server/db";
 import { updateUserTimezoneIfValid } from "@/server/timezone";
 import { revalidateAgentUpdateCache } from "@/server/agent-version";
-import { invalidateUserDevicesCache } from "@/server/fresh-cache";
+import { invalidateUserDeviceNamesCache, invalidateUserDevicesCache } from "@/server/fresh-cache";
 import { sanitizeDeviceForIngest } from "@/shared/input-sanitization";
 import { DeviceInput } from "@/shared/usage";
 import { harnessDiagnosticsFromSnapshot, parseHarnessSyncSnapshot } from "@/shared/harness-health";
@@ -114,6 +114,7 @@ export async function POST(request: NextRequest) {
   let heartbeat: {
     accepted: boolean;
     versionChanged: boolean;
+    nameChanged: boolean;
     agentReleaseVersion: string | null;
     agentFeatureVersion: number | null;
   };
@@ -142,9 +143,11 @@ export async function POST(request: NextRequest) {
 
         const current = await tx.device.findUnique({
           where: { id: body.device.id },
-          select: { agentReleaseVersion: true, agentFeatureVersion: true }
+          select: { name: true, agentReleaseVersion: true, agentFeatureVersion: true }
         });
         if (!current) throw new DeviceTokenRevokedError();
+
+        const nameChanged = typeof current.name === "string" && current.name !== device.name;
 
         const accepted = hasReporterIdentity && isReporterAccepted(current, {
           agentReleaseVersion: "agentReleaseVersion" in diag ? releaseVersion ?? null : undefined,
@@ -186,6 +189,7 @@ export async function POST(request: NextRequest) {
         return {
           accepted,
           versionChanged,
+          nameChanged,
           agentReleaseVersion:
             accepted && "agentReleaseVersion" in diag ? releaseVersion ?? null : current.agentReleaseVersion,
           agentFeatureVersion:
@@ -202,6 +206,7 @@ export async function POST(request: NextRequest) {
   }
 
   invalidateUserDevicesCache(token.userId);
+  if (heartbeat.nameChanged) invalidateUserDeviceNamesCache(token.userId);
   if (heartbeat.versionChanged) revalidateAgentUpdateCache(token.userId);
   await updateUserTimezoneIfValid(token.userId, body.timezone);
 

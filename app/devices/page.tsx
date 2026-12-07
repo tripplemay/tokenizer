@@ -96,8 +96,10 @@ export default async function DevicesPage({ searchParams }: { searchParams: Prom
   const session = await requireSession();
   const tenantId = session.user.id;
   const dashboardVersion = getDashboardVersion(tenantId);
-  const tz = await getUserTimezone(tenantId);
-  const t = await getTranslations();
+  const [tz, t] = await Promise.all([getUserTimezone(tenantId), getTranslations()]);
+  // Warm both Suspense queries in parallel before returning the shell.
+  void getDailyByDevice(tenantId, range, tz);
+  void getDeviceSummary(tenantId, range);
 
   return (
     <div className="space-y-5">
@@ -139,19 +141,17 @@ export default async function DevicesPage({ searchParams }: { searchParams: Prom
       </Card>
 
       <Suspense fallback={<ChartCardSkeleton heightClass="h-72" />}>
-        <DailyByDeviceSection range={range} tz={tz} />
+        <DailyByDeviceSection tenantId={tenantId} range={range} tz={tz} />
       </Suspense>
 
       <Suspense fallback={<DevicesTableSkeleton />}>
-        <DevicesTableSection range={range} page={page} searchParams={params} tz={tz} />
+        <DevicesTableSection tenantId={tenantId} range={range} page={page} searchParams={params} tz={tz} />
       </Suspense>
     </div>
   );
 }
 
-async function DailyByDeviceSection({ range, tz }: { range: RangeOption; tz: string }) {
-  const session = await requireSession();
-  const tenantId = session.user.id;
+async function DailyByDeviceSection({ tenantId, range, tz }: { tenantId: string; range: RangeOption; tz: string }) {
   const [t, dailyByDevice] = await Promise.all([getTranslations(), getDailyByDevice(tenantId, range, tz)]);
   return (
     <Card extra="p-6">
@@ -167,18 +167,18 @@ async function DailyByDeviceSection({ range, tz }: { range: RangeOption; tz: str
 }
 
 async function DevicesTableSection({
+  tenantId,
   range,
   page,
   searchParams,
   tz
 }: {
+  tenantId: string;
   range: RangeOption;
   page: number;
   searchParams: Record<string, string | string[] | undefined>;
   tz: string;
 }) {
-  const session = await requireSession();
-  const tenantId = session.user.id;
   const [t, devices] = await Promise.all([getTranslations(), getDeviceSummary(tenantId, range)]);
   const tRelative = t as (key: string, values?: Record<string, string | number>) => string;
   const totalDevices = devices.length;

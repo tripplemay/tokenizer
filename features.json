@@ -15,7 +15,7 @@
       "title": "服务端 Prisma 单例、时区/设备名缓存解耦、首页单次聚合与并行预热",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "db.ts 在生产环境通过 Symbol.for 挂载 globalThis 单例；fresh-cache 新增 deviceNames/timezone 标签且保持 getDashboardVersion 6 段格式；getStoredUserTimezone 接入缓存并在更新时失效；非改名心跳不再使 getDeviceSummary/getDailyByDevice/getQuotaLatest 重扫 UsageEvent/QuotaSnapshot；summaries/quota/model-prices/agent-version 硬 TTL 升至 120s；首页通过 getHomepageOverviewBundle 单次 GROUPING SETS 扫描与并行预热去除串行瀑布并用 <Link prefetch={false}> 跳转；/devices 并行预热；tests/server/perf-cache-optimization.test.ts 与既有全部测试全绿。"
     },
     {

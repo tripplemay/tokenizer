@@ -2,7 +2,7 @@ import { cache } from "react";
 import { prisma } from "./db";
 import { CACHE_TAGS, withFreshCache } from "./fresh-cache";
 
-const CACHE_REVALIDATE_SECONDS = 30;
+const CACHE_REVALIDATE_SECONDS = 120;
 const CACHE_TTL_MS = CACHE_REVALIDATE_SECONDS * 1000;
 
 export type QuotaLatestWindow = {
@@ -109,8 +109,8 @@ export const getQuotaLatest = cache((userId: string): Promise<QuotaLatest> =>
     tags: [
       CACHE_TAGS.quota(userId),
       CACHE_TAGS.quotaAll(),
-      CACHE_TAGS.devices(userId),
-      CACHE_TAGS.devicesAll()
+      CACHE_TAGS.deviceNames(userId),
+      CACHE_TAGS.deviceNamesAll()
     ],
     compute: () => getQuotaLatestImpl(userId)
   })
