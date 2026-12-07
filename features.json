@@ -39,7 +39,7 @@
       "title": "修复 B-04 & B-21 [P1]：/api/summary* 使用用户时区与 /api/events take 参数边界钳制",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "GET /api/summary 与 GET /api/summary/daily 先解析 await getUserTimezone(userId) 并传入 getDailySummary；GET /api/events 对缺失/非数/<=0 的 take 统一回退 100，正数截断并封顶 500；路由单测全绿。"
     },
     {
