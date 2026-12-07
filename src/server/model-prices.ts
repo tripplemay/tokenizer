@@ -1,8 +1,8 @@
 import { cache } from "react";
-import { unstable_cache } from "next/cache";
 import { prisma } from "./db";
 import { MODEL_PRICES, type ModelPriceRow } from "@/shared/model-pricing";
-import { BILLABLE_STATUSES, MODEL_PRICES_CACHE_TAG } from "@/shared/model-price";
+import { BILLABLE_STATUSES } from "@/shared/model-price";
+import { CACHE_TAGS, withFreshCache } from "./fresh-cache";
 
 // Prisma.Decimal | null -> number | null. Prices are small enough that a plain
 // Number() conversion is exact; we guard against NaN defensively.
@@ -44,12 +44,15 @@ export async function loadEffectivePrices(): Promise<Record<string, ModelPriceRo
   return { ...MODEL_PRICES, ...overlay };
 }
 
-// Cached accessor for the render path. 30s TTL matches the summary caches; a
-// price approval calls revalidateTag(MODEL_PRICES_CACHE_TAG) to refresh the
-// overlay and every dashboard immediately (see app/api/admin/pricing/review).
-const getEffectivePricesCached = unstable_cache(loadEffectivePrices, ["effective-model-prices"], {
-  revalidate: 30,
-  tags: [MODEL_PRICES_CACHE_TAG]
-});
+// Cached accessor for the render path. 30s hard TTL matches summary caches;
+// price approvals/lookups call invalidateModelPricesCache() immediately.
+const MODEL_PRICES_CACHE_TTL_MS = 30_000;
 
-export const getEffectivePrices = cache(() => getEffectivePricesCached());
+export const getEffectivePrices = cache(() =>
+  withFreshCache({
+    key: "model-prices:effective",
+    ttlMs: MODEL_PRICES_CACHE_TTL_MS,
+    tags: [CACHE_TAGS.modelPrices()],
+    compute: loadEffectivePrices
+  })
+);

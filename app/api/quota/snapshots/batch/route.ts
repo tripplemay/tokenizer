@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { Prisma } from "@prisma/client";
 import { authenticateDeviceToken, forbidden, unauthorized } from "@/server/auth";
 import { prisma } from "@/server/db";
+import { invalidateUserQuotaCache } from "@/server/fresh-cache";
 
 export const dynamic = "force-dynamic";
 
@@ -53,5 +54,6 @@ export async function POST(request: NextRequest) {
   }));
 
   const result = await prisma.quotaSnapshot.createMany({ data: rows });
+  if (result.count > 0) invalidateUserQuotaCache(token.userId);
   return Response.json({ received: body.snapshots.length, inserted: result.count });
 }

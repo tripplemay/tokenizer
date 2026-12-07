@@ -4,6 +4,7 @@ import { prisma } from "@/server/db";
 import { authorizeAdminRequest } from "@/server/admin-auth";
 import { unauthorized } from "@/server/auth";
 import { MODEL_PRICES_CACHE_TAG, MODEL_PRICE_STATUS } from "@/shared/model-price";
+import { invalidateModelPricesCache } from "@/server/fresh-cache";
 import { resolveReviewTransition, REVIEW_ACTIONS, type PriceInput, type ReviewAction } from "@/server/pricing/review";
 import { maybeTriggerPriceLookup } from "@/server/pricing/trigger";
 
@@ -51,7 +52,12 @@ export async function POST(request: NextRequest) {
 
   // Refresh the price overlay + every cached dashboard at once, so an approval
   // reprices history immediately instead of waiting out the 30s cache TTL.
-  revalidateTag(MODEL_PRICES_CACHE_TAG);
+  invalidateModelPricesCache();
+  try {
+    revalidateTag(MODEL_PRICES_CACHE_TAG);
+  } catch {
+    // No-op outside Next.js request/cache context.
+  }
 
   // A relookup puts the row back to detected — kick the pipeline for it.
   if (updated.status === MODEL_PRICE_STATUS.detected) {

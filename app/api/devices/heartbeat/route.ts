@@ -4,6 +4,7 @@ import { authenticateDeviceToken, forbidden, unauthorized } from "@/server/auth"
 import { prisma } from "@/server/db";
 import { updateUserTimezoneIfValid } from "@/server/timezone";
 import { revalidateAgentUpdateCache } from "@/server/agent-version";
+import { invalidateUserDevicesCache } from "@/server/fresh-cache";
 import { sanitizeDeviceForIngest } from "@/shared/input-sanitization";
 import { DeviceInput } from "@/shared/usage";
 import { harnessDiagnosticsFromSnapshot, parseHarnessSyncSnapshot } from "@/shared/harness-health";
@@ -200,7 +201,8 @@ export async function POST(request: NextRequest) {
     throw error;
   }
 
-  if (heartbeat.versionChanged) revalidateAgentUpdateCache();
+  invalidateUserDevicesCache(token.userId);
+  if (heartbeat.versionChanged) revalidateAgentUpdateCache(token.userId);
   await updateUserTimezoneIfValid(token.userId, body.timezone);
 
   return Response.json({

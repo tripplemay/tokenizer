@@ -1,8 +1,9 @@
 import { cache } from "react";
-import { revalidateTag, unstable_cache } from "next/cache";
+import { revalidateTag } from "next/cache";
 import { MIN_AGENT_FEATURE_VERSION } from "@/shared/agent-feature-version";
 import { agentReleaseStanding, LATEST_AGENT_RELEASE } from "@/shared/agent-release-version";
 import { prisma } from "./db";
+import { CACHE_TAGS, invalidateUserAgentUpdateCache, withFreshCache } from "./fresh-cache";
 
 // The install URLs — kept in code so it's easy to point staging at a
 // different host during testing. Production is token.vpanel.cc.
@@ -95,23 +96,25 @@ async function computeAgentUpdateSummary(userId: string): Promise<AgentUpdateSum
 // unstable_cache) for tests and callers needing immediate uncached reads.
 export const getAgentUpdateSummary = cache(computeAgentUpdateSummary);
 
-let getAgentUpdateSummaryCached: ((userId: string) => Promise<AgentUpdateSummary>) | null = null;
+const AGENT_UPDATE_CACHE_TTL_MS = 30_000;
 
-function resolveCachedSummaryFn(): (userId: string) => Promise<AgentUpdateSummary> {
-  if (!getAgentUpdateSummaryCached) {
-    getAgentUpdateSummaryCached = unstable_cache(
-      computeAgentUpdateSummary,
-      ["agent-update-summary"],
-      { revalidate: 30, tags: [AGENT_UPDATE_CACHE_TAG] }
-    );
-  }
-  return getAgentUpdateSummaryCached;
-}
+/** Short-TTL cached summary for RootLayout; invalidated immediately on enroll/heartbeat/report. */
+export const getCachedAgentUpdateSummary = cache((userId: string) =>
+  withFreshCache({
+    key: `agent-update:${userId}`,
+    ttlMs: AGENT_UPDATE_CACHE_TTL_MS,
+    tags: [
+      CACHE_TAGS.agentUpdate(userId),
+      CACHE_TAGS.agentUpdateAll(),
+      CACHE_TAGS.devices(userId),
+      CACHE_TAGS.devicesAll()
+    ],
+    compute: () => computeAgentUpdateSummary(userId)
+  })
+);
 
-/** Short-TTL cached summary for RootLayout; invalidated via AGENT_UPDATE_CACHE_TAG. */
-export const getCachedAgentUpdateSummary = cache((userId: string) => resolveCachedSummaryFn()(userId));
-
-export function revalidateAgentUpdateCache(): void {
+export function revalidateAgentUpdateCache(userId?: string): void {
+  invalidateUserAgentUpdateCache(userId);
   try {
     revalidateTag(AGENT_UPDATE_CACHE_TAG);
   } catch {

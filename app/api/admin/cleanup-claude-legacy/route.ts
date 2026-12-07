@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { isAdminAuthorized, unauthorized } from "@/server/auth";
 import { prisma } from "@/server/db";
+import { invalidateAllUsageCache } from "@/server/fresh-cache";
 import { selectClaudeLegacyCleanup } from "@/server/cleanup";
 
 export const dynamic = "force-dynamic";
@@ -52,6 +53,10 @@ export async function POST(request: NextRequest) {
     ),
     prisma.usageEvent.deleteMany({ where: { id: { in: plan.toDelete } } })
   ]);
+
+  if (plan.toUpdate.length > 0 || plan.toDelete.length > 0) {
+    invalidateAllUsageCache();
+  }
 
   return Response.json({ dryRun: false, executed: true, summary });
 }

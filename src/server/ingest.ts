@@ -10,6 +10,7 @@ import {
   stripNullBytesFromString
 } from "@/shared/input-sanitization";
 import { prisma } from "./db";
+import { invalidateUserDevicesCache, invalidateUserUsageCache } from "./fresh-cache";
 import { detectAndTrackUnpricedModels } from "./pricing/detect";
 
 function parseValidOccurredAt(value: unknown): Date | null {
@@ -198,6 +199,7 @@ export async function ingestUsageEvents(events: UsageEventInput[], deviceInput: 
   const now = new Date();
   const device = await ensureDevice(safeDevice, now, userId);
   await prisma.deviceToken.update({ where: { id: deviceTokenId }, data: { lastUsedAt: now } });
+  invalidateUserDevicesCache(userId);
 
   if (validEntries.length === 0) {
     return {
@@ -255,6 +257,10 @@ export async function ingestUsageEvents(events: UsageEventInput[], deviceInput: 
     (safeDevice.diagnostics?.agentFeatureVersion ?? 0) >= PARSER_CORRECTION_FEATURE_VERSION;
   const updated =
     agentCanCorrect && result.count < rows.length ? await correctStaleDuplicates(rows, device.id, userId) : 0;
+
+  if (result.count > 0 || updated > 0) {
+    invalidateUserUsageCache(userId);
+  }
 
   // 5) Auto-pricing detection. Any model the seed doesn't price and that isn't
   // already tracked gets a ModelPrice row (detected, or auto $0 for -free). This

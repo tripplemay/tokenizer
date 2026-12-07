@@ -1,7 +1,9 @@
-import { unstable_cache } from "next/cache";
+import { cache } from "react";
 import { prisma } from "./db";
+import { CACHE_TAGS, withFreshCache } from "./fresh-cache";
 
 const CACHE_REVALIDATE_SECONDS = 30;
+const CACHE_TTL_MS = CACHE_REVALIDATE_SECONDS * 1000;
 
 export type QuotaLatestWindow = {
   windowKey: string;
@@ -100,8 +102,16 @@ async function getQuotaLatestImpl(userId: string): Promise<QuotaLatest> {
   return { byProvider, accountsByProvider };
 }
 
-export const getQuotaLatest = unstable_cache(
-  getQuotaLatestImpl,
-  ["getQuotaLatest"],
-  { revalidate: CACHE_REVALIDATE_SECONDS }
+export const getQuotaLatest = cache((userId: string): Promise<QuotaLatest> =>
+  withFreshCache({
+    key: `quota:latest:${userId}`,
+    ttlMs: CACHE_TTL_MS,
+    tags: [
+      CACHE_TAGS.quota(userId),
+      CACHE_TAGS.quotaAll(),
+      CACHE_TAGS.devices(userId),
+      CACHE_TAGS.devicesAll()
+    ],
+    compute: () => getQuotaLatestImpl(userId)
+  })
 );

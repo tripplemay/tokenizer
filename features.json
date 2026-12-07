@@ -15,7 +15,7 @@
       "title": "迁移全部首页服务端缓存并接通全量 9 处写入端同步失效",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "summaries.ts（9 导出）、quota.ts、model-prices.ts、agent-version.ts 全部迁移至 React.cache + withFreshCache（不改 harness-cost.ts）；ingestUsageEvents、heartbeat、enroll、quota/snapshots/batch、harness/report、harness-relay-identity、cleanup-claude-legacy、pricing/review 与 lookup 全部按域同步失效并保留原有 tag 测试契约；tests/server/cache-invalidation-wiring.test.ts 与 lint/verify/相关单测全绿。"
     },
     {

@@ -1,4 +1,5 @@
 import { revalidateTag } from "next/cache";
+import { invalidateModelPricesCache } from "../fresh-cache";
 import { prisma } from "../db";
 import {
   isValidTrackableModelKey,
@@ -135,5 +136,12 @@ export async function runPriceLookups(modelKeys: string[], options: LookupRunOpt
   }
 
   // If any model became billable, refresh the overlay + dashboards immediately.
-  if (anyBillable) revalidateTag(MODEL_PRICES_CACHE_TAG);
+  if (anyBillable) {
+    invalidateModelPricesCache();
+    try {
+      revalidateTag(MODEL_PRICES_CACHE_TAG);
+    } catch {
+      // No-op outside Next.js request/cache context.
+    }
+  }
 }

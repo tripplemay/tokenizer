@@ -11,6 +11,7 @@ import {
 } from "@/shared/harness-relay-identity";
 import { compareAgentReleaseVersion, normalizeAgentReleaseVersion } from "@/shared/agent-release-version";
 import { revalidateAgentUpdateCache } from "@/server/agent-version";
+import { invalidateUserDevicesCache } from "@/server/fresh-cache";
 import { HarnessApiInputError } from "./harness-mode-intent-api";
 
 const FEATURE_VERSION_PATTERN = /^(?:0|[1-9]\d{0,6})$/;
@@ -185,7 +186,8 @@ export async function withHarnessRelayIdentity<T>(
       SERIALIZABLE_TX_OPTIONS
     )
   ).then((result) => {
-    if (result.persistedIdentity) revalidateAgentUpdateCache();
+    invalidateUserDevicesCache(token.userId);
+    if (result.persistedIdentity) revalidateAgentUpdateCache(token.userId);
     return result.outcome;
   });
 }

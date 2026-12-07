@@ -31,6 +31,7 @@ import {
 } from "@/server/serializable-transaction";
 import { notifyPendingGate } from "@/server/harness-gate-notify";
 import { revalidateAgentUpdateCache } from "@/server/agent-version";
+import { invalidateUserDevicesCache, invalidateUserUsageCache } from "@/server/fresh-cache";
 
 export const dynamic = "force-dynamic";
 
@@ -500,11 +501,12 @@ export async function POST(request: NextRequest) {
     select: { id: true }
   });
 
-  let result: { projectId: string; devicePromoted: boolean };
+  let result: { projectId: string; devicePromoted: boolean; usageWritten: boolean };
   try {
     result = await retrySerializableTransaction(() =>
       prisma.$transaction(
       async (tx) => {
+        let usageWritten = false;
         // A report is liveness activity, so advancing lastSeenAt is accurate.
         // More importantly, this locks the Device row before reading its
         // accepted identity. A concurrent heartbeat either waits behind this
@@ -864,6 +866,7 @@ export async function POST(request: NextRequest) {
             run.usageOutputTokens !== null &&
             dispatchUsageSource !== undefined
           ) {
+            usageWritten = true;
             const legacySourceEventId = `dispatch:${run.taskId}`;
             const scopedSourceEventId = `dispatch:${project.id}:${run.taskId}`;
             const legacyRow = await tx.usageEvent.findUnique({
@@ -941,7 +944,7 @@ export async function POST(request: NextRequest) {
           }
         }
 
-        return { projectId: project.id, devicePromoted };
+        return { projectId: project.id, devicePromoted, usageWritten };
       },
       SERIALIZABLE_TX_OPTIONS
       )
@@ -952,7 +955,9 @@ export async function POST(request: NextRequest) {
     throw error;
   }
 
-  if (result.devicePromoted) revalidateAgentUpdateCache();
+  invalidateUserDevicesCache(token.userId);
+  if (result.usageWritten) invalidateUserUsageCache(token.userId);
+  if (result.devicePromoted) revalidateAgentUpdateCache(token.userId);
 
   // 通知在事务外（BL-GATE-INBOX F002）：notifyPendingGate 内部 fail-open 永不 throw，
   // claim 列保证并发上报恰一次；此 await 只在真的要发信时增加毫秒级延迟

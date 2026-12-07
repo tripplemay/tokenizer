@@ -1,19 +1,18 @@
 import { cache } from "react";
-import { unstable_cache } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { prisma } from "./db";
 import { computeSummaryMetrics } from "./summary-metrics";
 import { decomposeCost, estimateCost, getModelPrice, sumCostAcrossModels, type ModelPriceRow } from "@/shared/model-pricing";
 import { getEffectivePrices } from "./model-prices";
-import { MODEL_PRICES_CACHE_TAG } from "@/shared/model-price";
+import { CACHE_TAGS, withFreshCache } from "./fresh-cache";
 import { bucketKeys, granularityForSpan, sqlBucket } from "./time-buckets";
 
-// Short-TTL cache for the dashboard's expensive aggregates. Each summary
-// function is wrapped at the bottom of this file; arguments form part of
-// the cache key automatically. 30s strikes a balance between live updates
-// (events arrive within a 60s heartbeat window) and avoiding repeated
-// multi-second cold reads when the user navigates between pages.
+// Short-TTL in-memory cache with hard expiration (zero SWR) and immediate
+// write-through invalidation on ingest/heartbeat/pricing mutations. Every
+// summary function is wrapped at the bottom of this file + React.cache() for
+// in-render dedup.
 const CACHE_REVALIDATE_SECONDS = 30;
+const CACHE_TTL_MS = CACHE_REVALIDATE_SECONDS * 1000;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -1776,15 +1775,99 @@ function instrument<T extends (...args: never[]) => Promise<unknown>>(name: stri
   }) as T;
 }
 
-const getSummaryCached = unstable_cache(instrument("getSummary", getSummaryImpl), ["getSummary"], { revalidate: CACHE_REVALIDATE_SECONDS, tags: [MODEL_PRICES_CACHE_TAG] });
-const getDeviceSummaryCached = unstable_cache(instrument("getDeviceSummary", getDeviceSummaryImpl), ["getDeviceSummary"], { revalidate: CACHE_REVALIDATE_SECONDS, tags: [MODEL_PRICES_CACHE_TAG] });
-const getProjectSummaryCached = unstable_cache(instrument("getProjectSummary", getProjectSummaryImpl), ["getProjectSummary"], { revalidate: CACHE_REVALIDATE_SECONDS, tags: [MODEL_PRICES_CACHE_TAG] });
-const getDailySummaryCached = unstable_cache(instrument("getDailySummary", getDailySummaryImpl), ["getDailySummary"], { revalidate: CACHE_REVALIDATE_SECONDS, tags: [MODEL_PRICES_CACHE_TAG] });
-const getDailyCostCached = unstable_cache(instrument("getDailyCost", getDailyCostImpl), ["getDailyCost"], { revalidate: CACHE_REVALIDATE_SECONDS, tags: [MODEL_PRICES_CACHE_TAG] });
-const getDailyBySourceCached = unstable_cache(instrument("getDailyBySource", getDailyBySourceImpl), ["getDailyBySource"], { revalidate: CACHE_REVALIDATE_SECONDS, tags: [MODEL_PRICES_CACHE_TAG] });
-const getDailyByDeviceCached = unstable_cache(instrument("getDailyByDevice", getDailyByDeviceImpl), ["getDailyByDevice"], { revalidate: CACHE_REVALIDATE_SECONDS, tags: [MODEL_PRICES_CACHE_TAG] });
-const getBreakdownCached = unstable_cache(instrument("getBreakdown", getBreakdownImpl), ["getBreakdown"], { revalidate: CACHE_REVALIDATE_SECONDS, tags: [MODEL_PRICES_CACHE_TAG] });
-const getHomepageDailyBundleCached = unstable_cache(instrument("getHomepageDailyBundle", getHomepageDailyBundleImpl), ["getHomepageDailyBundle"], { revalidate: CACHE_REVALIDATE_SECONDS, tags: [MODEL_PRICES_CACHE_TAG] });
+const getSummaryTracked = instrument("getSummary", getSummaryImpl);
+const getDeviceSummaryTracked = instrument("getDeviceSummary", getDeviceSummaryImpl);
+const getProjectSummaryTracked = instrument("getProjectSummary", getProjectSummaryImpl);
+const getDailySummaryTracked = instrument("getDailySummary", getDailySummaryImpl);
+const getDailyCostTracked = instrument("getDailyCost", getDailyCostImpl);
+const getDailyBySourceTracked = instrument("getDailyBySource", getDailyBySourceImpl);
+const getDailyByDeviceTracked = instrument("getDailyByDevice", getDailyByDeviceImpl);
+const getBreakdownTracked = instrument("getBreakdown", getBreakdownImpl);
+const getHomepageDailyBundleTracked = instrument("getHomepageDailyBundle", getHomepageDailyBundleImpl);
+
+const getSummaryCached = (tenantId: string, range: RangeOption) =>
+  withFreshCache({
+    key: `summary:getSummary:${JSON.stringify([tenantId, range])}`,
+    ttlMs: CACHE_TTL_MS,
+    tags: [CACHE_TAGS.usage(tenantId), CACHE_TAGS.usageAll(), CACHE_TAGS.modelPrices()],
+    compute: () => getSummaryTracked(tenantId, range)
+  });
+
+const getDeviceSummaryCached = (tenantId: string, range: RangeOption) =>
+  withFreshCache({
+    key: `summary:getDeviceSummary:${JSON.stringify([tenantId, range])}`,
+    ttlMs: CACHE_TTL_MS,
+    tags: [
+      CACHE_TAGS.usage(tenantId),
+      CACHE_TAGS.usageAll(),
+      CACHE_TAGS.devices(tenantId),
+      CACHE_TAGS.devicesAll(),
+      CACHE_TAGS.modelPrices()
+    ],
+    compute: () => getDeviceSummaryTracked(tenantId, range)
+  });
+
+const getProjectSummaryCached = (tenantId: string, range: RangeOption, filter: ProjectFilter) =>
+  withFreshCache({
+    key: `summary:getProjectSummary:${JSON.stringify([tenantId, range, filter])}`,
+    ttlMs: CACHE_TTL_MS,
+    tags: [CACHE_TAGS.usage(tenantId), CACHE_TAGS.usageAll(), CACHE_TAGS.modelPrices()],
+    compute: () => getProjectSummaryTracked(tenantId, range, filter)
+  });
+
+const getDailySummaryCached = (tenantId: string, range: RangeOption, timezone: string) =>
+  withFreshCache({
+    key: `summary:getDailySummary:${JSON.stringify([tenantId, range, timezone])}`,
+    ttlMs: CACHE_TTL_MS,
+    tags: [CACHE_TAGS.usage(tenantId), CACHE_TAGS.usageAll()],
+    compute: () => getDailySummaryTracked(tenantId, range, timezone)
+  });
+
+const getDailyCostCached = (tenantId: string, range: RangeOption, timezone: string) =>
+  withFreshCache({
+    key: `summary:getDailyCost:${JSON.stringify([tenantId, range, timezone])}`,
+    ttlMs: CACHE_TTL_MS,
+    tags: [CACHE_TAGS.usage(tenantId), CACHE_TAGS.usageAll(), CACHE_TAGS.modelPrices()],
+    compute: () => getDailyCostTracked(tenantId, range, timezone)
+  });
+
+const getDailyBySourceCached = (tenantId: string, range: RangeOption, timezone: string) =>
+  withFreshCache({
+    key: `summary:getDailyBySource:${JSON.stringify([tenantId, range, timezone])}`,
+    ttlMs: CACHE_TTL_MS,
+    tags: [CACHE_TAGS.usage(tenantId), CACHE_TAGS.usageAll()],
+    compute: () => getDailyBySourceTracked(tenantId, range, timezone)
+  });
+
+const getDailyByDeviceCached = (tenantId: string, range: RangeOption, timezone: string) =>
+  withFreshCache({
+    key: `summary:getDailyByDevice:${JSON.stringify([tenantId, range, timezone])}`,
+    ttlMs: CACHE_TTL_MS,
+    tags: [
+      CACHE_TAGS.usage(tenantId),
+      CACHE_TAGS.usageAll(),
+      CACHE_TAGS.devices(tenantId),
+      CACHE_TAGS.devicesAll(),
+      CACHE_TAGS.modelPrices()
+    ],
+    compute: () => getDailyByDeviceTracked(tenantId, range, timezone)
+  });
+
+const getBreakdownCached = (tenantId: string, field: "source" | "model", range: RangeOption) =>
+  withFreshCache({
+    key: `summary:getBreakdown:${JSON.stringify([tenantId, field, range])}`,
+    ttlMs: CACHE_TTL_MS,
+    tags: [CACHE_TAGS.usage(tenantId), CACHE_TAGS.usageAll(), CACHE_TAGS.modelPrices()],
+    compute: () => getBreakdownTracked(tenantId, field, range)
+  });
+
+const getHomepageDailyBundleCached = (tenantId: string, range: RangeOption, timezone: string) =>
+  withFreshCache({
+    key: `summary:getHomepageDailyBundle:${JSON.stringify([tenantId, range, timezone])}`,
+    ttlMs: CACHE_TTL_MS,
+    tags: [CACHE_TAGS.usage(tenantId), CACHE_TAGS.usageAll(), CACHE_TAGS.modelPrices()],
+    compute: () => getHomepageDailyBundleTracked(tenantId, range, timezone)
+  });
 
 // Normalize default arguments BEFORE React.cache() and unstable_cache so
 // concurrent Suspense siblings and API callers with omitted defaults share one
