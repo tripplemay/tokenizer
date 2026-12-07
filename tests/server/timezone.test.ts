@@ -1,5 +1,25 @@
-import { describe, expect, it } from "vitest";
-import { isValidIanaTimezone, resolveTimezone } from "@/server/timezone";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const mocks = vi.hoisted(() => ({
+  findUnique: vi.fn(),
+  updateMany: vi.fn()
+}));
+
+vi.mock("@/server/db", () => ({
+  prisma: {
+    user: {
+      findUnique: mocks.findUnique,
+      updateMany: mocks.updateMany
+    }
+  }
+}));
+
+import {
+  getStoredUserTimezone,
+  isValidIanaTimezone,
+  resolveTimezone,
+  updateUserTimezoneIfValid
+} from "@/server/timezone";
 
 describe("isValidIanaTimezone", () => {
   it("accepts well-known IANA names", () => {
@@ -39,5 +59,37 @@ describe("resolveTimezone", () => {
   it("passes through any non-empty value (validation is a separate concern)", () => {
     expect(resolveTimezone("America/Los_Angeles")).toBe("America/Los_Angeles");
     expect(resolveTimezone("UTC")).toBe("UTC");
+  });
+});
+
+describe("getStoredUserTimezone & updateUserTimezoneIfValid (F-14)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.findUnique.mockResolvedValue({ timezone: null });
+    mocks.updateMany.mockResolvedValue({ count: 0 });
+  });
+
+  it("returns raw stored nullable timezone instead of masking null with default", async () => {
+    mocks.findUnique.mockResolvedValueOnce({ timezone: null });
+    expect(await getStoredUserTimezone("user-null")).toBeNull();
+
+    mocks.findUnique.mockResolvedValueOnce({ timezone: "Asia/Tokyo" });
+    expect(await getStoredUserTimezone("user-tokyo")).toBe("Asia/Tokyo");
+  });
+
+  it("uses conditional updateMany so matching timezones produce 0 PostgreSQL row writes", async () => {
+    await updateUserTimezoneIfValid("user-1", "Asia/Shanghai");
+    expect(mocks.updateMany).toHaveBeenCalledWith({
+      where: {
+        id: "user-1",
+        OR: [{ timezone: null }, { timezone: { not: "Asia/Shanghai" } }]
+      },
+      data: { timezone: "Asia/Shanghai" }
+    });
+  });
+
+  it("skips DB entirely when timezone is invalid", async () => {
+    await updateUserTimezoneIfValid("user-1", "Foo/Bar");
+    expect(mocks.updateMany).not.toHaveBeenCalled();
   });
 });

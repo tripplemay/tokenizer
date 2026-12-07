@@ -122,8 +122,8 @@ export default async function DeviceDetailPage({ params, searchParams }: { param
 
   return (
     <div className="space-y-5">
-      {/* Keep device status/metrics live without a manual reload. */}
-      <AutoRefresh />
+      {/* Keep device status/metrics live without a manual reload (60s aligned with agent sync). */}
+      <AutoRefresh intervalMs={60_000} />
       <PageBanner
         overline={
           <Link href="/devices" className="inline-flex items-center gap-1 text-xs font-medium text-brand-500 hover:underline">

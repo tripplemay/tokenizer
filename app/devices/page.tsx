@@ -20,9 +20,34 @@ import { HarnessHealthBadge, type HarnessHealthLabels } from "../_components/har
 
 export const dynamic = "force-dynamic";
 
+const DEVICES_PAGE_SIZE = 50;
+
 function parseRange(raw: unknown): RangeOption {
   if (raw === "7d" || raw === "30d") return raw;
   return "all";
+}
+
+function parsePage(raw: unknown): number {
+  const candidate = Array.isArray(raw) ? raw[0] : raw;
+  if (typeof candidate !== "string") return 1;
+  const parsed = Number.parseInt(candidate, 10);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : 1;
+}
+
+function buildDevicesHref(
+  searchParams: Record<string, string | string[] | undefined>,
+  overrides: { range?: RangeOption; page?: number }
+): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(searchParams)) {
+    if (key === "range" || key === "page" || value === undefined) continue;
+    const v = Array.isArray(value) ? value[0] : value;
+    if (v != null) params.set(key, v);
+  }
+  if (overrides.range && overrides.range !== "all") params.set("range", overrides.range);
+  if (overrides.page && overrides.page > 1) params.set("page", String(overrides.page));
+  const qs = params.toString();
+  return qs ? `/devices?${qs}` : "/devices";
 }
 
 function DevicesRangeSelector({
@@ -34,17 +59,7 @@ function DevicesRangeSelector({
   searchParams: Record<string, string | string[] | undefined>;
   labels: { sevenDay: string; thirtyDay: string; all: string };
 }) {
-  const buildHref = (next: RangeOption): string => {
-    const params = new URLSearchParams();
-    for (const [key, value] of Object.entries(searchParams)) {
-      if (key === "range" || value === undefined) continue;
-      const v = Array.isArray(value) ? value[0] : value;
-      if (v != null) params.set(key, v);
-    }
-    if (next !== "all") params.set("range", next);
-    const qs = params.toString();
-    return qs ? `/devices?${qs}` : "/devices";
-  };
+  const buildHref = (next: RangeOption): string => buildDevicesHref(searchParams, { range: next });
   const options: Array<{ value: RangeOption; label: string }> = [
     { value: "7d", label: labels.sevenDay },
     { value: "30d", label: labels.thirtyDay },
@@ -75,6 +90,7 @@ function DevicesRangeSelector({
 export default async function DevicesPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = await searchParams;
   const range = parseRange(params.range);
+  const page = parsePage(params.page);
   const session = await requireSession();
   const tenantId = session.user.id;
   const tz = await getUserTimezone(tenantId);
@@ -82,8 +98,8 @@ export default async function DevicesPage({ searchParams }: { searchParams: Prom
 
   return (
     <div className="space-y-5">
-      {/* Keep device status/metrics live without a manual reload. */}
-      <AutoRefresh />
+      {/* Keep device status/metrics live without a manual reload (60s aligned with agent sync). */}
+      <AutoRefresh intervalMs={60_000} />
       <PageBanner
         title={t("devices.title")}
         subtitle={<p className="mt-1 text-sm text-gray-600 dark:text-gray-400">{t("devices.subtitle")}</p>}
@@ -119,7 +135,7 @@ export default async function DevicesPage({ searchParams }: { searchParams: Prom
       </Suspense>
 
       <Suspense fallback={<DevicesTableSkeleton />}>
-        <DevicesTableSection range={range} tz={tz} />
+        <DevicesTableSection range={range} page={page} searchParams={params} tz={tz} />
       </Suspense>
     </div>
   );
@@ -142,11 +158,28 @@ async function DailyByDeviceSection({ range, tz }: { range: RangeOption; tz: str
   );
 }
 
-async function DevicesTableSection({ range, tz }: { range: RangeOption; tz: string }) {
+async function DevicesTableSection({
+  range,
+  page,
+  searchParams,
+  tz
+}: {
+  range: RangeOption;
+  page: number;
+  searchParams: Record<string, string | string[] | undefined>;
+  tz: string;
+}) {
   const session = await requireSession();
   const tenantId = session.user.id;
   const [t, devices] = await Promise.all([getTranslations(), getDeviceSummary(tenantId, range)]);
   const tRelative = t as (key: string, values?: Record<string, string | number>) => string;
+  const totalDevices = devices.length;
+  const totalPages = Math.max(1, Math.ceil(totalDevices / DEVICES_PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const visibleDevices = devices.slice(
+    (currentPage - 1) * DEVICES_PAGE_SIZE,
+    currentPage * DEVICES_PAGE_SIZE
+  );
   const nowMs = Date.now();
   const harnessLabels: HarnessHealthLabels = {
     idle: t("devices.diag.harnessStatus.idle"),
@@ -160,7 +193,7 @@ async function DevicesTableSection({ range, tz }: { range: RangeOption; tz: stri
     <Card extra="p-6">
       <div className="mb-4 flex items-center gap-2">
         <MdComputer className="h-5 w-5 text-brand-500" />
-        <h3 className="text-lg font-bold text-navy-700 dark:text-white">{t("devices.count", { count: devices.length })}</h3>
+        <h3 className="text-lg font-bold text-navy-700 dark:text-white">{t("devices.count", { count: totalDevices })}</h3>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-left text-sm">
@@ -179,7 +212,7 @@ async function DevicesTableSection({ range, tz }: { range: RangeOption; tz: stri
             </tr>
           </thead>
           <tbody>
-            {devices.map((device) => {
+            {visibleDevices.map((device) => {
               const { key, color } = deviceStatusBadge(device.lastSeenAt, nowMs);
               const agentStatus = deviceAgentUpdateStatus({
                 featureVersion: device.agentFeatureVersion,
@@ -228,6 +261,35 @@ async function DevicesTableSection({ range, tz }: { range: RangeOption; tz: stri
           </tbody>
         </table>
       </div>
+      {totalPages > 1 ? (
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-gray-200 pt-3 text-xs text-gray-500 dark:border-white/10 dark:text-gray-400">
+          <span>
+            {t("devices.paginationSummary", {
+              page: currentPage,
+              totalPages,
+              total: totalDevices
+            })}
+          </span>
+          <div className="flex items-center gap-2">
+            {currentPage > 1 ? (
+              <Link
+                href={buildDevicesHref(searchParams, { range, page: currentPage - 1 })}
+                className="rounded-lg border border-gray-200 px-3 py-1 font-medium text-navy-700 hover:bg-gray-50 dark:border-white/10 dark:text-white dark:hover:bg-white/5"
+              >
+                {t("devices.paginationPrev")}
+              </Link>
+            ) : null}
+            {currentPage < totalPages ? (
+              <Link
+                href={buildDevicesHref(searchParams, { range, page: currentPage + 1 })}
+                className="rounded-lg border border-gray-200 px-3 py-1 font-medium text-navy-700 hover:bg-gray-50 dark:border-white/10 dark:text-white dark:hover:bg-white/5"
+              >
+                {t("devices.paginationNext")}
+              </Link>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
     </Card>
   );
 }

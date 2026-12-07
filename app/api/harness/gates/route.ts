@@ -5,6 +5,7 @@ import { HarnessSigningKeyMissingError, signDecision } from "@/server/harness-si
 import type { HarnessDecisionPayload } from "@/server/harness-sign";
 
 export const dynamic = "force-dynamic";
+const MAX_HARNESS_GATES = 100;
 
 /**
  * 人闸门 API（网页端，next-auth 会话鉴权）。
@@ -20,17 +21,21 @@ export async function GET() {
   const session = await auth();
   if (!session?.user?.id) return Response.json({ error: "unauthorized" }, { status: 401 });
 
-  const gates = await prisma.harnessGate.findMany({
+  const rows = await prisma.harnessGate.findMany({
     where: { userId: session.user.id, consumedAt: null },
     include: {
       harnessProject: {
         select: { id: true, name: true, repoKey: true, batch: true, status: true, deviceId: true }
       }
     },
-    orderBy: [{ decisionAt: "asc" }, { raisedAt: "asc" }]
+    orderBy: [{ decisionAt: "asc" }, { raisedAt: "asc" }],
+    take: MAX_HARNESS_GATES + 1
   });
+  const truncated = rows.length > MAX_HARNESS_GATES;
+  const gates = truncated ? rows.slice(0, MAX_HARNESS_GATES) : rows;
 
   return Response.json({
+    ...(truncated ? { truncated: true } : {}),
     gates: gates.map((g) => ({
       id: g.id,
       gateId: g.gateId,

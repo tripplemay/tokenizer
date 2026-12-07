@@ -4,6 +4,7 @@ const mocks = vi.hoisted(() => ({
   cleanup: undefined as undefined | (() => void),
   listeners: new Map<string, Set<() => void>>(),
   pending: false,
+  ref: { current: undefined as unknown },
   refresh: vi.fn(),
   startTransition: vi.fn((callback: () => void) => callback())
 }));
@@ -16,6 +17,12 @@ vi.mock("react", async () => {
       mocks.cleanup?.();
       const cleanup = effect();
       mocks.cleanup = typeof cleanup === "function" ? cleanup : undefined;
+    },
+    useRef: <T,>(initialValue: T) => {
+      if (mocks.ref.current === undefined) {
+        mocks.ref.current = initialValue;
+      }
+      return mocks.ref as { current: T };
     },
     useTransition: () => [mocks.pending, mocks.startTransition] as const
   };
@@ -31,6 +38,7 @@ describe("AutoRefresh", () => {
     mocks.cleanup = undefined;
     mocks.listeners.clear();
     mocks.pending = false;
+    mocks.ref.current = undefined;
     Object.defineProperty(globalThis, "document", {
       configurable: true,
       value: {
@@ -80,6 +88,25 @@ describe("AutoRefresh", () => {
 
     Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
     for (const listener of mocks.listeners.get("visibilitychange") ?? []) listener();
+    expect(mocks.refresh).toHaveBeenCalledOnce();
+  });
+
+  it("enforces cooldown across rapid tab switches before triggering refresh", () => {
+    AutoRefresh({ intervalMs: 1_000 });
+    vi.advanceTimersByTime(200);
+
+    Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });
+    for (const listener of mocks.listeners.get("visibilitychange") ?? []) listener();
+    vi.advanceTimersByTime(100);
+
+    Object.defineProperty(document, "visibilityState", { configurable: true, value: "visible" });
+    for (const listener of mocks.listeners.get("visibilitychange") ?? []) listener();
+    expect(mocks.refresh).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(699);
+    expect(mocks.refresh).not.toHaveBeenCalled();
+
+    vi.advanceTimersByTime(1);
     expect(mocks.refresh).toHaveBeenCalledOnce();
   });
 

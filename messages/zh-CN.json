@@ -234,6 +234,9 @@
       "title": "每日成本按设备拆分",
       "subtitle": "堆叠面积图,一种颜色代表一台机器。"
     },
+    "paginationPrev": "上一页",
+    "paginationNext": "下一页",
+    "paginationSummary": "第 {page} / {totalPages} 页（共 {total} 台设备）",
     "upgrade": {
       "title": "升级所有设备",
       "subtitle": "在每台设备上运行以下命令，自动 pull 最新代码并重启 agent。"
@@ -537,6 +540,9 @@
     "noActiveProjects": "当前没有活动项目上报。下方保留历史快照，仅供审计查看。",
     "historicalProjects": "历史上报（{count}）",
     "historicalProjectsHint": "这些上报属于旧设备或旧仓库标识。它们仅为审计保留，不能签发新的模式意图。",
+    "gatesTruncated": "当前仅显示前 {count} 条未消费闸门。",
+    "activeProjectsTruncated": "当前仅显示最近上报的 {count} 个活跃项目。",
+    "historicalProjectsTruncated": "共 {total} 条历史快照，当前仅显示最近的 {shown} 条。",
     "historicalSnapshot": "历史快照",
     "approve": "批准",
     "reject": "驳回",

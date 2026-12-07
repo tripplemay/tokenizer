@@ -9,8 +9,9 @@ import { requireSession } from "@/server/auth-session";
 import { getUserTimezone } from "@/server/timezone";
 import { signingKeyReady } from "@/server/harness-sign";
 import { formatRelativeTime } from "@/shared/format";
-import { isFreshHarnessProjectReport } from "@/shared/device-status";
+import { DEVICE_ONLINE_MS, HARNESS_REPORT_CLOCK_SKEW_MS } from "@/shared/device-status";
 import { AutoRefresh } from "../_components/auto-refresh";
+import { PendingGatesSync } from "../_components/pending-gates-badge";
 import { GateActions } from "./gate-actions";
 import ModeBadges from "./mode-badges";
 import { HarnessHealthBadge, type HarnessHealthLabels } from "../_components/harness-health-badge";
@@ -18,6 +19,9 @@ import { HarnessHealthBadge, type HarnessHealthLabels } from "../_components/har
 export const dynamic = "force-dynamic";
 
 const PHASES = ["new", "planning", "building", "verifying", "fixing", "reverifying", "done"];
+const MAX_ACTIVE_HARNESS_PROJECTS = 100;
+const MAX_HISTORICAL_HARNESS_PROJECTS = 50;
+const MAX_HARNESS_GATES = 100;
 
 /**
  * harness 编排面板：项目进度 + 待批闸门。
@@ -41,10 +45,40 @@ export default async function HarnessPage() {
   const userId = session.user.id;
   const tz = await getUserTimezone(userId);
 
-  const [projects, gates] = await Promise.all([
+  const nowMs = Date.now();
+  const freshCutoff = new Date(nowMs - DEVICE_ONLINE_MS);
+  const skewCeiling = new Date(nowMs + HARNESS_REPORT_CLOCK_SKEW_MS);
+  const historicalWhere = {
+    userId,
+    OR: [
+      { reportedAt: null },
+      { reportedAt: { lte: freshCutoff } },
+      { reportedAt: { gt: skewCeiling } }
+    ]
+  };
+
+  const [activeProjectsRaw, historicalProjectsRaw, historicalTotalCount, gatesRaw, pendingCount] = await Promise.all([
     prisma.harnessProject.findMany({
-      where: { userId },
-      include: {
+      where: {
+        userId,
+        reportedAt: { gt: freshCutoff, lte: skewCeiling }
+      },
+      select: {
+        id: true,
+        name: true,
+        repoKey: true,
+        dashboardUrl: true,
+        headSha: true,
+        reportedAt: true,
+        batch: true,
+        status: true,
+        fixRounds: true,
+        autonomyStatus: true,
+        modes: true,
+        completedCount: true,
+        totalCount: true,
+        lastHaltCondition: true,
+        lastHaltDetail: true,
         device: {
           select: {
             id: true,
@@ -54,21 +88,54 @@ export default async function HarnessPage() {
           }
         }
       },
-      orderBy: [{ reportedAt: "desc" }]
+      orderBy: [{ reportedAt: "desc" }],
+      take: MAX_ACTIVE_HARNESS_PROJECTS + 1
     }),
+    prisma.harnessProject.findMany({
+      where: historicalWhere,
+      select: {
+        id: true,
+        name: true,
+        repoKey: true,
+        reportedAt: true,
+        batch: true,
+        status: true,
+        device: {
+          select: {
+            id: true,
+            name: true
+          }
+        }
+      },
+      orderBy: [{ reportedAt: "desc" }],
+      take: MAX_HISTORICAL_HARNESS_PROJECTS + 1
+    }),
+    prisma.harnessProject.count({ where: historicalWhere }),
     prisma.harnessGate.findMany({
       where: { userId, consumedAt: null },
       include: { harnessProject: { select: { name: true, repoKey: true } } },
-      orderBy: [{ decisionAt: "asc" }, { raisedAt: "asc" }]
+      orderBy: [{ decisionAt: "asc" }, { raisedAt: "asc" }],
+      take: MAX_HARNESS_GATES + 1
+    }),
+    prisma.harnessGate.count({
+      where: { userId, consumedAt: null, decisionAction: null }
     })
   ]);
+
+  const activeProjectsTruncated = activeProjectsRaw.length > MAX_ACTIVE_HARNESS_PROJECTS;
+  const activeProjects = activeProjectsTruncated
+    ? activeProjectsRaw.slice(0, MAX_ACTIVE_HARNESS_PROJECTS)
+    : activeProjectsRaw;
+  const historicalProjectsTruncated = historicalProjectsRaw.length > MAX_HISTORICAL_HARNESS_PROJECTS;
+  const historicalProjects = historicalProjectsTruncated
+    ? historicalProjectsRaw.slice(0, MAX_HISTORICAL_HARNESS_PROJECTS)
+    : historicalProjectsRaw;
+  const gatesTruncated = gatesRaw.length > MAX_HARNESS_GATES;
+  const gates = gatesTruncated ? gatesRaw.slice(0, MAX_HARNESS_GATES) : gatesRaw;
 
   const canSign = signingKeyReady();
   const pending = gates.filter((g) => !g.decisionAction);
   const signed = gates.filter((g) => g.decisionAction);
-  const nowMs = Date.now();
-  const activeProjects = projects.filter((project) => isFreshHarnessProjectReport(project.reportedAt, nowMs));
-  const historicalProjects = projects.filter((project) => !isFreshHarnessProjectReport(project.reportedAt, nowMs));
   const harnessLabels: HarnessHealthLabels = {
     idle: t("syncHealth.status.idle"),
     success: t("syncHealth.status.success"),
@@ -81,6 +148,7 @@ export default async function HarnessPage() {
   return (
     <div className="mt-3 flex flex-col gap-5">
       <AutoRefresh intervalMs={30000} />
+      <PendingGatesSync count={pendingCount} />
 
       {!canSign ? (
         <Card extra="!p-4 border border-amber-300 dark:border-amber-500/40">
@@ -95,8 +163,8 @@ export default async function HarnessPage() {
       <section>
         <h2 className="mb-2 flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-gray-600 dark:text-white">
           <MdGavel className="h-5 w-5" /> {t("pendingGates")}
-          {pending.length > 0 ? (
-            <span className="rounded-full bg-red-500 px-2 py-0.5 text-xs text-white">{pending.length}</span>
+          {pendingCount > 0 ? (
+            <span className="rounded-full bg-red-500 px-2 py-0.5 text-xs text-white">{pendingCount}</span>
           ) : null}
         </h2>
 
@@ -156,6 +224,11 @@ export default async function HarnessPage() {
                 )}
               </Card>
             ))}
+            {gatesTruncated ? (
+              <p className="text-xs text-gray-500 dark:text-gray-400">
+                {t("gatesTruncated", { count: MAX_HARNESS_GATES })}
+              </p>
+            ) : null}
           </div>
         )}
       </section>
@@ -166,7 +239,7 @@ export default async function HarnessPage() {
           <MdAccountTree className="h-5 w-5" /> {t("projects")}
         </h2>
 
-        {projects.length === 0 ? (
+        {activeProjects.length === 0 && historicalTotalCount === 0 ? (
           <Card extra="!p-5">
             <p className="text-sm text-gray-600 dark:text-gray-300">{t("noProjects")}</p>
           </Card>
@@ -175,7 +248,8 @@ export default async function HarnessPage() {
             <p className="text-sm text-gray-600 dark:text-gray-300">{t("noActiveProjects")}</p>
           </Card>
         ) : (
-          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <>
+            <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {activeProjects.map((p) => {
               const pct = p.totalCount > 0 ? Math.round((p.completedCount / p.totalCount) * 100) : 0;
               const idx = PHASES.indexOf(p.status ?? "");
@@ -273,15 +347,29 @@ export default async function HarnessPage() {
                 </Card>
               );
             })}
-          </div>
+            </div>
+            {activeProjectsTruncated ? (
+              <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
+                {t("activeProjectsTruncated", { count: MAX_ACTIVE_HARNESS_PROJECTS })}
+              </p>
+            ) : null}
+          </>
         )}
 
-        {historicalProjects.length > 0 ? (
+        {historicalTotalCount > 0 ? (
           <details className="mt-4 border-y border-gray-200 py-3 dark:border-white/10">
             <summary className="cursor-pointer text-sm font-medium text-gray-600 marker:text-brand-500 dark:text-gray-300">
-              {t("historicalProjects", { count: historicalProjects.length })}
+              {t("historicalProjects", { count: historicalTotalCount })}
             </summary>
             <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">{t("historicalProjectsHint")}</p>
+            {historicalProjectsTruncated ? (
+              <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                {t("historicalProjectsTruncated", {
+                  shown: MAX_HISTORICAL_HARNESS_PROJECTS,
+                  total: historicalTotalCount
+                })}
+              </p>
+            ) : null}
             <div className="mt-3 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
               {historicalProjects.map((p) => (
                 <Card key={p.id} extra="!p-4 border border-gray-200 dark:border-white/10">

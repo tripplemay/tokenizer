@@ -1,24 +1,24 @@
 "use client";
 
-import { useEffect, useTransition } from "react";
+import { useEffect, useRef, useTransition } from "react";
 import { useRouter } from "next/navigation";
 
 // The dashboard is a fully server-rendered snapshot with no client data layer,
 // so without this it never updates until the user reloads. `router.refresh()`
 // re-runs the server components in place (preserving client UI state like the
-// chart bar/line toggle); the server-side `unstable_cache` (revalidate: 30s)
-// keeps repeated refreshes from hammering the database.
+// chart bar/line toggle).
 const DEFAULT_INTERVAL_MS = 30_000;
 
 /**
  * Headless component: periodically re-fetches the current route's server
  * components. Only refreshes while the tab is visible — a backgrounded tab
- * stops polling entirely and does one catch-up refresh when it becomes visible
- * again, so we don't burn requests re-rendering a page nobody is looking at.
+ * stops polling entirely and applies an `intervalMs` cooldown when it becomes
+ * visible again so rapid tab switches don't trigger redundant refreshes.
  */
 export function AutoRefresh({ intervalMs = DEFAULT_INTERVAL_MS }: { intervalMs?: number }) {
   const router = useRouter();
   const [refreshing, startTransition] = useTransition();
+  const lastRefreshAtRef = useRef<number>(Date.now());
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout> | null = null;
@@ -33,23 +33,31 @@ export function AutoRefresh({ intervalMs = DEFAULT_INTERVAL_MS }: { intervalMs?:
     const refresh = () => {
       timer = null;
       if (document.visibilityState !== "visible" || refreshing) return;
+      lastRefreshAtRef.current = Date.now();
       startTransition(() => router.refresh());
     };
 
-    const schedule = () => {
-      if (timer === null && !refreshing) timer = setTimeout(refresh, intervalMs);
+    const scheduleAfter = (delayMs: number) => {
+      if (timer === null && !refreshing) {
+        timer = setTimeout(refresh, Math.max(0, delayMs));
+      }
     };
 
     const onVisibilityChange = () => {
       if (document.visibilityState === "visible") {
-        refresh(); // catch up on whatever changed while hidden
+        const elapsed = Date.now() - lastRefreshAtRef.current;
+        if (elapsed >= intervalMs) {
+          refresh(); // catch up on whatever changed while hidden
+        } else {
+          scheduleAfter(intervalMs - elapsed);
+        }
       } else {
         stop();
       }
     };
 
     document.addEventListener("visibilitychange", onVisibilityChange);
-    if (document.visibilityState === "visible") schedule();
+    if (document.visibilityState === "visible") scheduleAfter(intervalMs);
 
     return () => {
       document.removeEventListener("visibilitychange", onVisibilityChange);

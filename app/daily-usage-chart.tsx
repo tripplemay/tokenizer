@@ -1,5 +1,6 @@
 "use client";
 
+import { memo, useMemo } from "react";
 import { useTranslations } from "next-intl";
 import BarChart from "@/components/charts/BarChart";
 import LineChart from "@/components/charts/LineChart";
@@ -38,108 +39,137 @@ function labelForTs(ts: number, granularity: Granularity): string {
   return granularity === "hour" ? `${iso.slice(0, 10)} ${iso.slice(11, 16)}` : iso.slice(0, 10);
 }
 
-export function DailyUsageChart({ data, granularity }: { data: DailyRow[]; granularity?: Granularity }) {
-  const t = useTranslations("chart");
-  const [chartType, setChartType] = useChartType("daily-usage");
-  const visuals = chartTypeVisuals(chartType);
+function sameUsageRows(prev: DailyRow[], next: DailyRow[]): boolean {
+  if (prev === next) return true;
+  if (prev.length !== next.length) return false;
+  for (let i = 0; i < prev.length; i += 1) {
+    const a = prev[i];
+    const b = next[i];
+    if (
+      a.date !== b.date ||
+      a.inputTokens !== b.inputTokens ||
+      a.outputTokens !== b.outputTokens ||
+      a.cachedInputTokens !== b.cachedInputTokens ||
+      a.billableTokens !== b.billableTokens
+    ) {
+      return false;
+    }
+  }
+  return true;
+}
 
-  const toX = (d: DailyRow) => (granularity ? bucketToTs(d.date, granularity) : d.date);
-  const series = [
-    { name: t("input"), data: data.map((d) => ({ x: toX(d), y: d.inputTokens })) },
-    { name: t("output"), data: data.map((d) => ({ x: toX(d), y: d.outputTokens })) }
-  ];
+export const DailyUsageChart = memo(
+  function DailyUsageChart({ data, granularity }: { data: DailyRow[]; granularity?: Granularity }) {
+    const t = useTranslations("chart");
+    const inputLabel = t("input");
+    const outputLabel = t("output");
+    const [chartType, setChartType] = useChartType("daily-usage");
+    const visuals = chartTypeVisuals(chartType);
 
-  function tooltipHtml(date: string, input: number, output: number): string {
-    return `
+    const series = useMemo(() => {
+      const toX = (d: DailyRow) => (granularity ? bucketToTs(d.date, granularity) : d.date);
+      return [
+        { name: inputLabel, data: data.map((d) => ({ x: toX(d), y: d.inputTokens })) },
+        { name: outputLabel, data: data.map((d) => ({ x: toX(d), y: d.outputTokens })) }
+      ];
+    }, [data, granularity, inputLabel, outputLabel]);
+
+    const options = useMemo(() => {
+      function tooltipHtml(date: string, input: number, output: number): string {
+        return `
       <div class="duc-tooltip">
         <div class="duc-tooltip-title">${escapeHtml(date)}</div>
         <div class="duc-tooltip-row">
           <span class="duc-tooltip-label">
-            <span class="duc-tooltip-dot" style="background:${escapeHtml(INPUT_COLOR)}"></span>${escapeHtml(t("input"))}
+            <span class="duc-tooltip-dot" style="background:${escapeHtml(INPUT_COLOR)}"></span>${escapeHtml(inputLabel)}
           </span>
           <span class="duc-tooltip-value">${escapeHtml(formatTokens(input))}</span>
         </div>
         <div class="duc-tooltip-row">
           <span class="duc-tooltip-label">
-            <span class="duc-tooltip-dot" style="background:${escapeHtml(OUTPUT_COLOR)}"></span>${escapeHtml(t("output"))}
+            <span class="duc-tooltip-dot" style="background:${escapeHtml(OUTPUT_COLOR)}"></span>${escapeHtml(outputLabel)}
           </span>
           <span class="duc-tooltip-value">${escapeHtml(formatTokens(output))}</span>
         </div>
       </div>
     `;
-  }
-
-  const options = {
-    chart: {
-      type: visuals.apexType,
-      toolbar: { show: false },
-      zoom: { enabled: false },
-      fontFamily: "DM Sans, sans-serif",
-      stacked: visuals.stacked
-    },
-    legend: { show: true, position: "top" as const, horizontalAlign: "right" as const, labels: { colors: "#A3AED0" } },
-    dataLabels: { enabled: false },
-    stroke: visuals.stroke,
-    colors: [INPUT_COLOR, OUTPUT_COLOR],
-    fill: visuals.fill,
-    ...(visuals.plotOptions ? { plotOptions: visuals.plotOptions } : {}),
-    xaxis: {
-      type: "datetime" as const,
-      labels: { style: { colors: "#A3AED0", fontSize: "12px", fontWeight: "500" } },
-      axisBorder: { show: false },
-      axisTicks: { show: false }
-    },
-    // Dual Y axes: Input on the left (huge values once cache reuse is included),
-    // Output on the right (smaller scale). Each gets its own range so neither
-    // series collapses against the other.
-    yaxis: [
-      {
-        labels: {
-          style: { colors: INPUT_COLOR, fontSize: "12px", fontWeight: "500" },
-          formatter: (val: number) => formatTokens(val)
-        },
-        title: { text: t("input"), style: { color: INPUT_COLOR, fontWeight: "600" } },
-        axisBorder: { show: false },
-        axisTicks: { show: false }
-      },
-      {
-        opposite: true,
-        labels: {
-          style: { colors: OUTPUT_COLOR, fontSize: "12px", fontWeight: "500" },
-          formatter: (val: number) => formatTokens(val)
-        },
-        title: { text: t("output"), style: { color: OUTPUT_COLOR, fontWeight: "600" } },
-        axisBorder: { show: false },
-        axisTicks: { show: false }
       }
-    ],
-    grid: { borderColor: "#E0E5F2", strokeDashArray: 5 },
-    tooltip: {
-      enabled: true,
-      shared: true,
-      intersect: false,
-      custom: ({ series: s, dataPointIndex, w }: { series: number[][]; dataPointIndex: number; w: { globals: { seriesX: number[][] } } }) => {
-        const xRaw = w.globals.seriesX?.[0]?.[dataPointIndex];
-        const date = xRaw ? (granularity ? labelForTs(Number(xRaw), granularity) : new Date(xRaw).toISOString().slice(0, 10)) : "";
-        const input = Number(s[0]?.[dataPointIndex] ?? 0);
-        const output = Number(s[1]?.[dataPointIndex] ?? 0);
-        return tooltipHtml(date, input, output);
-      }
-    }
-  };
 
-  return (
-    <div className="flex h-full flex-col">
-      <div className="mb-1 flex justify-end">
-        <ChartTypeToggle value={chartType} onChange={setChartType} />
+      return {
+        chart: {
+          type: visuals.apexType,
+          toolbar: { show: false },
+          zoom: { enabled: false },
+          fontFamily: "DM Sans, sans-serif",
+          stacked: visuals.stacked,
+          animations: { dynamicAnimation: { enabled: false } }
+        },
+        legend: { show: true, position: "top" as const, horizontalAlign: "right" as const, labels: { colors: "#A3AED0" } },
+        dataLabels: { enabled: false },
+        stroke: visuals.stroke,
+        colors: [INPUT_COLOR, OUTPUT_COLOR],
+        fill: visuals.fill,
+        ...(visuals.plotOptions ? { plotOptions: visuals.plotOptions } : {}),
+        xaxis: {
+          type: "datetime" as const,
+          labels: { style: { colors: "#A3AED0", fontSize: "12px", fontWeight: "500" } },
+          axisBorder: { show: false },
+          axisTicks: { show: false }
+        },
+        // Dual Y axes: Input on the left (huge values once cache reuse is included),
+        // Output on the right (smaller scale). Each gets its own range so neither
+        // series collapses against the other.
+        yaxis: [
+          {
+            labels: {
+              style: { colors: INPUT_COLOR, fontSize: "12px", fontWeight: "500" },
+              formatter: (val: number) => formatTokens(val)
+            },
+            title: { text: inputLabel, style: { color: INPUT_COLOR, fontWeight: "600" } },
+            axisBorder: { show: false },
+            axisTicks: { show: false }
+          },
+          {
+            opposite: true,
+            labels: {
+              style: { colors: OUTPUT_COLOR, fontSize: "12px", fontWeight: "500" },
+              formatter: (val: number) => formatTokens(val)
+            },
+            title: { text: outputLabel, style: { color: OUTPUT_COLOR, fontWeight: "600" } },
+            axisBorder: { show: false },
+            axisTicks: { show: false }
+          }
+        ],
+        grid: { borderColor: "#E0E5F2", strokeDashArray: 5 },
+        tooltip: {
+          enabled: true,
+          shared: true,
+          intersect: false,
+          custom: ({ series: s, dataPointIndex, w }: { series: number[][]; dataPointIndex: number; w: { globals: { seriesX: number[][] } } }) => {
+            const xRaw = w.globals.seriesX?.[0]?.[dataPointIndex];
+            const date = xRaw ? (granularity ? labelForTs(Number(xRaw), granularity) : new Date(xRaw).toISOString().slice(0, 10)) : "";
+            const input = Number(s[0]?.[dataPointIndex] ?? 0);
+            const output = Number(s[1]?.[dataPointIndex] ?? 0);
+            return tooltipHtml(date, input, output);
+          }
+        }
+      };
+    }, [visuals, granularity, inputLabel, outputLabel]);
+
+    return (
+      <div className="flex h-full flex-col">
+        <div className="mb-1 flex justify-end">
+          <ChartTypeToggle value={chartType} onChange={setChartType} />
+        </div>
+        <div className="min-h-0 flex-1">
+          {chartType === "bar" ? (
+            <BarChart chartData={series} chartOptions={options} />
+          ) : (
+            <LineChart chartData={series} chartOptions={options} />
+          )}
+        </div>
       </div>
-      <div className="min-h-0 flex-1">
-        {chartType === "bar" ? (
-          <BarChart chartData={series} chartOptions={options} />
-        ) : (
-          <LineChart chartData={series} chartOptions={options} />
-        )}
-      </div>
-    </div>
-  );
-}
+    );
+  },
+  (prev, next) => prev.granularity === next.granularity && sameUsageRows(prev.data, next.data)
+);

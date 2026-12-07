@@ -40,7 +40,7 @@ import { SubscriptionCard } from "./_components/subscription-card";
 import { AutoRefresh } from "./_components/auto-refresh";
 import { ClientStatusBadge } from "./_components/client-status-badge";
 
-const AUTO_REFRESH_INTERVAL_MS = 30_000;
+const AUTO_REFRESH_INTERVAL_MS = 60_000;
 
 export const dynamic = "force-dynamic";
 

@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   signDecision: vi.fn(),
   prisma: {
     harnessGate: {
+      findMany: vi.fn(),
       findFirst: vi.fn(),
       updateMany: vi.fn()
     }
@@ -18,7 +19,9 @@ vi.mock("@/server/harness-sign", () => ({
   signDecision: mocks.signDecision
 }));
 
-import { POST } from "../../app/api/harness/gates/route";
+import { GET, POST } from "../../app/api/harness/gates/route";
+
+const MAX_HARNESS_GATES = 100;
 
 function gate(overrides: Record<string, unknown> = {}) {
   return {
@@ -150,5 +153,60 @@ describe("session gate decision route", () => {
     });
     expect(mocks.signDecision).not.toHaveBeenCalled();
     expect(mocks.prisma.harnessGate.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("session gate list GET route (F-08)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.auth.mockResolvedValue({
+      user: { id: "user-1", email: "owner@example.test", name: "Owner" }
+    });
+  });
+
+  it("bounds findMany to MAX_HARNESS_GATES + 1 and sets truncated only when overflowed", async () => {
+    const makeRow = (index: number) => ({
+      id: `gate-${index}`,
+      gateId: `G-${index}`,
+      kind: "phase_advance",
+      batch: "BL-1",
+      fromStatus: "building",
+      toStatus: "verifying",
+      detail: "detail",
+      evidence: [],
+      raisedAt: new Date("2026-12-07T00:00:00Z"),
+      raisedBy: "machine",
+      decisionAction: null,
+      decisionBy: null,
+      decisionAt: null,
+      decisionNote: null,
+      relayedAt: null,
+      harnessProject: {
+        id: "hp-1",
+        name: "tokenizer",
+        repoKey: "repo",
+        batch: "BL-1",
+        status: "building",
+        deviceId: "dev-1"
+      }
+    });
+
+    mocks.prisma.harnessGate.findMany.mockResolvedValueOnce([makeRow(1), makeRow(2)]);
+    const smallRes = await GET();
+    const smallBody = await smallRes.json();
+    expect(smallRes.status).toBe(200);
+    expect(smallBody.gates).toHaveLength(2);
+    expect(smallBody).not.toHaveProperty("truncated");
+    expect(mocks.prisma.harnessGate.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ take: MAX_HARNESS_GATES + 1 })
+    );
+
+    const overflowRows = Array.from({ length: MAX_HARNESS_GATES + 1 }, (_, i) => makeRow(i));
+    mocks.prisma.harnessGate.findMany.mockResolvedValueOnce(overflowRows);
+    const largeRes = await GET();
+    const largeBody = await largeRes.json();
+    expect(largeRes.status).toBe(200);
+    expect(largeBody.gates).toHaveLength(MAX_HARNESS_GATES);
+    expect(largeBody.truncated).toBe(true);
   });
 });

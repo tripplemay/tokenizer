@@ -234,6 +234,9 @@
       "title": "Daily cost by device",
       "subtitle": "Stacked area — one colour per machine."
     },
+    "paginationPrev": "Previous",
+    "paginationNext": "Next",
+    "paginationSummary": "Page {page} of {totalPages} ({total} devices)",
     "upgrade": {
       "title": "Upgrade all devices",
       "subtitle": "Run this on each device to pull the latest code and restart the agent."
@@ -537,6 +540,9 @@
     "noActiveProjects": "No active project report is available. Historical snapshots are retained below for audit only.",
     "historicalProjects": "Historical reports ({count})",
     "historicalProjectsHint": "These reports belong to older device or repository identities. They are retained for audit and cannot receive new signed intents.",
+    "gatesTruncated": "Showing the first {count} unconsumed gates.",
+    "activeProjectsTruncated": "Showing the {count} most recently reported active projects.",
+    "historicalProjectsTruncated": "Showing the {shown} most recent of {total} historical snapshots.",
     "historicalSnapshot": "Historical snapshot",
     "approve": "Approve",
     "reject": "Reject",

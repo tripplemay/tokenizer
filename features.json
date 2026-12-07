@@ -47,7 +47,7 @@
       "title": "修复 F-08, F-14 & F-07(客户端)：/harness & /devices 有界化、共享时钟、徽章退避同步、timezone 零无效写入、AutoRefresh 冷却/60s 与图表防重绘",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "/harness 拆活跃/历史两路有界查询并去 features、gates 限 100 配合部分索引精确 pendingCount 与 PendingGatesSync；/api/harness/gates 加限；/devices 每页 50 分页；ClientStatusBadge 共享单定时器；PendingGatesBadge 隐藏暂停/AbortController/退避且 /harness 跳过轮询；updateUserTimezoneIfValid compare-and-update 且 TimezoneReporter 同值跳过；AutoRefresh 冷却+分析页 60s/控制面 30s；4 个 ApexChart memoize+禁动态重绘；i18n 与单测全绿。"
     },
     {

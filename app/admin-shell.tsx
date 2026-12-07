@@ -11,9 +11,11 @@ import { TimezoneReporter } from "./_components/timezone-reporter";
 
 export function AdminShell({
   banner,
+  initialTimezone = null,
   children,
 }: {
   banner: React.ReactNode;
+  initialTimezone?: string | null;
   children: React.ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -50,7 +52,7 @@ export function AdminShell({
           </div>
         </main>
       </div>
-      <TimezoneReporter />
+      <TimezoneReporter initialTimezone={initialTimezone} />
     </div>
   );
 }
