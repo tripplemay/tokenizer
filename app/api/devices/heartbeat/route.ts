@@ -9,7 +9,12 @@ import { DeviceInput } from "@/shared/usage";
 import { harnessDiagnosticsFromSnapshot, parseHarnessSyncSnapshot } from "@/shared/harness-health";
 import { compareAgentReleaseVersion, normalizeAgentReleaseVersion } from "@/shared/agent-release-version";
 import { MAX_AGENT_FEATURE_VERSION } from "@/shared/agent-feature-version";
-import { retrySerializableTransaction } from "@/server/serializable-transaction";
+import {
+  SERIALIZABLE_TX_OPTIONS,
+  isSerializationFailure,
+  retrySerializableTransaction,
+  serializationConflictResponse
+} from "@/server/serializable-transaction";
 
 export const dynamic = "force-dynamic";
 
@@ -186,11 +191,12 @@ export async function POST(request: NextRequest) {
             accepted && "agentFeatureVersion" in diag ? featureVersion ?? null : current.agentFeatureVersion
         };
       },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }
+      SERIALIZABLE_TX_OPTIONS
       )
     );
   } catch (error) {
     if (error instanceof DeviceTokenRevokedError) return unauthorized();
+    if (isSerializationFailure(error)) return serializationConflictResponse();
     throw error;
   }
 

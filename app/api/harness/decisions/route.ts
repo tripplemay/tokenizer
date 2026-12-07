@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { authenticateDeviceToken, unauthorized } from "@/server/auth";
 import { withHarnessRelayIdentity, parseHarnessRelayAgentIdentity } from "@/server/harness-relay-identity";
 import { HarnessApiInputError, harnessInputErrorResponse } from "@/server/harness-mode-intent-api";
+import { isSerializationFailure, serializationConflictResponse } from "@/server/serializable-transaction";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +25,7 @@ export async function GET(request: NextRequest) {
     identity = parseHarnessRelayAgentIdentity(request);
   } catch (error) {
     if (error instanceof HarnessApiInputError) return harnessInputErrorResponse(error);
+    if (isSerializationFailure(error)) return serializationConflictResponse();
     throw error;
   }
 
@@ -69,6 +71,7 @@ export async function GET(request: NextRequest) {
     return Response.json(result);
   } catch (error) {
     if (error instanceof HarnessApiInputError) return harnessInputErrorResponse(error);
+    if (isSerializationFailure(error)) return serializationConflictResponse();
     throw error;
   }
 }

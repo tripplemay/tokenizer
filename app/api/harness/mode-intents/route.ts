@@ -15,6 +15,12 @@ import {
 } from "@/server/harness-mode-intent-api";
 import { signHarnessPayload } from "@/server/harness-sign";
 import {
+  SERIALIZABLE_TX_OPTIONS,
+  isSerializationFailure,
+  retrySerializableTransaction,
+  serializationConflictResponse
+} from "@/server/serializable-transaction";
+import {
   HarnessModeIntentValidationError,
   normalizeHarnessModeIntentPayload,
   requiresHarnessToolCatalog,
@@ -212,32 +218,40 @@ export async function POST(request: Request) {
     );
   }
 
-  const created = await prisma.$transaction(
-    async (tx) => {
-      await tx.harnessModeIntent.updateMany({
-        where: {
-          harnessProjectId: project.id,
-          userId: session.user.id,
-          status: { in: [...HARNESS_MODE_INTENT_ACTIVE_STATUSES] }
+  let created;
+  try {
+    created = await retrySerializableTransaction(() =>
+      prisma.$transaction(
+        async (tx) => {
+          await tx.harnessModeIntent.updateMany({
+            where: {
+              harnessProjectId: project.id,
+              userId: session.user.id,
+              status: { in: [...HARNESS_MODE_INTENT_ACTIVE_STATUSES] }
+            },
+            data: { status: "superseded" }
+          });
+          return tx.harnessModeIntent.create({
+            data: {
+              userId: session.user.id,
+              harnessProjectId: project.id,
+              intentId: payload.intent_id,
+              payload: payload as Prisma.InputJsonValue,
+              signature,
+              status: "issued",
+              issuedBy: payload.issued_by,
+              issuedAt: new Date(payload.issued_at),
+              intentExpiresAt: new Date(payload.intent_expires_at)
+            }
+          });
         },
-        data: { status: "superseded" }
-      });
-      return tx.harnessModeIntent.create({
-        data: {
-          userId: session.user.id,
-          harnessProjectId: project.id,
-          intentId: payload.intent_id,
-          payload: payload as Prisma.InputJsonValue,
-          signature,
-          status: "issued",
-          issuedBy: payload.issued_by,
-          issuedAt: new Date(payload.issued_at),
-          intentExpiresAt: new Date(payload.intent_expires_at)
-        }
-      });
-    },
-    { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }
-  );
+        SERIALIZABLE_TX_OPTIONS
+      )
+    );
+  } catch (error) {
+    if (isSerializationFailure(error)) return serializationConflictResponse();
+    throw error;
+  }
 
   return Response.json({ intent: serializeIntent(created) }, { status: 201 });
 }

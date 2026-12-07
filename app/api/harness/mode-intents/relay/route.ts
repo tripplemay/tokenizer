@@ -1,6 +1,7 @@
 import { NextRequest } from "next/server";
 import { authenticateDeviceToken, unauthorized } from "@/server/auth";
 import { withHarnessRelayIdentity, parseHarnessRelayAgentIdentity } from "@/server/harness-relay-identity";
+import { isSerializationFailure, serializationConflictResponse } from "@/server/serializable-transaction";
 import {
   HARNESS_API_MAX_BYTES,
   HARNESS_MODE_INTENT_ACTIVE_STATUSES,
@@ -23,6 +24,7 @@ export async function GET(request: NextRequest) {
     identity = parseHarnessRelayAgentIdentity(request);
   } catch (error) {
     if (error instanceof HarnessApiInputError) return harnessInputErrorResponse(error);
+    if (isSerializationFailure(error)) return serializationConflictResponse();
     throw error;
   }
 
@@ -76,6 +78,7 @@ export async function GET(request: NextRequest) {
     return Response.json(result);
   } catch (error) {
     if (error instanceof HarnessApiInputError) return harnessInputErrorResponse(error);
+    if (isSerializationFailure(error)) return serializationConflictResponse();
     throw error;
   }
 }
@@ -89,6 +92,7 @@ export async function POST(request: NextRequest) {
     identity = parseHarnessRelayAgentIdentity(request);
   } catch (error) {
     if (error instanceof HarnessApiInputError) return harnessInputErrorResponse(error);
+    if (isSerializationFailure(error)) return serializationConflictResponse();
     throw error;
   }
 
@@ -97,6 +101,7 @@ export async function POST(request: NextRequest) {
     ack = parseRelayModeIntentAck(await readBoundedJson(request, HARNESS_API_MAX_BYTES));
   } catch (error) {
     if (error instanceof HarnessApiInputError) return harnessInputErrorResponse(error);
+    if (isSerializationFailure(error)) return serializationConflictResponse();
     throw error;
   }
 
@@ -166,6 +171,7 @@ export async function POST(request: NextRequest) {
     return Response.json(result.body, { status: result.status });
   } catch (error) {
     if (error instanceof HarnessApiInputError) return harnessInputErrorResponse(error);
+    if (isSerializationFailure(error)) return serializationConflictResponse();
     throw error;
   }
 }

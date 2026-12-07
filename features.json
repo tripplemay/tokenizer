@@ -39,7 +39,7 @@
       "title": "修复 B-22：Serializable 事务指数退避抖动、mode-intents 重试与耗尽 503 映射",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "retrySerializableTransaction 提升至 MAX_SERIALIZABLE_ATTEMPTS=6 并执行 full-jitter 指数退避，导出 SERIALIZABLE_TX_OPTIONS(maxWait:5000,timeout:15000) 与 serializationConflictResponse(503+Retry-After:1)；POST /api/harness/mode-intents 套重试且全部 6 条 Serializable 路由统一超时配置与 503 耗尽响应；新增 serializable-transaction.test.ts 与更新路由单测全绿。"
     },
     {

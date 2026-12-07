@@ -1,6 +1,6 @@
 import { Prisma } from "@prisma/client";
 import { prisma } from "@/server/db";
-import { retrySerializableTransaction } from "@/server/serializable-transaction";
+import { SERIALIZABLE_TX_OPTIONS, retrySerializableTransaction } from "@/server/serializable-transaction";
 import {
   MAX_AGENT_FEATURE_VERSION,
   MIN_HARNESS_REPORTER_IDENTITY_AGENT_FEATURE_VERSION
@@ -182,7 +182,7 @@ export async function withHarnessRelayIdentity<T>(
         const outcome = await operation({ tx, now: new Date() });
         return { outcome, persistedIdentity };
       },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }
+      SERIALIZABLE_TX_OPTIONS
     )
   ).then((result) => {
     if (result.persistedIdentity) revalidateAgentUpdateCache();

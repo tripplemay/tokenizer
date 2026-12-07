@@ -490,4 +490,27 @@ describe("session mode intent route", () => {
     expect(response.status).toBe(409);
     expect(mocks.prisma.harnessModeIntent.updateMany).not.toHaveBeenCalled();
   });
+
+  it("retries transient P2034 on POST and returns 201", async () => {
+    mocks.prisma.$transaction
+      .mockRejectedValueOnce(Object.assign(new Error("serialization failure"), { code: "P2034" }))
+      .mockImplementationOnce(async (callback: (tx: typeof mocks.tx) => unknown) => callback(mocks.tx));
+
+    const response = await POST(issueRequest());
+    expect(response.status).toBe(201);
+    expect(mocks.prisma.$transaction).toHaveBeenCalledTimes(2);
+  });
+
+  it("maps exhausted P2034 on POST to HTTP 503 with Retry-After instead of unhandled 500", async () => {
+    mocks.prisma.$transaction.mockRejectedValue(Object.assign(new Error("serialization failure"), { code: "P2034" }));
+
+    const response = await POST(issueRequest());
+    expect(response.status).toBe(503);
+    expect(response.headers.get("Retry-After")).toBe("1");
+    expect(await response.json()).toEqual({
+      error: "concurrent state update; please retry",
+      code: "serialization_conflict"
+    });
+    expect(mocks.prisma.$transaction).toHaveBeenCalledTimes(6);
+  });
 });

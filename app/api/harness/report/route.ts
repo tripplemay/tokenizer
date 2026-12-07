@@ -23,7 +23,12 @@ import {
   MIN_HARNESS_REPORTER_IDENTITY_AGENT_FEATURE_VERSION
 } from "@/shared/agent-feature-version";
 import { normalizeHarnessRepoKey } from "@/shared/harness-mode-intent";
-import { retrySerializableTransaction } from "@/server/serializable-transaction";
+import {
+  SERIALIZABLE_TX_OPTIONS,
+  isSerializationFailure,
+  retrySerializableTransaction,
+  serializationConflictResponse
+} from "@/server/serializable-transaction";
 import { notifyPendingGate } from "@/server/harness-gate-notify";
 import { revalidateAgentUpdateCache } from "@/server/agent-version";
 
@@ -938,11 +943,12 @@ export async function POST(request: NextRequest) {
 
         return { projectId: project.id, devicePromoted };
       },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }
+      SERIALIZABLE_TX_OPTIONS
       )
     );
   } catch (error) {
     if (error instanceof HarnessApiInputError) return harnessInputErrorResponse(error);
+    if (isSerializationFailure(error)) return serializationConflictResponse();
     throw error;
   }
 
