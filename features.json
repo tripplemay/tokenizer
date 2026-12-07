@@ -7,7 +7,7 @@
       "title": "零锁表 CONCURRENTLY 索引治理与表达式统计迁移（B-18, B-15, B-16, B-17, B-13, F-08）",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "prisma/schema.prisma 与 17 个顺序迁移（20261207100001..17）严格遵循每条 CONCURRENTLY 单语句独占一文件、先建 7 个新索引再删 9 个冗余/旧索引、最后建两项 CREATE STATISTICS + ANALYZE；新增 tests/server/migration-concurrently.test.ts 校验通过且 npx prisma validate 与 npm run verify 退出 0。"
     },
     {

@@ -218,18 +218,15 @@ model UsageEvent {
   device  Device   @relation(fields: [deviceId], references: [id], onDelete: Cascade)
 
   @@unique([deviceId, source, sourceEventId])
-  @@index([userId])
-  @@index([userId, occurredAt])
-  @@index([occurredAt])
   @@index([deviceId, occurredAt])
   @@index([source])
   @@index([model])
-  @@index([repoKey])
   @@index([projectId, occurredAt])
-  @@index([occurredAt, model])
-  @@index([occurredAt, source])
-  @@index([occurredAt, deviceId])
-  @@index([occurredAt, projectId])
+  @@index([userId, occurredAt(sort: Desc), id(sort: Desc)], map: "UsageEvent_userId_occurredAt_id_desc_idx")
+  @@index([userId, model, occurredAt(sort: Desc)], map: "UsageEvent_userId_model_occurredAt_idx")
+  @@index([userId, repoKey, occurredAt(sort: Desc)], map: "UsageEvent_userId_repoKey_occurredAt_idx")
+  // Partial index "UsageEvent_userId_fallbackFromModel_occurredAt_idx" (WHERE "fallbackFromModel" IS NOT NULL)
+  // and extended stats "UsageEvent_occurredAt_hour_stats" / "UsageEvent_occurredAt_15m_stats" are managed in SQL migrations.
 }
 
 model QuotaSnapshot {
@@ -250,7 +247,6 @@ model QuotaSnapshot {
   user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
   device Device? @relation(fields: [capturedBy], references: [id], onDelete: SetNull)
 
-  @@index([userId, provider, windowKey, capturedAt])
   @@index([userId, provider, accountKey, windowKey, capturedAt], map: "QuotaSnapshot_user_provider_account_window_captured_idx")
 }
 
@@ -350,6 +346,7 @@ model HarnessProject {
   @@unique([deviceId, repoKey])
   @@index([userId])
   @@index([reportedAt])
+  @@index([userId, reportedAt(sort: Desc)], map: "HarnessProject_userId_reportedAt_desc_idx")
 }
 
 /// 状态流转事件表：report 入库事务内 diff 新旧 status/batch 追加（BL-TRANSITION-LOG）。
@@ -460,6 +457,9 @@ model HarnessGate {
   @@index([userId])
   @@index([decisionAt])
   @@index([consumedAt])
+  // Partial indexes "HarnessGate_userId_unconsumed_order_idx" (WHERE "consumedAt" IS NULL)
+  // and "HarnessGate_userId_pending_idx" (WHERE "consumedAt" IS NULL AND "decisionAction" IS NULL)
+  // are managed in SQL migrations.
 }
 
 model HarnessModeIntent {
