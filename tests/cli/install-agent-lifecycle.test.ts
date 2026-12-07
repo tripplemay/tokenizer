@@ -72,7 +72,7 @@ function lifecycleFunctionSource(): string {
 }
 
 describe("POSIX installer Agent lifecycle", () => {
-  it("stops this install's wrapper and child without touching another install", async () => {
+  it.skipIf(process.platform === "win32")("stops this install's wrapper and child without touching another install", async () => {
     const home = mkdtempSync(join(tmpdir(), "tokenizer-install-home-"));
     const ownChild = startNamedProcess(join(home, ".tokenizer", "app", "src", "cli", "index.ts"));
     const ownWrapper = startNamedProcess(join(home, ".local", "bin", "tokenizer"));
@@ -134,7 +134,7 @@ echo "after-stop-ok"
   });
 
   it("uses directory-scoped matching instead of broad tokenizer-agent process search", () => {
-    const source = readFileSync("public/install.sh", "utf8");
+    const source = readFileSync("public/install.sh", "utf8").replace(/\r\n/g, "\n");
     expect(source).toContain("stop_existing_service\nstop_existing_agents");
     expect(source).toContain('"$BIN_DIR/tokenizer" uninstall-service');
     expect(source).toContain("ps -axww -o pid= -o command=");

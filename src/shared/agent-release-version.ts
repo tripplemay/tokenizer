@@ -4,8 +4,24 @@ import agentReleasesManifest from "./agent-releases.json";
 // Harness framework releases. A release is what an operator can upgrade to;
 // a capability level is only a compatibility threshold; the framework has its
 // own lifecycle and release ledger.
-export type AgentRelease = (typeof agentReleasesManifest.releases)[number];
+export type AgentRelease = {
+  readonly version: string;
+  readonly released_on: string;
+  readonly agent_feature_version: number;
+  readonly commit?: string;
+  readonly highlights: {
+    readonly "zh-CN": readonly string[];
+    readonly en: readonly string[];
+  };
+};
 export type AgentReleaseStandingKind = "latest" | "behind" | "ahead" | "unknown";
+export type AgentReleasePin = {
+  version: string;
+  tag: string;
+  commit: string | null;
+};
+
+export const COMMIT_SHA_RE = /^[0-9a-f]{40}$/i;
 
 export type AgentReleaseStanding = {
   kind: AgentReleaseStandingKind;
@@ -16,7 +32,7 @@ export type AgentReleaseStanding = {
   latest: string;
 };
 
-export const AGENT_RELEASES = Object.freeze([...agentReleasesManifest.releases]);
+export const AGENT_RELEASES = Object.freeze([...(agentReleasesManifest.releases as readonly AgentRelease[])]);
 export const AGENT_RELEASE_VERSIONS = Object.freeze(AGENT_RELEASES.map((release) => release.version));
 
 const latestRelease = AGENT_RELEASES[AGENT_RELEASES.length - 1];
@@ -88,4 +104,22 @@ export function latestAgentReleaseHighlights(locale: string): readonly string[] 
   return locale === "zh-CN"
     ? LATEST_AGENT_RELEASE.highlights["zh-CN"]
     : LATEST_AGENT_RELEASE.highlights.en;
+}
+
+export function normalizeCommitSha(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim().toLowerCase();
+  return COMMIT_SHA_RE.test(trimmed) ? trimmed : null;
+}
+
+export function agentReleaseTag(version: string): string {
+  return `agent/v${version}`;
+}
+
+export function getAgentReleasePin(release: AgentRelease = LATEST_AGENT_RELEASE): AgentReleasePin {
+  return {
+    version: release.version,
+    tag: agentReleaseTag(release.version),
+    commit: normalizeCommitSha(release.commit)
+  };
 }

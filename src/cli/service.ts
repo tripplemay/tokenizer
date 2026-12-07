@@ -1,9 +1,18 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, writeFileSync, rmSync, appendFileSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync, rmSync, appendFileSync, readFileSync, lstatSync, readlinkSync, unlinkSync } from "node:fs";
 import { homedir, platform, release } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
+import { stdin as input, stdout as output } from "node:process";
+import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
-import { installWindowsService, uninstallWindowsService, windowsServiceStatus } from "@/cli/service-windows";
+import {
+  installWindowsService,
+  removeWindowsUserPathEntry,
+  stopWindowsAgentProcesses,
+  uninstallWindowsService,
+  windowsServiceStatus
+} from "@/cli/service-windows";
+import { uninstallCursorHook } from "@/cli/cursor-hook";
 import { buildCronInstall, buildCronUninstall } from "@/cli/service-cron";
 
 // The repo root this agent is running out of (~/.tokenizer/app for a normal
@@ -203,4 +212,145 @@ export function serviceStatus() {
   }
   try { if (readFileSync(join(homedir(), ".tokenizer", "crontab.tmp"), "utf8")) lines.push("cron fallback configured"); } catch {}
   return lines.join("\n") || "No tokenizer service detected";
+}
+
+function stopPosixAgentFromLock(lockPath: string): void {
+  let pid: number | null = null;
+  try {
+    const parsed = JSON.parse(readFileSync(lockPath, "utf8")) as { pid?: unknown };
+    if (typeof parsed.pid === "number" && Number.isSafeInteger(parsed.pid) && parsed.pid > 0 && parsed.pid !== process.pid) {
+      pid = parsed.pid;
+    }
+  } catch {
+    return;
+  }
+  if (!pid) return;
+  try {
+    process.kill(pid, "SIGTERM");
+  } catch {
+    return;
+  }
+  for (let i = 0; i < 10; i += 1) {
+    try {
+      process.kill(pid, 0);
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+    } catch {
+      return;
+    }
+  }
+}
+
+export type PurgeOptions = {
+  homeDir?: string;
+  platformName?: NodeJS.Platform;
+  isTTY?: boolean;
+  yes?: boolean;
+  uninstallServiceFn?: () => string;
+  uninstallCursorHookFn?: (opts?: { homeDir?: string }) => { removed: number };
+  removeWindowsPathFn?: (binDir: string) => boolean;
+};
+
+export async function purgeInstallation(options?: PurgeOptions): Promise<string> {
+  const homeDir = resolve(options?.homeDir ?? homedir());
+  const plat = options?.platformName ?? platform();
+  const isTTY = options?.isTTY ?? Boolean(input.isTTY && output.isTTY);
+
+  if (!options?.yes) {
+    if (!isTTY) {
+      throw new Error(`Refusing to purge ${join(homeDir, ".tokenizer")} without confirmation in a non-interactive shell; pass --yes to confirm.`);
+    }
+    const rl = createInterface({ input, output });
+    try {
+      const answer = (
+        await rl.question(`This will permanently delete ${join(homeDir, ".tokenizer")} (credentials, queue, state, and install). Continue? [y/N]: `)
+      ).trim().toLowerCase();
+      if (answer !== "y" && answer !== "yes") {
+        return "Purge cancelled.";
+      }
+    } finally {
+      rl.close();
+    }
+  }
+
+  const tokenizerDir = join(homeDir, ".tokenizer");
+  const messages: string[] = [];
+
+  if (plat === "win32") {
+    stopWindowsAgentProcesses(tokenizerDir);
+  } else {
+    stopPosixAgentFromLock(join(tokenizerDir, "agent.lock"));
+  }
+
+  const serviceOut = (options?.uninstallServiceFn ?? uninstallService)();
+  if (serviceOut) messages.push(serviceOut);
+
+  if (plat === "linux") {
+    const unitFile = join(homeDir, ".config", "systemd", "user", "tokenizer-agent.service");
+    if (existsSync(unitFile)) {
+      rmSync(unitFile, { force: true });
+      messages.push(`Removed systemd unit file: ${unitFile}`);
+    }
+  }
+
+  try {
+    const hookResult = (options?.uninstallCursorHookFn ?? uninstallCursorHook)({ homeDir });
+    if (hookResult && hookResult.removed > 0) {
+      messages.push(`Removed ${hookResult.removed} Cursor hook entry`);
+    }
+  } catch {
+    // Cursor hook cleanup is best-effort.
+  }
+
+  if (plat !== "win32") {
+    const symlinkPath = join(homeDir, ".local", "bin", "tokenizer");
+    try {
+      const stat = lstatSync(symlinkPath);
+      if (stat.isSymbolicLink()) {
+        const rawTarget = readlinkSync(symlinkPath);
+        const resolvedTarget = resolve(dirname(symlinkPath), rawTarget);
+        if (resolvedTarget === tokenizerDir || resolvedTarget.startsWith(`${tokenizerDir}${sep}`)) {
+          unlinkSync(symlinkPath);
+          messages.push(`Removed CLI symlink: ${symlinkPath}`);
+        }
+      }
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== "ENOENT") {
+        throw err;
+      }
+    }
+  } else {
+    const removedPath = (options?.removeWindowsPathFn ?? removeWindowsUserPathEntry)(join(tokenizerDir, "bin"));
+    if (removedPath) {
+      messages.push("Removed ~/.tokenizer/bin from Windows user PATH");
+    }
+  }
+
+  try {
+    const cwd = resolve(process.cwd());
+    if (cwd === tokenizerDir || cwd.startsWith(`${tokenizerDir}${sep}`)) {
+      process.chdir(homeDir);
+    }
+  } catch {
+    // Ignore getcwd/chdir errors if current dir was already removed.
+  }
+
+  if (existsSync(tokenizerDir)) {
+    try {
+      rmSync(tokenizerDir, { recursive: true, force: true });
+      messages.push(`Removed data and install directory: ${tokenizerDir}`);
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code;
+      if (code === "EBUSY" || code === "EPERM" || code === "ENOTEMPTY") {
+        messages.push(`Warning: Some files in ${tokenizerDir} are locked (${code}). Close any open terminals inside it and remove manually:`);
+        messages.push(plat === "win32" ? `  Remove-Item -Recurse -Force "${tokenizerDir}"` : `  rm -rf "${tokenizerDir}"`);
+      } else {
+        throw err;
+      }
+    }
+  }
+
+  messages.push(
+    "Note: Local credentials were removed, but the server-side deviceToken stays active until revoked. To revoke old tokens, issue a new enrollment token in the web dashboard and run `install --force-enroll` (or `tokenizer enroll`)."
+  );
+  return messages.join("\n");
 }

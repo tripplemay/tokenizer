@@ -10,7 +10,8 @@ SYNC_MINUTES="${TOKENIZER_SYNC_MINUTES:-15}"
 INSTALL_SERVICE="1"
 YES="0"
 FORCE_ENROLL="0"
-REPO_URL="https://github.com/tripplemay/tokenizer.git"
+TOKENIZER_REF="${TOKENIZER_REF:-}"
+REPO_URL="${TOKENIZER_REPO_URL:-https://github.com/tripplemay/tokenizer.git}"
 INSTALL_DIR="$HOME/.tokenizer/app"
 BIN_DIR="$HOME/.local/bin"
 CREDENTIALS_FILE="$HOME/.tokenizer/credentials.json"
@@ -221,6 +222,74 @@ ensure_node
 ensure_git
 ensure_build_tools
 
+ensure_pinned_checkout() {
+  local base_url="${SERVER_URL%/}"
+  local target_ref="${TOKENIZER_REF:-}"
+  if [ -n "$target_ref" ]; then
+    log "WARN: TOKENIZER_REF is set ($target_ref); skipping release manifest pin check"
+    if [ -d "$INSTALL_DIR/.git" ]; then
+      git -C "$INSTALL_DIR" fetch --prune --force --tags origin
+    else
+      rm -rf "$INSTALL_DIR"
+      git clone "$REPO_URL" "$INSTALL_DIR"
+    fi
+    git -C "$INSTALL_DIR" checkout --force "$target_ref"
+    return 0
+  fi
+
+  local pin_commit=""
+  local pin_version=""
+  local pin_tag=""
+  local manifest_json=""
+  if manifest_json="$(curl -fsSL --connect-timeout 10 --max-time 20 "${base_url}/api/agent/releases" 2>/dev/null)"; then
+    local parsed
+    if parsed="$(printf '%s' "$manifest_json" | node -e '
+      const raw = require("fs").readFileSync(0, "utf8");
+      const data = JSON.parse(raw);
+      const latest = data && typeof data === "object" ? data.latest : null;
+      const commit = latest && typeof latest.commit === "string" ? latest.commit.trim().toLowerCase() : "";
+      const version = latest && typeof latest.version === "string" ? latest.version.trim() : "";
+      const tag = latest && typeof latest.tag === "string" ? latest.tag.trim() : "";
+      if (/^[0-9a-f]{40}$/.test(commit)) {
+        process.stdout.write(`${commit}\t${version}\t${tag}`);
+      }
+    ' 2>/dev/null)"; then
+      pin_commit="${parsed%%	*}"
+      local rest="${parsed#*	}"
+      pin_version="${rest%%	*}"
+      pin_tag="${rest#*	}"
+    fi
+  fi
+
+  if [ -n "$pin_commit" ]; then
+    log "Installing pinned agent release ${pin_version:-unknown} (${pin_tag:-commit}:$pin_commit)"
+    if [ -d "$INSTALL_DIR/.git" ]; then
+      git -C "$INSTALL_DIR" fetch --prune --force --tags origin
+    else
+      rm -rf "$INSTALL_DIR"
+      git clone "$REPO_URL" "$INSTALL_DIR"
+    fi
+    git -C "$INSTALL_DIR" fetch --force origin "$pin_commit" >/dev/null 2>&1 || true
+    git -C "$INSTALL_DIR" checkout --force "$pin_commit"
+    local actual_commit
+    actual_commit="$(git -C "$INSTALL_DIR" rev-parse HEAD | tr '[:upper:]' '[:lower:]')"
+    if [ "$actual_commit" != "$pin_commit" ]; then
+      log "ERROR: Release commit verification failed (expected $pin_commit, got $actual_commit)"
+      exit 1
+    fi
+    return 0
+  fi
+
+  log "WARN: Could not obtain pinned agent release commit from ${base_url}/api/agent/releases; falling back to origin/main"
+  if [ -d "$INSTALL_DIR/.git" ]; then
+    git -C "$INSTALL_DIR" fetch --prune origin
+    git -C "$INSTALL_DIR" checkout --force origin/main
+  else
+    rm -rf "$INSTALL_DIR"
+    git clone "$REPO_URL" "$INSTALL_DIR"
+  fi
+}
+
 log "Installing Tokenizer client to $INSTALL_DIR"
 mkdir -p "$HOME/.tokenizer" "$BIN_DIR"
 # Stop the old service and both of its process layers before replacing the
@@ -228,13 +297,7 @@ mkdir -p "$HOME/.tokenizer" "$BIN_DIR"
 # real Node daemon alive and able to overwrite current diagnostics later.
 stop_existing_service
 stop_existing_agents
-if [ -d "$INSTALL_DIR/.git" ]; then
-  git -C "$INSTALL_DIR" fetch --prune origin
-  git -C "$INSTALL_DIR" checkout --force origin/main
-else
-  rm -rf "$INSTALL_DIR"
-  git clone "$REPO_URL" "$INSTALL_DIR"
-fi
+ensure_pinned_checkout
 
 cd "$INSTALL_DIR"
 npm ci

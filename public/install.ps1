@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Installs the Tokenizer usage-collection client on native Windows.
 
@@ -29,9 +29,10 @@ param(
   [switch] $NoService,
   [switch] $ForceEnroll,
   [switch] $Yes,
-  # Branch to install from. Exists so a change can be tested end-to-end on a
-  # real machine before it is merged and deployed.
-  [string] $Branch = $(if ($env:TOKENIZER_BRANCH) { $env:TOKENIZER_BRANCH } else { "main" })
+  # Branch or Git ref escape hatch to install from. Exists so a change can be
+  # tested end-to-end on a real machine before it is merged and deployed.
+  [string] $Branch = $(if ($env:TOKENIZER_BRANCH) { $env:TOKENIZER_BRANCH } else { "main" }),
+  [string] $Ref    = $env:TOKENIZER_REF
 )
 
 $ErrorActionPreference = "Stop"
@@ -153,15 +154,76 @@ New-Item -ItemType Directory -Force -Path $TokenizerHome, $BinDir, (Join-Path $T
 
 Stop-RunningAgent
 
-if ($Branch -ne "main") { Write-Log "Installing from branch '$Branch'" }
+$UseCustomRef = $PSBoundParameters.ContainsKey("Ref") -or [bool]$env:TOKENIZER_REF -or $PSBoundParameters.ContainsKey("Branch") -or [bool]$env:TOKENIZER_BRANCH
 
-if (Test-Path (Join-Path $InstallDir ".git")) {
-  Invoke-Checked git -C $InstallDir fetch --prune origin
-  Invoke-Checked git -C $InstallDir checkout --force "origin/$Branch"
+if ($UseCustomRef) {
+  $targetRef = if ($Ref) { $Ref } else { "origin/$Branch" }
+  Write-Log "WARN: Custom ref requested ($targetRef); skipping release manifest pin check"
+  if (Test-Path (Join-Path $InstallDir ".git")) {
+    Invoke-Checked git -C $InstallDir fetch --prune --force --tags origin
+    Invoke-Checked git -C $InstallDir checkout --force $targetRef
+  } else {
+    if (Test-Path $InstallDir) { Remove-Item -Recurse -Force $InstallDir }
+    Invoke-Checked git clone $RepoUrl $InstallDir
+    Invoke-Checked git -C $InstallDir checkout --force $targetRef
+  }
 } else {
-  if (Test-Path $InstallDir) { Remove-Item -Recurse -Force $InstallDir }
-  Invoke-Checked git clone $RepoUrl $InstallDir
-  Invoke-Checked git -C $InstallDir checkout --force "origin/$Branch"
+  $manifestUrl = "$($ServerUrl.TrimEnd('/'))/api/agent/releases"
+  $pinCommit = $null
+  $pinVersion = $null
+  $pinTag = $null
+  try {
+    $manifest = Invoke-RestMethod -Uri $manifestUrl -TimeoutSec 20
+    if ($null -ne $manifest -and ($manifest.PSObject.Properties.Match("latest").Count -gt 0) -and $null -ne $manifest.latest) {
+      $latestProp = $manifest.latest
+      if ($latestProp.PSObject.Properties.Match("commit").Count -gt 0 -and $latestProp.commit -is [string]) {
+        $candidate = $latestProp.commit.Trim().ToLowerInvariant()
+        if ($candidate -match "^[0-9a-f]{40}$") {
+          $pinCommit = $candidate
+        }
+      }
+      if ($latestProp.PSObject.Properties.Match("version").Count -gt 0 -and $latestProp.version) {
+        $pinVersion = [string]$latestProp.version
+      }
+      if ($latestProp.PSObject.Properties.Match("tag").Count -gt 0 -and $latestProp.tag) {
+        $pinTag = [string]$latestProp.tag
+      }
+    }
+  } catch {
+    $pinCommit = $null
+  }
+
+  if ($pinCommit) {
+    $displayVer = if ($pinVersion) { $pinVersion } else { "unknown" }
+    $displayTag = if ($pinTag) { $pinTag } else { "commit" }
+    Write-Log "Installing pinned agent release $displayVer (${displayTag}:$pinCommit)"
+    if (Test-Path (Join-Path $InstallDir ".git")) {
+      Invoke-Checked git -C $InstallDir fetch --prune --force --tags origin
+    } else {
+      if (Test-Path $InstallDir) { Remove-Item -Recurse -Force $InstallDir }
+      Invoke-Checked git clone $RepoUrl $InstallDir
+    }
+    try { & git -C $InstallDir fetch --force origin $pinCommit 2>$null | Out-Null } catch { }
+    Invoke-Checked git -C $InstallDir checkout --force $pinCommit
+    $actualCommit = (& git -C $InstallDir rev-parse HEAD)
+    if ($LASTEXITCODE -ne 0) {
+      throw "Failed to verify checked-out HEAD commit after pinned checkout"
+    }
+    $actualNormalized = ([string]$actualCommit).Trim().ToLowerInvariant()
+    if ($actualNormalized -ne $pinCommit) {
+      throw "Release commit verification failed: expected $pinCommit, got $actualNormalized"
+    }
+  } else {
+    Write-Log "WARN: Could not obtain pinned agent release commit from $manifestUrl; falling back to origin/main"
+    if (Test-Path (Join-Path $InstallDir ".git")) {
+      Invoke-Checked git -C $InstallDir fetch --prune origin
+      Invoke-Checked git -C $InstallDir checkout --force "origin/main"
+    } else {
+      if (Test-Path $InstallDir) { Remove-Item -Recurse -Force $InstallDir }
+      Invoke-Checked git clone $RepoUrl $InstallDir
+      Invoke-Checked git -C $InstallDir checkout --force "origin/main"
+    }
+  }
 }
 
 Push-Location $InstallDir

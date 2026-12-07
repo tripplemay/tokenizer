@@ -10,6 +10,7 @@ import {
   LATEST_AGENT_RELEASE,
   agentReleaseStanding,
   compareAgentReleaseVersion,
+  getAgentReleasePin,
   normalizeAgentReleaseVersion,
   parseAgentReleaseVersion
 } from "@/shared/agent-release-version";
@@ -96,5 +97,30 @@ describe("Agent release standing", () => {
       behind: null,
       latest: CURRENT_AGENT_RELEASE_VERSION
     });
+  });
+
+  it("extracts normalized tag and optional 40-hex commit anchor via getAgentReleasePin", () => {
+    const base = {
+      version: "1.6.0",
+      released_on: "2026-12-07",
+      agent_feature_version: 9,
+      highlights: { "zh-CN": ["ok"], en: ["ok"] }
+    };
+    expect(getAgentReleasePin(base)).toEqual({
+      version: "1.6.0",
+      tag: "agent/v1.6.0",
+      commit: null
+    });
+    expect(
+      getAgentReleasePin({
+        ...base,
+        commit: "  AABBCCDDEEFF00112233445566778899AABBCCDD  "
+      })
+    ).toEqual({
+      version: "1.6.0",
+      tag: "agent/v1.6.0",
+      commit: "aabbccddeeff00112233445566778899aabbccdd"
+    });
+    expect(getAgentReleasePin({ ...base, commit: "not-a-sha" }).commit).toBeNull();
   });
 });

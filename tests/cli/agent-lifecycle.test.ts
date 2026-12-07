@@ -69,7 +69,7 @@ describe("agent command parsing", () => {
     const tsx = join(process.cwd(), "node_modules", "tsx", "dist", "cli.mjs");
     const result = spawnSync(process.execPath, [tsx, "src/cli/index.ts", "agent", "status"], {
       cwd: process.cwd(),
-      env: { ...process.env, HOME: home },
+      env: { ...process.env, HOME: home, USERPROFILE: home },
       encoding: "utf8",
       timeout: 5_000,
       killSignal: "SIGTERM"
@@ -115,7 +115,7 @@ describe("agent single-instance lock", () => {
     expect(readFileSync(path, "utf8")).toBe(successor);
   });
 
-  it("releases the lock when the running agent receives SIGTERM", async () => {
+  it.skipIf(process.platform === "win32")("releases the lock when the running agent receives SIGTERM", async () => {
     const home = join(dir, "agent-home");
     const tokenizerDir = join(home, ".tokenizer");
     mkdirSync(tokenizerDir, { recursive: true });
@@ -128,7 +128,7 @@ describe("agent single-instance lock", () => {
     const tsx = join(process.cwd(), "node_modules", "tsx", "dist", "cli.mjs");
     const agent = spawn(process.execPath, [tsx, "src/cli/index.ts", "agent", "--heartbeat-seconds", "3600", "--sync-minutes", "3600"], {
       cwd: process.cwd(),
-      env: { ...process.env, HOME: home },
+      env: { ...process.env, HOME: home, USERPROFILE: home },
       stdio: "ignore"
     });
     processes.push(agent);

@@ -1,5 +1,5 @@
 import { Command } from "commander";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { configPath, configure, credentialsPath, devicePath, ensureConfig, queuePath, readConfig, readDevice, statePath } from "./config";
 import { collectEvents, dedupeBySourceEventId, writeQueue } from "./collect";
@@ -13,7 +13,7 @@ import { installCursorHook, recordCursorHookPayload, uninstallCursorHook } from 
 import { enrollDevice } from "./enroll";
 import { runAgent, runHeartbeat, runOnce } from "./agent";
 import { runHarnessCommand } from "./harness-command";
-import { installService, serviceStatus, uninstallService } from "./service";
+import { installService, purgeInstallation, serviceStatus, uninstallService } from "./service";
 
 const program = new Command();
 
@@ -84,9 +84,44 @@ program.command("install-service").description("Install tokenizer agent service"
   console.log(installService({ heartbeatSeconds: Number(options.heartbeatSeconds), syncMinutes: Number(options.syncMinutes) }));
 });
 
-program.command("uninstall-service").description("Uninstall tokenizer agent service").action(() => {
-  console.log(uninstallService());
-});
+function formatCredentialsStatus(): string {
+  if (!existsSync(credentialsPath)) return "missing";
+  let prefix = "unknown";
+  let mtime = "unknown";
+  try {
+    const raw = JSON.parse(readFileSync(credentialsPath, "utf8")) as { deviceToken?: unknown };
+    if (typeof raw?.deviceToken === "string" && raw.deviceToken.trim()) {
+      const trimmed = raw.deviceToken.trim();
+      prefix = `${trimmed.slice(0, Math.min(12, trimmed.length))}...`;
+    }
+  } catch {
+    prefix = "unreadable";
+  }
+  try {
+    mtime = statSync(credentialsPath).mtime.toISOString();
+  } catch {
+    mtime = "unknown";
+  }
+  return `${credentialsPath} (prefix=${prefix}, mtime=${mtime})`;
+}
+
+program
+  .command("uninstall-service")
+  .description("Uninstall tokenizer agent service")
+  .option("--purge", "Also remove ~/.tokenizer data, install directory, and CLI symlink/PATH entry")
+  .option("-y, --yes", "Confirm destructive --purge in non-interactive shells")
+  .action(async (options: { purge?: boolean; yes?: boolean }) => {
+    if (options.purge) {
+      try {
+        console.log(await purgeInstallation({ yes: options.yes }));
+      } catch (err) {
+        console.error(err instanceof Error ? err.message : String(err));
+        process.exitCode = 1;
+      }
+      return;
+    }
+    console.log(uninstallService());
+  });
 
 program.command("service-status").description("Show tokenizer service status").action(() => {
   console.log(serviceStatus());
@@ -95,7 +130,7 @@ program.command("service-status").description("Show tokenizer service status").a
 program.command("status").description("Show local configuration and queue status").action(() => {
   console.log(`Config: ${existsSync(configPath) ? configPath : "missing"}`);
   console.log(`Device: ${existsSync(devicePath) ? `${devicePath} (${readDevice().name}, ${readDevice().id})` : "missing"}`);
-  console.log(`Credentials: ${existsSync(credentialsPath) ? credentialsPath : "missing"}`);
+  console.log(`Credentials: ${formatCredentialsStatus()}`);
   console.log(`Queue: ${existsSync(queuePath) ? `${queuePath} (${readQueue().length} events)` : "empty"}`);
   console.log(`State: ${existsSync(statePath) ? statePath : "missing"}`);
 });

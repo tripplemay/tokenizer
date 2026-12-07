@@ -438,7 +438,7 @@ describe("F007 evaluator probe: Navbar auth states & dynamic link prefetch=false
 
 describe("F007 evaluator probe: docker-compose.yml DB connection pool config", () => {
   it("configures connection_limit and pool_timeout on app DATABASE_URL while leaving migrate unthrottled", () => {
-    const compose = readFileSync("docker-compose.yml", "utf8");
+    const compose = readFileSync("docker-compose.yml", "utf8").replace(/\r\n/g, "\n");
 
     const migrateBlock = compose.match(/^\s*migrate:\n([\s\S]*?)(?=^\s*app:)/m)?.[1] ?? "";
     const appBlock = compose.match(/^\s*app:\n([\s\S]*?)(?=^\S)/m)?.[1] ?? "";

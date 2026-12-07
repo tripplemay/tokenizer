@@ -23,7 +23,7 @@
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync, rmSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, normalize } from "node:path";
 import { saveProxyEnv } from "@/cli/proxy-env";
 
 export const TASK_NAME = "Tokenizer Agent";
@@ -244,6 +244,74 @@ export function uninstallWindowsService(): string | null {
     return `Removed scheduled task: ${TASK_NAME}`;
   } catch {
     return null;
+  }
+}
+
+export function stopWindowsAgentProcesses(tokenizerDir: string): void {
+  const binDir = join(tokenizerDir, "bin");
+  const appDir = join(tokenizerDir, "app");
+  try { execFileSync("schtasks", ["/Change", "/TN", TASK_NAME, "/DISABLE"], { stdio: "ignore" }); } catch {}
+  try { execFileSync("schtasks", ["/End", "/TN", TASK_NAME], { stdio: "ignore" }); } catch {}
+  try {
+    execFileSync(
+      "powershell",
+      [
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+        [
+          "$self = [int]$env:TOKENIZER_SELF_PID;",
+          "$bin = $env:TOKENIZER_PURGE_BIN_DIR;",
+          "$app = $env:TOKENIZER_PURGE_APP_DIR;",
+          "Get-CimInstance Win32_Process -Filter \"Name = 'wscript.exe'\" -ErrorAction SilentlyContinue | Where-Object { $_.ProcessId -ne $self -and $_.CommandLine -and $_.CommandLine.Contains($bin) -and $_.CommandLine.Contains('tokenizer-agent.vbs') } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue };",
+          "Get-CimInstance Win32_Process -Filter \"Name = 'node.exe'\" -ErrorAction SilentlyContinue | Where-Object { $_.ProcessId -ne $self -and $_.CommandLine -and $_.CommandLine.Contains($app) -and ($_.CommandLine -match 'cli[\\\\/]index\\.ts.*\\bagent\\b') } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }"
+        ].join(" ")
+      ],
+      {
+        stdio: "ignore",
+        timeout: 10_000,
+        env: {
+          ...process.env,
+          TOKENIZER_SELF_PID: String(process.pid),
+          TOKENIZER_PURGE_BIN_DIR: binDir,
+          TOKENIZER_PURGE_APP_DIR: appDir
+        }
+      }
+    );
+  } catch {
+    // Best-effort cleanup only.
+  }
+}
+
+export function removeWindowsUserPathEntry(binDir: string): boolean {
+  const target = normalize(binDir).replace(/[\\\/]+$/, "").toLowerCase();
+  if (!target) return false;
+  try {
+    const out = execFileSync(
+      "powershell",
+      [
+        "-NoProfile",
+        "-NonInteractive",
+        "-Command",
+        [
+          "$target = $env:TOKENIZER_PURGE_BIN_DIR;",
+          "$cur = [Environment]::GetEnvironmentVariable('Path', 'User');",
+          "if ([string]::IsNullOrEmpty($cur)) { exit 0 }",
+          "$parts = $cur -split ';' | Where-Object { $_ -and ($_.Trim().TrimEnd('\\','/').ToLowerInvariant() -ne $target) };",
+          "$next = ($parts -join ';');",
+          "if ($next -ne $cur) { [Environment]::SetEnvironmentVariable('Path', $next, 'User'); Write-Output 'REMOVED' }"
+        ].join(" ")
+      ],
+      {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+        timeout: 10_000,
+        env: { ...process.env, TOKENIZER_PURGE_BIN_DIR: target }
+      }
+    );
+    return out.includes("REMOVED");
+  } catch {
+    return false;
   }
 }
 
