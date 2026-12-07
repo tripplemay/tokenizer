@@ -23,9 +23,19 @@ import { resolveProxyUrl } from "@/cli/proxy-env";
 // snapshot captured at install time. The snapshot exists because Windows
 // Task Scheduler cannot pass environment variables to a task at all.
 
+export function createProxyAgent(url: string | null): ProxyAgent | null {
+  if (!url) return null;
+  try {
+    return new ProxyAgent(url);
+  } catch {
+    return null;
+  }
+}
+
 const directAgent = new Agent({ connect: { timeout: 10_000 } });
-const proxyUrl = resolveProxyUrl();
-const proxyAgent = proxyUrl ? new ProxyAgent(proxyUrl) : null;
+const resolvedProxyUrl = resolveProxyUrl();
+const proxyAgent = createProxyAgent(resolvedProxyUrl);
+const proxyUrl = proxyAgent ? resolvedProxyUrl : null;
 
 type StrategyName = "direct" | "proxy";
 // When the install env carried a proxy, prefer that on first attempt (matches

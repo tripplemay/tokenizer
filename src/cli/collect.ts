@@ -1,5 +1,4 @@
 import { homedir } from "node:os";
-import { writeFileAtomic } from "@/cli/atomic-file";
 import { parseClaudeUsage } from "@/parsers/claude";
 import { parseCodexUsage } from "@/parsers/codex";
 import { parseOpenCodeUsage } from "@/parsers/opencode";
@@ -9,9 +8,18 @@ import { parseAntigravityUsage } from "@/parsers/antigravity";
 import { parseGrokBuildUsage } from "@/parsers/grok-build";
 import { parseCursorUsage } from "@/parsers/cursor";
 import { UsageEventInput } from "@/shared/usage";
-import { queuePath, TokenizerConfig } from "./config";
+import { TokenizerConfig } from "./config";
 import { ParserCursor } from "./cursor";
 import { enrichEventsWithGit } from "./git";
+import {
+  ackQueueBatchLocked,
+  compactSyncedQueueLocked,
+  dedupeQueueEvents,
+  enqueueQueueEventsLocked,
+  queueEventSignature,
+  REAL_QUEUE_FN,
+  writeQueueLocked
+} from "./queue-ack";
 
 // `cursor` is optional. When supplied, parsers will skip files whose fingerprint
 // is unchanged and (for OpenCode) restrict the SQL query to rows newer than
@@ -66,18 +74,27 @@ export function collectEvents(config: TokenizerConfig, cursor?: ParserCursor) {
   return { events: enrichEventsWithGit(events), warnings };
 }
 
+export { queueEventSignature };
+
 // Truncating write: callers are expected to pass the full deduped set they want
-// persisted. The previous append-based implementation grew the queue unboundedly
-// when sync repeatedly failed because each retry appended the same events again.
+// persisted. Locked with queue.jsonl and clears any stale ack sidecar.
 export function writeQueue(events: UsageEventInput[]) {
-  const content = events.length ? events.map((event) => JSON.stringify(event)).join("\n") + "\n" : "";
-  writeFileAtomic(queuePath, content);
+  writeQueueLocked(events);
+}
+Object.defineProperty(writeQueue, REAL_QUEUE_FN, { value: true });
+
+export function enqueueQueueEvents(newEvents: UsageEventInput[]): UsageEventInput[] {
+  return enqueueQueueEventsLocked(newEvents);
+}
+
+export function ackQueueBatch(batch: UsageEventInput[]): void {
+  ackQueueBatchLocked(batch);
+}
+
+export function compactSyncedQueue(syncedEvents: UsageEventInput[]): UsageEventInput[] {
+  return compactSyncedQueueLocked(syncedEvents);
 }
 
 export function dedupeBySourceEventId(events: UsageEventInput[]): UsageEventInput[] {
-  const map = new Map<string, UsageEventInput>();
-  for (const event of events) {
-    map.set(`${event.source}:${event.sourceEventId}`, event);
-  }
-  return Array.from(map.values());
+  return dedupeQueueEvents(events);
 }

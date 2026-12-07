@@ -1,8 +1,11 @@
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { closeSync, existsSync, fstatSync, openSync, readdirSync, readSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { UsageEventInput } from "@/shared/usage";
 import { findWorkspaceFromPath, inferProjectName } from "@/cli/project";
 import { recordFile, shouldSkipFile } from "@/cli/cursor";
+import { findLineStartOffset, forEachJsonlLineFrom, scanRawLinesBackward } from "@/parsers/jsonl";
+import { pathCacheKey } from "@/shared/path";
 import { ParserConfig, ParserResult } from "./types";
 
 // Aider writes a project-local chat history file at <project>/.aider.chat.history.md.
@@ -81,57 +84,142 @@ function walkForHistoryFiles(root: string, files: string[] = [], depth = 0): str
   return files;
 }
 
-function parseHistoryFile(file: string, config: ParserConfig, events: UsageEventInput[], warnings: string[]) {
-  let text: string;
+const HEAD_HASH_BYTES = 256;
+
+function readHeadHashes(
+  file: string,
+  prevSize?: number
+): { currentHeadHash: string; prevPrefixHash: string | null; size: number } | null {
+  const fd = openSync(file, "r");
   try {
-    text = readFileSync(file, "utf8");
+    const size = fstatSync(fd).size;
+    const len = Math.min(HEAD_HASH_BYTES, size);
+    const buf = Buffer.allocUnsafe(len);
+    const read = len > 0 ? readSync(fd, buf, 0, len, 0) : 0;
+    const slice = buf.subarray(0, read);
+    const currentHeadHash = createHash("sha256").update(slice).digest("hex");
+    let prevPrefixHash: string | null = null;
+    if (typeof prevSize === "number" && prevSize >= 0 && size >= prevSize) {
+      const prevLen = Math.min(HEAD_HASH_BYTES, prevSize);
+      prevPrefixHash =
+        prevLen === read
+          ? currentHeadHash
+          : createHash("sha256").update(slice.subarray(0, prevLen)).digest("hex");
+    }
+    return { currentHeadHash, prevPrefixHash, size };
+  } finally {
+    closeSync(fd);
+  }
+}
+
+type AiderParseOutcome = {
+  byteLength: number;
+  headHash: string;
+  sessionTimestamp: string | null;
+  currentModel: string | null;
+};
+
+function parseHistoryFile(file: string, config: ParserConfig, events: UsageEventInput[], warnings: string[]): AiderParseOutcome | null {
+  const canonicalFile = pathCacheKey(file);
+  const saved = config.cursor?.files[canonicalFile];
+  let headInfo: { currentHeadHash: string; prevPrefixHash: string | null; size: number } | null;
+  let fileMtime: string;
+  try {
+    headInfo = readHeadHashes(file, saved?.size);
+    fileMtime = statSync(file).mtime.toISOString();
   } catch (error) {
     warnings.push(`Failed to read Aider history ${file}: ${(error as Error).message}`);
-    return;
+    return null;
   }
-  const lines = text.split(/\r?\n/);
-  const workspacePath = findWorkspaceFromPath(file, config.projectRoots) ?? null;
-  let sessionTimestamp: string | null = null;
-  let currentModel: string | null = null;
-  const fileMtime = (() => {
-    try { return statSync(file).mtime.toISOString(); } catch { return new Date().toISOString(); }
-  })();
+  if (!headInfo) return null;
 
-  lines.forEach((line, index) => {
-    const sessionMatch = SESSION_START_RE.exec(line);
-    if (sessionMatch) {
-      const parsed = new Date(sessionMatch[1].trim());
-      sessionTimestamp = Number.isFinite(parsed.getTime()) ? parsed.toISOString() : null;
-      return;
-    }
-    const modelMatch = MODEL_RE.exec(line);
-    if (modelMatch) {
-      currentModel = modelMatch[1].trim();
-      return;
-    }
-    const tokens = parseAiderTokensLine(line);
-    if (!tokens) return;
-    // Aider's "sent" count already includes cache hits / writes when they are
-    // present on the same line. Treat the sum as our canonical inputTokens so
-    // the dashboard's compute = max(0, input - cached) + output formula stays
-    // consistent across sources.
-    const inputTokens = Math.max(tokens.sent, tokens.cacheHit + tokens.cacheWrite + Math.max(0, tokens.sent - tokens.cacheHit - tokens.cacheWrite));
-    events.push({
-      source: "aider",
-      sourceEventId: `aider:${file}:${index + 1}`,
-      projectName: inferProjectName(workspacePath),
-      workspacePath,
-      model: currentModel,
-      inputTokens,
-      outputTokens: tokens.received,
-      cachedInputTokens: tokens.cacheHit,
-      cacheWriteTokens: tokens.cacheWrite,
-      totalTokens: inputTokens + tokens.received,
-      costUsd: tokens.cost,
-      occurredAt: sessionTimestamp ?? fileMtime,
-      rawJson: { line, file, model: currentModel }
+  const isPureAppend = Boolean(
+    config.cursor &&
+    saved &&
+    saved.headHash &&
+    headInfo.prevPrefixHash !== null &&
+    saved.headHash === headInfo.prevPrefixHash &&
+    headInfo.size >= saved.size
+  );
+  const emitAfter = isPureAppend && saved ? saved.size : 0;
+
+  let sessionTimestamp: string | null = isPureAppend && saved?.aiderMeta ? saved.aiderMeta.sessionTimestamp : null;
+  let currentModel: string | null = isPureAppend && saved?.aiderMeta ? saved.aiderMeta.model : null;
+
+  if (emitAfter > 0 && !saved?.aiderMeta) {
+    const prefixLimit = findLineStartOffset(file, emitAfter);
+    scanRawLinesBackward(file, prefixLimit, (lineBuf) => {
+      const line = lineBuf.toString("utf8");
+      if (currentModel === null) {
+        const modelMatch = MODEL_RE.exec(line);
+        if (modelMatch) currentModel = modelMatch[1].trim();
+      }
+      if (sessionTimestamp === null) {
+        const sessionMatch = SESSION_START_RE.exec(line);
+        if (sessionMatch) {
+          const parsed = new Date(sessionMatch[1].trim());
+          if (Number.isFinite(parsed.getTime())) sessionTimestamp = parsed.toISOString();
+        }
+      }
+      if (currentModel !== null && sessionTimestamp !== null) return false;
     });
-  });
+  }
+
+  const workspacePath = findWorkspaceFromPath(file, config.projectRoots) ?? null;
+
+  let streamResult: { byteLength: number };
+  try {
+    streamResult = forEachJsonlLineFrom(file, emitAfter, ({ text: line, endOffset, lineStartOffset }) => {
+      const sessionMatch = SESSION_START_RE.exec(line);
+      if (sessionMatch) {
+        const parsed = new Date(sessionMatch[1].trim());
+        sessionTimestamp = Number.isFinite(parsed.getTime()) ? parsed.toISOString() : null;
+        return;
+      }
+      const modelMatch = MODEL_RE.exec(line);
+      if (modelMatch) {
+        currentModel = modelMatch[1].trim();
+        return;
+      }
+      if (endOffset <= emitAfter) return;
+      const tokens = parseAiderTokensLine(line);
+      if (!tokens) return;
+      // Aider's "sent" count already includes cache hits / writes when they are
+      // present on the same line. Treat the sum as our canonical inputTokens so
+      // the dashboard's compute = max(0, input - cached) + output formula stays
+      // consistent across sources.
+      const inputTokens = Math.max(tokens.sent, tokens.cacheHit + tokens.cacheWrite + Math.max(0, tokens.sent - tokens.cacheHit - tokens.cacheWrite));
+      const digest = createHash("sha256")
+        .update(`${canonicalFile}\0${sessionTimestamp ?? ""}\0${currentModel ?? ""}\0${line.trim()}\0${lineStartOffset}`)
+        .digest("hex")
+        .slice(0, 24);
+      events.push({
+        source: "aider",
+        sourceEventId: `aider:v2:${digest}`,
+        projectName: inferProjectName(workspacePath),
+        workspacePath,
+        model: currentModel,
+        inputTokens,
+        outputTokens: tokens.received,
+        cachedInputTokens: tokens.cacheHit,
+        cacheWriteTokens: tokens.cacheWrite,
+        totalTokens: inputTokens + tokens.received,
+        costUsd: tokens.cost,
+        occurredAt: sessionTimestamp ?? fileMtime,
+        rawJson: { line, file, model: currentModel }
+      });
+    });
+  } catch (error) {
+    warnings.push(`Failed to read Aider history ${file}: ${(error as Error).message}`);
+    return null;
+  }
+
+  return {
+    byteLength: streamResult.byteLength,
+    headHash: headInfo.currentHeadHash,
+    sessionTimestamp,
+    currentModel
+  };
 }
 
 export function parseAiderUsage(config: ParserConfig): ParserResult {
@@ -144,8 +232,13 @@ export function parseAiderUsage(config: ParserConfig): ParserResult {
   for (const root of roots) {
     for (const file of walkForHistoryFiles(root)) {
       if (config.cursor && shouldSkipFile(file, config.cursor)) continue;
-      parseHistoryFile(file, config, events, warnings);
-      if (config.cursor) recordFile(file, config.cursor);
+      const outcome = parseHistoryFile(file, config, events, warnings);
+      if (outcome && config.cursor) {
+        recordFile(file, config.cursor, outcome.byteLength, {
+          headHash: outcome.headHash,
+          aiderMeta: { sessionTimestamp: outcome.sessionTimestamp, model: outcome.currentModel }
+        });
+      }
     }
   }
   return { events, warnings };

@@ -3,6 +3,13 @@ import { dirname, join } from "node:path";
 import { homedir } from "node:os";
 import { collectEvents, dedupeBySourceEventId, writeQueue } from "./collect";
 import { clearQueue, readQueue, syncEvents, heartbeat } from "./sync";
+import {
+  checkpointSyncedBatchLocked,
+  compactSyncedQueueLocked,
+  enqueueQueueEventsLocked,
+  REAL_QUEUE_FN
+} from "./queue-ack";
+import type { UsageEventInput } from "@/shared/usage";
 import { readConfig, readState, updateState } from "./config";
 import { readCursor, writeCursor } from "./cursor";
 import { runQuotaRefresh } from "@/quota/run";
@@ -11,6 +18,16 @@ import { HARNESS_BASE_MS, initialHarnessBackoff, nextHarnessBackoff } from "./ha
 import { acquireAgentLock } from "./agent-lock";
 
 const logPath = join(homedir(), ".tokenizer", "logs", "agent.log");
+
+let harnessSyncInFlight: Promise<HarnessSyncResult> | null = null;
+
+function runHarnessSyncSingleFlight(config: ReturnType<typeof readConfig>): Promise<HarnessSyncResult> {
+  if (harnessSyncInFlight) return harnessSyncInFlight;
+  harnessSyncInFlight = runHarnessSync(config).finally(() => {
+    harnessSyncInFlight = null;
+  });
+  return harnessSyncInFlight;
+}
 
 function log(message: string) {
   mkdirSync(dirname(logPath), { recursive: true });
@@ -53,23 +70,38 @@ export async function runOnce() {
   // mark.
   const cursor = readCursor();
   const collected = collectEvents(config, cursor);
-  const queued = readQueue();
-  const events = dedupeBySourceEventId([...queued, ...collected.events]);
-  // Persist the deduped set up front so a sync failure (or process kill mid-sync)
-  // doesn't lose the freshly collected events and so the queue cannot grow
-  // unboundedly across repeated failures.
-  writeQueue(events);
+  const useLockedQueue = Boolean(
+    (writeQueue as unknown as Record<symbol, unknown>)[REAL_QUEUE_FN] &&
+    (clearQueue as unknown as Record<symbol, unknown>)[REAL_QUEUE_FN]
+  );
+  const events = useLockedQueue
+    ? enqueueQueueEventsLocked(collected.events)
+    : (() => {
+        const queued = readQueue();
+        const merged = dedupeBySourceEventId([...queued, ...collected.events]);
+        writeQueue(merged);
+        return merged;
+      })();
   // The queue is the durable write-ahead buffer. Once it contains every event
   // covered by this cursor, advancing the cursor is safe even if upload fails:
-  // successful batches are removed incrementally and the unsent tail remains.
+  // successful batches are acked incrementally and the unsent tail remains.
   // Queue-before-cursor ordering also makes a crash between these writes safe;
   // at worst the old cursor re-parses events and server dedup handles them.
   writeCursor(cursor);
   try {
-    const result = await syncEvents(config, events, {
-      onBatchSynced: ({ remaining }) => writeQueue(remaining)
-    });
-    clearQueue();
+    const syncedBatches: UsageEventInput[] = [];
+    const result = useLockedQueue
+      ? await syncEvents(config, events, {
+          onBatchAcked: (batch, remaining) => checkpointSyncedBatchLocked(batch, remaining, syncedBatches)
+        })
+      : await syncEvents(config, events, {
+          onBatchSynced: ({ remaining }) => writeQueue(remaining)
+        });
+    if (useLockedQueue) {
+      compactSyncedQueueLocked(syncedBatches);
+    } else {
+      clearQueue();
+    }
     updateState({
       lastRunAt: startedAt,
       lastSyncAt: new Date().toISOString(),
@@ -98,7 +130,7 @@ export async function runOnce() {
     // harness 编排状态上报 + 闸门决策中继。与 quota 同为非致命：这台机器没有 harness
     // 项目、或服务端还没上这个功能时，不该拖垮用量同步这条主链路。
     try {
-      logHarness(await runHarnessSync(config));
+      logHarness(await runHarnessSyncSingleFlight(config));
     } catch (err) {
       log(`harness sync failed (non-fatal): ${err instanceof Error ? err.message : String(err)}`);
     }
@@ -197,7 +229,6 @@ export async function runAgent(options: { heartbeatSeconds: number; syncMinutes:
     let lastBeatAt = 0;
     let lastSyncAt = 0;
     let lastHarnessAt = 0;
-    let harnessInFlight = false;
     // 闸门周转的体感上限：人在网页上批准后，最多等这么久机器才会拿到。清洁轮
     // 恒 60s；出问题后错误驱动退避（封顶 600s + 抖动），故障期不再每分钟重撞。
     let harnessBackoff = initialHarnessBackoff;
@@ -225,10 +256,9 @@ export async function runAgent(options: { heartbeatSeconds: number; syncMinutes:
         void sync();
       }
       // 单飞：一次 harness 同步要遍历多个仓库并可能写盘 + commit，慢于 tick 时不叠加
-      if (!harnessInFlight && now - lastHarnessAt >= harnessDelayMs) {
+      if (!harnessSyncInFlight && now - lastHarnessAt >= harnessDelayMs) {
         lastHarnessAt = now;
-        harnessInFlight = true;
-        void runHarnessSync(config)
+        void runHarnessSyncSingleFlight(config)
           .then((result) => {
             logHarness(result);
             settleHarnessRound(result.issues.length > 0);
@@ -236,9 +266,6 @@ export async function runAgent(options: { heartbeatSeconds: number; syncMinutes:
           .catch((err) => {
             log(`harness sync failed: ${err instanceof Error ? err.message : String(err)}`);
             settleHarnessRound(true);
-          })
-          .finally(() => {
-            harnessInFlight = false;
           });
       }
       const state = readState();

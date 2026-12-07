@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { createHash, createPublicKey, verify as edVerify } from "node:crypto";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { writeFileAtomic } from "@/cli/atomic-file";
+import { withFileLock, writeFileAtomic } from "@/cli/atomic-file";
 import { canonicalJson } from "@/server/harness-sign";
 import { normalizeHarnessRepoKey } from "@/shared/harness-mode-intent";
 import { normalizeWorkspacePath } from "@/shared/path";
@@ -126,10 +126,28 @@ export type HarnessRepo = {
 
 function git(args: string[], cwd: string): string | null {
   try {
-    return execFileSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim() || null;
+    return (
+      execFileSync("git", args, {
+        cwd,
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"],
+        timeout: 15_000,
+        windowsHide: true
+      }).trim() || null
+    );
   } catch {
     return null;
   }
+}
+
+function runGitOrThrow(args: string[], cwd: string): string {
+  return execFileSync("git", args, {
+    cwd,
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "pipe"],
+    timeout: 15_000,
+    windowsHide: true
+  }).trim();
 }
 
 function readJson<T>(path: string): T | null {
@@ -562,41 +580,70 @@ export async function applyHarnessDecisions(
       continue;
     }
     const progressPath = join(repo.path, "progress.json");
-    const dirty = git(["status", "--porcelain", "--", "progress.json"], repo.path);
-    if (dirty) {
-      skipped.push(`${item.gate_id}: progress.json 有未提交改动，本轮不写（下次再试）`);
-      appendIssue(issues, makeIssue("relay", repo.name, "local_write_rejected", false));
-      continue;
-    }
-    const progress = readJson<ProgressJson>(progressPath);
-    const gate = progress?.pending_gate as { id?: string; decision?: unknown } | null | undefined;
-    if (!gate?.id) {
-      skipped.push(`${item.gate_id}: 本机已无待批闸门`);
-      appendIssue(issues, makeIssue("relay", repo.name, "gate_not_pending", false));
-      continue;
-    }
-    if (gate.id !== item.gate_id) {
-      skipped.push(`${item.gate_id}: 本机当前闸门是 ${gate.id}，不匹配`);
-      appendIssue(issues, makeIssue("relay", repo.name, "gate_mismatch", false));
-      continue;
-    }
-    if (gate.decision) {
-      skipped.push(`${item.gate_id}: 本机闸门已有决策，不覆盖`);
-      appendIssue(issues, makeIssue("relay", repo.name, "already_decided", false));
-      continue;
-    }
+    const outcome = withFileLock(progressPath, () => {
+      let dirty: string;
+      try {
+        dirty = runGitOrThrow(["status", "--porcelain", "--", "progress.json"], repo.path);
+      } catch {
+        skipped.push(`${item.gate_id}: 无法检查 progress.json git 状态，本轮拒绝写盘`);
+        appendIssue(issues, makeIssue("relay", repo.name, "local_write_rejected", false));
+        return "skip" as const;
+      }
+      if (dirty) {
+        skipped.push(`${item.gate_id}: progress.json 有未提交改动，本轮不写（下次再试）`);
+        appendIssue(issues, makeIssue("relay", repo.name, "local_write_rejected", false));
+        return "skip" as const;
+      }
+      let originalRaw: string | null = null;
+      try {
+        originalRaw = readFileSync(progressPath, "utf8");
+      } catch {
+        originalRaw = null;
+      }
+      const progress = readJson<ProgressJson>(progressPath);
+      const gate = progress?.pending_gate as { id?: string; decision?: unknown } | null | undefined;
+      if (!gate?.id) {
+        skipped.push(`${item.gate_id}: 本机已无待批闸门`);
+        appendIssue(issues, makeIssue("relay", repo.name, "gate_not_pending", false));
+        return "skip" as const;
+      }
+      if (gate.id !== item.gate_id) {
+        skipped.push(`${item.gate_id}: 本机当前闸门是 ${gate.id}，不匹配`);
+        appendIssue(issues, makeIssue("relay", repo.name, "gate_mismatch", false));
+        return "skip" as const;
+      }
+      if (gate.decision) {
+        skipped.push(`${item.gate_id}: 本机闸门已有决策，不覆盖`);
+        appendIssue(issues, makeIssue("relay", repo.name, "already_decided", false));
+        return "skip" as const;
+      }
 
-    try {
-      gate.decision = item.decision;
-      writeFileAtomic(progressPath, `${JSON.stringify(progress, null, 2)}\n`);
-      // 只提交 progress.json 这一个文件——绝不 `git add -A`，那会把用户正在写的东西一起卷进来
-      git(["add", "--", "progress.json"], repo.path);
-      git(["commit", "-m", `chore(gate): relay ${item.gate_id} from console`, "--", "progress.json"], repo.path);
-      applied += 1;
-    } catch {
-      skipped.push(`${item.gate_id}: 本机写入失败`);
-      appendIssue(issues, makeIssue("relay", repo.name, "local_write_rejected", false));
-    }
+      try {
+        gate.decision = item.decision;
+        writeFileAtomic(progressPath, `${JSON.stringify(progress, null, 2)}\n`);
+        // 只提交 progress.json 这一个文件——绝不 `git add -A`，那会把用户正在写的东西一起卷进来
+        runGitOrThrow(["add", "--", "progress.json"], repo.path);
+        runGitOrThrow(["commit", "-m", `chore(gate): relay ${item.gate_id} from console`, "--", "progress.json"], repo.path);
+        return "applied" as const;
+      } catch {
+        if (originalRaw !== null) {
+          try {
+            writeFileAtomic(progressPath, originalRaw);
+          } catch {
+            // Best-effort rollback only; issue below signals retry.
+          }
+        }
+        try {
+          runGitOrThrow(["reset", "-q", "HEAD", "--", "progress.json"], repo.path);
+        } catch {
+          // Best-effort index unstage.
+        }
+        skipped.push(`${item.gate_id}: 本机写入或 git 提交失败`);
+        appendIssue(issues, makeIssue("relay", repo.name, "local_write_rejected", false));
+        return "skip" as const;
+      }
+    });
+    if (outcome === "applied") applied += 1;
   }
   return { applied, skipped, issues };
 }
@@ -634,7 +681,17 @@ export function readHarnessSyncSnapshot(): HarnessSyncSnapshot | null {
   return parseHarnessSyncSnapshot(readState().harness);
 }
 
-export async function runHarnessSync(config: TokenizerConfig): Promise<HarnessSyncResult> {
+let activeHarnessSync: Promise<HarnessSyncResult> | null = null;
+
+export function runHarnessSync(config: TokenizerConfig): Promise<HarnessSyncResult> {
+  if (activeHarnessSync) return activeHarnessSync;
+  activeHarnessSync = runHarnessSyncImpl(config).finally(() => {
+    activeHarnessSync = null;
+  });
+  return activeHarnessSync;
+}
+
+async function runHarnessSyncImpl(config: TokenizerConfig): Promise<HarnessSyncResult> {
   const attemptedAt = new Date().toISOString();
   const previous = readHarnessSyncSnapshot();
   const discoveredCount = discoverHarnessRepos(config).length;

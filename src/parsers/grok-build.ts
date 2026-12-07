@@ -2,7 +2,8 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join, relative, sep } from "node:path";
 import { appendStartOffset, recordFile, shouldSkipAppendOnlyFile } from "@/cli/cursor";
 import { findWorkspaceFromPath, inferProjectName } from "@/cli/project";
-import { readJsonlFile } from "@/parsers/jsonl";
+import { findLineStartOffset, forEachJsonlLineFrom } from "@/parsers/jsonl";
+import { pathCacheKey } from "@/shared/path";
 import { normalizeTokenCount, UsageEventInput } from "@/shared/usage";
 import { ParserConfig, ParserResult } from "./types";
 
@@ -225,14 +226,7 @@ export function parseGrokBuildUsage(
     const { file, sessionDir, encodedCwd, sessionDirName } = target;
     if (config.cursor && shouldSkipAppendOnlyFile(file, config.cursor)) continue;
     const emitAfter = config.cursor ? appendStartOffset(file, config.cursor) : 0;
-
-    let jsonl;
-    try {
-      jsonl = readJsonlFile(file);
-    } catch (error) {
-      warnings.push(`Failed to read Grok Build session ${file}: ${(error as Error).message}`);
-      continue;
-    }
+    const saved = config.cursor?.files[pathCacheKey(file)];
 
     const summary = readSummaryMeta(sessionDir, sessionsRoot);
     const decodedCwd = safeDecodeSegment(encodedCwd);
@@ -247,82 +241,104 @@ export function parseGrokBuildUsage(
       fallbackTime = new Date().toISOString();
     }
 
-    jsonl.lines.forEach(({ text: line, lineNumber, endOffset }) => {
-      if (endOffset <= emitAfter) return;
-      if (!line.trim()) return;
+    let streamResult: { byteLength: number; lineCount: number | undefined };
+    try {
+      const startLineNumber =
+        emitAfter > 0 && saved?.lineCount !== undefined && findLineStartOffset(file, emitAfter) === emitAfter
+          ? saved.lineCount + 1
+          : undefined;
+      streamResult = forEachJsonlLineFrom(
+        file,
+        emitAfter,
+        ({ text: line, endOffset, getLineNumber }) => {
+          if (endOffset <= emitAfter) return;
+          if (!line.trim()) return;
 
-      let row: Record<string, unknown>;
-      try {
-        row = JSON.parse(line) as Record<string, unknown>;
-      } catch (error) {
-        warnings.push(`Failed to parse Grok Build ${file}:${lineNumber}: ${(error as Error).message}`);
-        return;
-      }
-      if (!isPlainObject(row)) return;
+          let row: Record<string, unknown>;
+          try {
+            row = JSON.parse(line) as Record<string, unknown>;
+          } catch (error) {
+            warnings.push(`Failed to parse Grok Build ${file}:${getLineNumber()}: ${(error as Error).message}`);
+            return;
+          }
+          if (!isPlainObject(row)) return;
 
-      const envelope = extractTurnEnvelope(row);
-      if (!envelope) return;
+          const envelope = extractTurnEnvelope(row);
+          if (!envelope) return;
 
-      const { update, meta } = envelope;
-      const usage = isPlainObject(update.usage) ? (update.usage as GrokTurnUsage) : null;
-      if (!usage) return;
+          const { update, meta } = envelope;
+          const usage = isPlainObject(update.usage) ? (update.usage as GrokTurnUsage) : null;
+          if (!usage) return;
 
-      const sessionId = envelope.sessionId ?? summary.sessionId ?? sessionDirName;
-      const turnKey = cleanString(meta?.eventId) ?? cleanString(update.prompt_id) ?? `line-${lineNumber}`;
-      const occurredAt = resolveTimestamp(row, meta, fallbackTime);
+          const sessionId = envelope.sessionId ?? summary.sessionId ?? sessionDirName;
+          const turnKey = cleanString(meta?.eventId) ?? cleanString(update.prompt_id) ?? `line-${getLineNumber()}`;
+          const occurredAt = resolveTimestamp(row, meta, fallbackTime);
 
-      const rawModelUsage = isPlainObject(usage.modelUsage) ? usage.modelUsage : null;
-      const modelEntries: Array<[string | null, GrokModelUsageEntry]> = rawModelUsage
-        ? Object.entries(rawModelUsage)
-            .filter(([, value]) => isPlainObject(value))
-            .map(([modelKey, value]) => [cleanString(modelKey), value as GrokModelUsageEntry])
-        : [];
+          const rawModelUsage = isPlainObject(usage.modelUsage) ? usage.modelUsage : null;
+          const modelEntries: Array<[string | null, GrokModelUsageEntry]> = rawModelUsage
+            ? Object.entries(rawModelUsage)
+                .filter(([, value]) => isPlainObject(value))
+                .map(([modelKey, value]) => [cleanString(modelKey), value as GrokModelUsageEntry])
+            : [];
 
-      if (modelEntries.length === 0) {
-        modelEntries.push([summary.fallbackModel, usage]);
-      }
+          if (modelEntries.length === 0) {
+            modelEntries.push([summary.fallbackModel, usage]);
+          }
 
-      for (const [model, entry] of modelEntries) {
-        // Verified Grok Build schema invariant: inputTokens already includes
-        // cachedReadTokens + cacheCreationTokens, and outputTokens already includes
-        // reasoningTokens.
-        const cachedInputTokens = normalizeTokenCount(entry.cachedReadTokens);
-        const cacheWriteTokens = normalizeTokenCount(entry.cacheCreationTokens);
-        const rawInput = normalizeTokenCount(entry.inputTokens);
-        const inputTokens = Math.max(rawInput, cachedInputTokens + cacheWriteTokens);
-        const outputTokens = normalizeTokenCount(entry.outputTokens);
-        const reasoningOutputTokens = normalizeTokenCount(entry.reasoningTokens);
-        const totalTokens = inputTokens + outputTokens;
-        if (totalTokens === 0) continue;
+          for (const [model, entry] of modelEntries) {
+            // Verified Grok Build schema invariant: inputTokens already includes
+            // cachedReadTokens + cacheCreationTokens, and outputTokens already includes
+            // reasoningTokens.
+            const cachedInputTokens = normalizeTokenCount(entry.cachedReadTokens);
+            const cacheWriteTokens = normalizeTokenCount(entry.cacheCreationTokens);
+            const rawInput = normalizeTokenCount(entry.inputTokens);
+            const inputTokens = Math.max(rawInput, cachedInputTokens + cacheWriteTokens);
+            const outputTokens = normalizeTokenCount(entry.outputTokens);
+            const reasoningOutputTokens = normalizeTokenCount(entry.reasoningTokens);
+            const totalTokens = inputTokens + outputTokens;
+            if (totalTokens === 0) continue;
 
-        const sourceEventId = `grok-build:${sessionId}:${turnKey}:${model ?? "unknown"}`;
-        if (seenEventIds.has(sourceEventId)) continue;
-        seenEventIds.add(sourceEventId);
+            const sourceEventId = `grok-build:${sessionId}:${turnKey}:${model ?? "unknown"}`;
+            if (seenEventIds.has(sourceEventId)) continue;
+            seenEventIds.add(sourceEventId);
 
-        const costUsd = resolveCostUsd(entry.costUsdTicks);
+            const costUsd = resolveCostUsd(entry.costUsdTicks);
 
-        events.push({
-          source: "grok-build",
-          sourceEventId,
-          projectName,
-          sessionId,
-          workspacePath,
-          gitBranch: summary.gitBranch,
-          model,
-          inputTokens,
-          outputTokens,
-          cachedInputTokens,
-          cacheWriteTokens,
-          reasoningOutputTokens,
-          totalTokens,
-          ...(costUsd != null ? { costUsd } : {}),
-          occurredAt,
-          rawJson: buildCompactRawJson(update, entry, usage.numTurns),
-        });
-      }
-    });
+            events.push({
+              source: "grok-build",
+              sourceEventId,
+              projectName,
+              sessionId,
+              workspacePath,
+              gitBranch: summary.gitBranch,
+              model,
+              inputTokens,
+              outputTokens,
+              cachedInputTokens,
+              cacheWriteTokens,
+              reasoningOutputTokens,
+              totalTokens,
+              ...(costUsd != null ? { costUsd } : {}),
+              occurredAt,
+              rawJson: buildCompactRawJson(update, entry, usage.numTurns),
+            });
+          }
+        },
+        { startLineNumber }
+      );
+    } catch (error) {
+      warnings.push(`Failed to read Grok Build session ${file}: ${(error as Error).message}`);
+      continue;
+    }
 
-    if (config.cursor) recordFile(file, config.cursor, jsonl.byteLength);
+    if (config.cursor) {
+      recordFile(
+        file,
+        config.cursor,
+        streamResult.byteLength,
+        streamResult.lineCount !== undefined ? { lineCount: streamResult.lineCount } : undefined
+      );
+    }
   }
 
   return { events, warnings };

@@ -2,8 +2,12 @@ import { Command } from "commander";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { configPath, configure, credentialsPath, devicePath, ensureConfig, queuePath, readConfig, readDevice, statePath } from "./config";
-import { collectEvents, dedupeBySourceEventId, writeQueue } from "./collect";
-import { clearQueue, readQueue, syncEvents } from "./sync";
+import { collectEvents, enqueueQueueEvents } from "./collect";
+import {
+  checkpointSyncedBatchLocked,
+  compactSyncedQueueLocked
+} from "./queue-ack";
+import { readQueue, syncEvents } from "./sync";
 import { diagnoseOpenCode } from "@/parsers/opencode";
 import { diagnoseKimiCode } from "@/parsers/kimicode";
 import { diagnoseAntigravity } from "@/parsers/antigravity";
@@ -49,9 +53,7 @@ program.command("harness")
 program.command("collect").description("Collect local usage events into queue").action(() => {
   const config = readConfig();
   const { events, warnings } = collectEvents(config);
-  const queued = readQueue();
-  const merged = dedupeBySourceEventId([...queued, ...events]);
-  writeQueue(merged);
+  const merged = enqueueQueueEvents(events);
   console.log(`Collected ${events.length} events; queue holds ${merged.length} unique events at ${queuePath}`);
   for (const warning of warnings) console.warn(`Warning: ${warning}`);
 });
@@ -59,10 +61,11 @@ program.command("collect").description("Collect local usage events into queue").
 program.command("sync").description("Sync queued events to server").action(async () => {
   const config = readConfig();
   const events = readQueue();
+  const syncedBatches: typeof events = [];
   const result = await syncEvents(config, events, {
-    onBatchSynced: ({ remaining }) => writeQueue(remaining)
+    onBatchAcked: (batch, remaining) => checkpointSyncedBatchLocked(batch, remaining, syncedBatches)
   });
-  clearQueue();
+  compactSyncedQueueLocked(syncedBatches);
   console.log(`Synced ${result.received} events: inserted=${result.inserted}, duplicates=${result.duplicates}`);
 });
 

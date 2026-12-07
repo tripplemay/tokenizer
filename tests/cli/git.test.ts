@@ -1,4 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { enrichEventsWithGit, normalizeGitRemote } from "@/cli/git";
 
 describe("normalizeGitRemote", () => {
@@ -92,5 +96,47 @@ describe("enrichEventsWithGit path normalization", () => {
     // touching it would re-ingest every device's entire history.
     const [enriched] = enrichEventsWithGit([event("C:/Users/me/proj")]);
     expect(enriched.sourceEventId).toBe("x");
+  });
+});
+
+describe("enrichEventsWithGit live branch tracking", () => {
+  const dirs: string[] = [];
+
+  afterEach(() => {
+    for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true });
+  });
+
+  it("reflects branch switches between rapid consecutive enrichEventsWithGit calls", () => {
+    const repo = realpathSync(mkdtempSync(join(tmpdir(), "tk-git-branch-")));
+    dirs.push(repo);
+    const runGit = (args: string[]) =>
+      execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.test", ...args], {
+        cwd: repo,
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "ignore"]
+      }).trim();
+
+    runGit(["init", "-b", "main"]);
+    runGit(["remote", "add", "origin", "https://github.com/example/demo.git"]);
+    writeFileSync(join(repo, "README.md"), "# init\n");
+    runGit(["add", "."]);
+    runGit(["commit", "-m", "init"]);
+
+    const makeEv = (id: string) =>
+      ({
+        source: "codex",
+        sourceEventId: id,
+        occurredAt: "2026-12-06T00:00:00.000Z",
+        inputTokens: 10,
+        outputTokens: 5,
+        workspacePath: repo
+      }) as never;
+
+    const [first] = enrichEventsWithGit([makeEv("e1")]);
+    expect(first.gitBranch).toBe("main");
+
+    runGit(["checkout", "-b", "feat/new-branch"]);
+    const [second] = enrichEventsWithGit([makeEv("e2")]);
+    expect(second.gitBranch).toBe("feat/new-branch");
   });
 });

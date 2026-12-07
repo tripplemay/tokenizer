@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
-import { writeFileAtomic } from "@/cli/atomic-file";
 import { BatchUsageRequest, DeviceDiagnostics, DeviceInput, UsageEventInput } from "@/shared/usage";
-import { queuePath, readCredentials, readDevice, statePath, TokenizerConfig } from "./config";
+import { queueAckPath, queuePath, readCredentials, readDevice, statePath, TokenizerConfig } from "./config";
+import { clearQueueLocked, readUnackedQueue, REAL_QUEUE_FN } from "./queue-ack";
 import { getAgentVersion } from "./agent-version";
 import { AGENT_FEATURE_VERSION } from "@/shared/agent-feature-version";
 import { CURRENT_AGENT_RELEASE_VERSION } from "@/shared/agent-release-version";
@@ -9,16 +9,13 @@ import { agentFetch } from "./fetch";
 import { parseHarnessSyncSnapshot } from "@/shared/harness-health";
 
 export function readQueue(): UsageEventInput[] {
-  if (!existsSync(queuePath)) return [];
-  return readFileSync(queuePath, "utf8")
-    .split(/\r?\n/)
-    .filter(Boolean)
-    .map((line) => JSON.parse(line) as UsageEventInput);
+  return readUnackedQueue(queuePath, queueAckPath);
 }
 
 export function clearQueue() {
-  writeFileAtomic(queuePath, "");
+  clearQueueLocked(queuePath, queueAckPath);
 }
+Object.defineProperty(clearQueue, REAL_QUEUE_FN, { value: true });
 
 // Batches are intentionally small. Each event includes the raw API response
 // in rawJson, which for Claude messages with tool use can be 5-15 KB. Keeping
@@ -39,10 +36,10 @@ const REQUEST_TIMEOUT_MS = 60_000;
 // corrections), so retry each batch a couple of times before giving up.
 const BATCH_RETRY_DELAYS_MS = [5_000, 15_000];
 
-async function syncBatchWithRetry(config: TokenizerConfig, batch: UsageEventInput[]) {
+async function syncBatchWithRetry(config: TokenizerConfig, batch: UsageEventInput[], queueDepth?: number) {
   for (let attempt = 0; ; attempt += 1) {
     try {
-      return await postBatch(config, batch);
+      return await postBatch(config, batch, queueDepth);
     } catch (error) {
       if (attempt >= BATCH_RETRY_DELAYS_MS.length) throw error;
       await new Promise((resolve) => setTimeout(resolve, BATCH_RETRY_DELAYS_MS[attempt]));
@@ -58,6 +55,7 @@ export type SyncBatchProgress = {
 
 export type SyncEventsOptions = {
   onBatchSynced?: (progress: SyncBatchProgress) => void | Promise<void>;
+  onBatchAcked?: (batch: UsageEventInput[], remaining: UsageEventInput[]) => void | Promise<void>;
 };
 
 function newestFirst(events: UsageEventInput[]): UsageEventInput[] {
@@ -71,10 +69,14 @@ function newestFirst(events: UsageEventInput[]): UsageEventInput[] {
     .map(({ event }) => event);
 }
 
-async function postBatch(config: TokenizerConfig, events: UsageEventInput[]) {
+async function postBatch(config: TokenizerConfig, events: UsageEventInput[], queueDepth?: number) {
   // Diagnostics carry agentFeatureVersion: the server only trusts in-place
   // row corrections (parser v2 re-parses) from agents that declare it.
-  const body: BatchUsageRequest = { device: deviceWithDiagnostics(), events, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone };
+  const body: BatchUsageRequest = {
+    device: deviceWithDiagnostics(queueDepth),
+    events,
+    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone
+  };
   const credentials = readCredentials();
   const response = await agentFetch(`${config.serverUrl.replace(/\/+$/, "")}/api/usage/events/batch`, {
     method: "POST",
@@ -104,31 +106,39 @@ export async function syncEvents(config: TokenizerConfig, events: UsageEventInpu
       );
   let synced = 0;
   for (const batch of batches) {
-    const result = await syncBatchWithRetry(config, batch);
+    const queueDepth = Math.max(0, ordered.length - synced);
+    const result = await syncBatchWithRetry(config, batch, queueDepth);
     total.inserted += result.inserted;
     total.updated += result.updated ?? 0;
     total.duplicates += result.duplicates;
     total.received += result.received;
     total.deviceId = result.deviceId ?? total.deviceId;
     synced += batch.length;
-    await options.onBatchSynced?.({ synced, total: ordered.length, remaining: ordered.slice(synced) });
+    const remaining = ordered.slice(synced);
+    await options.onBatchSynced?.({ synced, total: ordered.length, remaining });
+    await options.onBatchAcked?.(batch, remaining);
   }
   return total;
 }
 
 export function readDiagnostics(
-  paths: { queue?: string; state?: string } = {}
+  paths: { queue?: string; state?: string; queueDepth?: number } = {}
 ): DeviceDiagnostics {
   const queueFile = paths.queue ?? queuePath;
   const stateFile = paths.state ?? statePath;
   let queueDepth = 0;
-  try {
-    if (existsSync(queueFile)) {
-      const text = readFileSync(queueFile, "utf8");
-      queueDepth = text.split(/\r?\n/).filter(Boolean).length;
+  if (typeof paths.queueDepth === "number" && Number.isFinite(paths.queueDepth) && paths.queueDepth >= 0) {
+    queueDepth = Math.trunc(paths.queueDepth);
+  } else {
+    try {
+      if (existsSync(queueFile)) {
+        queueDepth = queueFile === queuePath
+          ? readUnackedQueue(queuePath, queueAckPath).length
+          : readFileSync(queueFile, "utf8").split(/\r?\n/).filter(Boolean).length;
+      }
+    } catch {
+      /* leave at 0 — diagnostics are best-effort */
     }
-  } catch {
-    /* leave at 0 — diagnostics are best-effort */
   }
   let lastError: string | null = null;
   let lastSyncStatus: DeviceDiagnostics["lastSyncStatus"] = null;
@@ -156,8 +166,11 @@ export function readDiagnostics(
   };
 }
 
-function deviceWithDiagnostics(): DeviceInput {
-  return { ...readDevice(), diagnostics: readDiagnostics() };
+function deviceWithDiagnostics(queueDepth?: number): DeviceInput {
+  return {
+    ...readDevice(),
+    diagnostics: queueDepth !== undefined ? readDiagnostics({ queueDepth }) : readDiagnostics()
+  };
 }
 
 export async function heartbeat(config: TokenizerConfig) {

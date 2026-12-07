@@ -2,9 +2,9 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { normalizeTokenCount, UsageEventInput } from "@/shared/usage";
 import { findWorkspaceFromPath, inferProjectName } from "@/cli/project";
-import { appendStartOffset, recordFile, shouldSkipAppendOnlyFile, shouldSkipFile } from "@/cli/cursor";
-import { isPathUnder, pathSegments } from "@/shared/path";
-import { readJsonlFile } from "@/parsers/jsonl";
+import { appendStartOffset, ClaudeOpenGroupMeta, recordFile, shouldSkipAppendOnlyFile, shouldSkipFile } from "@/cli/cursor";
+import { isPathUnder, pathCacheKey, pathSegments } from "@/shared/path";
+import { findLineStartOffset, forEachJsonlLineFrom, forEachRawLineMatching } from "@/parsers/jsonl";
 import { ParserConfig, ParserResult } from "./types";
 
 // Generation of this parser's extraction semantics. Bump when re-parsing
@@ -118,8 +118,10 @@ function usageNumbers(usage: Record<string, unknown>): UsageNumbers {
 
 type MessageGroup = {
   messageId: string;
-  firstRow: any;
   firstRef: string;
+  timestamp: string | null;
+  cwd: string | null;
+  sessionId: string | null;
   lastRow: any;
   lastEndOffset: number;
   // from/to of a {type:"fallback"} content block seen on any row of the group.
@@ -127,7 +129,7 @@ type MessageGroup = {
   blockFallbackTo: string | null;
 };
 
-function scanFallbackBlock(row: any, group: MessageGroup) {
+function scanFallbackBlock(row: any, group: Pick<MessageGroup, "blockFallbackFrom" | "blockFallbackTo">) {
   const content = row.message?.content;
   if (!Array.isArray(content)) return;
   for (const block of content) {
@@ -144,10 +146,13 @@ function modelOf(row: any): string | null {
   return typeof row.message?.model === "string" ? row.message.model : null;
 }
 
+const MAX_CLAUDE_OPEN_GROUPS = 32;
+
 function parseProjectJsonl(projectsDir: string, config: ParserConfig, events: UsageEventInput[], warnings: string[]) {
   for (const file of walkJsonl(projectsDir)) {
     if (config.cursor && shouldSkipAppendOnlyFile(file, config.cursor)) continue;
     const emitAfter = config.cursor ? appendStartOffset(file, config.cursor) : 0;
+    const saved = config.cursor?.files[pathCacheKey(file)];
     const fallbackTime = statSync(file).mtime.toISOString();
     // Claude Code streams several rows per assistant message (same message.id,
     // different per-line uuid): early rows carry a placeholder usage snapshot,
@@ -160,48 +165,119 @@ function parseProjectJsonl(projectsDir: string, config: ParserConfig, events: Us
     const groups = new Map<string, MessageGroup>();
     const order: string[] = [];
     let missingIdRows = 0;
-    const jsonl = readJsonlFile(file);
-    jsonl.lines.forEach(({ text, lineNumber, endOffset }) => {
-      const line = text.replace(/\u0000/g, "");
-      if (!line.trim()) return;
-      try {
-        const row = JSON.parse(line) as any;
-        if (row.type !== "assistant" || row.message?.role !== "assistant") return;
-        if (!row.message.usage) return;
 
-        // Without message.id, grouping degrades to per-line — exactly the
-        // streamed-snapshot double-count this parser exists to avoid. Warn so
-        // an upstream format change is observable instead of silent.
-        if (row.message.id == null) missingIdRows += 1;
-        const messageId = row.message.id ?? row.uuid ?? `${file}:${lineNumber}`;
-        const existing = groups.get(messageId);
-        if (!existing) {
-          const group: MessageGroup = {
-            messageId,
-            firstRow: row,
-            // Identity assumes Claude Code JSONL files are append-only (they
-            // are in practice; compaction writes new files). If an earlier
-            // row of a message were ever rewritten away, the next parse
-            // would mint a different ref and the event would double-count
-            // instead of correcting in place.
-            firstRef: String(row.uuid ?? lineNumber),
-            lastRow: row,
-            lastEndOffset: endOffset,
-            blockFallbackFrom: null,
-            blockFallbackTo: null
-          };
-          scanFallbackBlock(row, group);
-          groups.set(messageId, group);
-          order.push(messageId);
-        } else {
-          existing.lastRow = row;
-          existing.lastEndOffset = endOffset;
-          scanFallbackBlock(row, existing);
+    const startLineNumber =
+      emitAfter > 0 && saved?.lineCount !== undefined && findLineStartOffset(file, emitAfter) === emitAfter
+        ? saved.lineCount + 1
+        : undefined;
+
+    const streamResult = forEachJsonlLineFrom(
+      file,
+      emitAfter,
+      ({ text, endOffset, getLineNumber }) => {
+        if (endOffset <= emitAfter) return;
+        const line = text.replace(/\u0000/g, "");
+        if (!line.trim()) return;
+        try {
+          const row = JSON.parse(line) as any;
+          if (row.type !== "assistant" || row.message?.role !== "assistant") return;
+          if (!row.message.usage) return;
+
+          // Without message.id, grouping degrades to per-line — exactly the
+          // streamed-snapshot double-count this parser exists to avoid. Warn so
+          // an upstream format change is observable instead of silent.
+          if (row.message.id == null) missingIdRows += 1;
+          const lineNumber = row.uuid == null || row.message.id == null ? getLineNumber() : 0;
+          const messageId = row.message.id ?? row.uuid ?? `${file}:${lineNumber}`;
+          const existing = groups.get(messageId);
+          if (!existing) {
+            const group: MessageGroup = {
+              messageId,
+              firstRef: String(row.uuid ?? lineNumber),
+              timestamp: typeof row.timestamp === "string" ? row.timestamp : null,
+              cwd: typeof row.cwd === "string" ? row.cwd : null,
+              sessionId: typeof row.sessionId === "string" ? row.sessionId : null,
+              lastRow: row,
+              lastEndOffset: endOffset,
+              blockFallbackFrom: null,
+              blockFallbackTo: null
+            };
+            scanFallbackBlock(row, group);
+            groups.set(messageId, group);
+            order.push(messageId);
+          } else {
+            existing.lastRow = row;
+            existing.lastEndOffset = endOffset;
+            scanFallbackBlock(row, existing);
+          }
+        } catch (error) {
+          warnings.push(`Failed to parse Claude jsonl ${file}:${getLineNumber()}: ${(error as Error).message}`);
         }
-      } catch (error) {
-        warnings.push(`Failed to parse Claude jsonl ${file}:${lineNumber}: ${(error as Error).message}`);
+      },
+      { startLineNumber }
+    );
+
+    // When streaming from a non-zero offset, reconstruct first-row identity and
+    // fallback history for any message groups touched in the tail (from cursor's
+    // saved open-group metadata first, falling back to targeted raw-line scan).
+    if (emitAfter > 0 && groups.size > 0) {
+      const savedGroups = saved?.claudeOpenGroups;
+      const unresolvedIds: string[] = [];
+      for (const messageId of order) {
+        const group = groups.get(messageId)!;
+        const prior = savedGroups?.[messageId];
+        if (prior) {
+          group.firstRef = prior.firstRef;
+          group.timestamp = prior.timestamp;
+          group.cwd = prior.cwd;
+          group.sessionId = prior.sessionId;
+          group.blockFallbackFrom = group.blockFallbackFrom ?? prior.blockFallbackFrom;
+          group.blockFallbackTo = group.blockFallbackTo ?? prior.blockFallbackTo;
+        } else {
+          unresolvedIds.push(messageId);
+        }
       }
-    });
+
+      if (unresolvedIds.length > 0 && streamResult.effectiveStart > 0) {
+        const prefixSeen = new Map<string, ClaudeOpenGroupMeta>();
+        const needles = unresolvedIds.map((id) => Buffer.from(JSON.stringify(id)));
+        forEachRawLineMatching(file, streamResult.effectiveStart, needles, (rawText) => {
+          const clean = rawText.replace(/\u0000/g, "");
+          if (!clean.trim()) return;
+          try {
+            const row = JSON.parse(clean) as any;
+            if (row.type !== "assistant" || row.message?.role !== "assistant" || !row.message.usage) return;
+            const id = row.message.id ?? row.uuid;
+            if (typeof id !== "string" || !groups.has(id) || savedGroups?.[id]) return;
+            let meta = prefixSeen.get(id);
+            if (!meta) {
+              meta = {
+                firstRef: String(row.uuid ?? 0),
+                timestamp: typeof row.timestamp === "string" ? row.timestamp : null,
+                cwd: typeof row.cwd === "string" ? row.cwd : null,
+                sessionId: typeof row.sessionId === "string" ? row.sessionId : null,
+                blockFallbackFrom: null,
+                blockFallbackTo: null
+              };
+              prefixSeen.set(id, meta);
+            }
+            scanFallbackBlock(row, meta);
+          } catch {
+            // Ignore malformed historical line during targeted metadata scan.
+          }
+        });
+        for (const [id, meta] of prefixSeen.entries()) {
+          const group = groups.get(id);
+          if (!group) continue;
+          group.firstRef = meta.firstRef;
+          group.timestamp = meta.timestamp;
+          group.cwd = meta.cwd;
+          group.sessionId = meta.sessionId;
+          group.blockFallbackFrom = group.blockFallbackFrom ?? meta.blockFallbackFrom;
+          group.blockFallbackTo = group.blockFallbackTo ?? meta.blockFallbackTo;
+        }
+      }
+    }
 
     if (missingIdRows > 0) {
       warnings.push(`Claude jsonl ${file}: ${missingIdRows} assistant rows lack message.id; grouped per-line`);
@@ -210,17 +286,42 @@ function parseProjectJsonl(projectsDir: string, config: ParserConfig, events: Us
       const group = groups.get(messageId)!;
       if (group.lastEndOffset > emitAfter) emitGroupEvents(group, config, events, warnings, fallbackTime);
     }
-    if (config.cursor) recordFile(file, config.cursor, jsonl.byteLength);
+
+    if (config.cursor) {
+      const mergedGroups = new Map<string, ClaudeOpenGroupMeta>();
+      if (saved?.claudeOpenGroups) {
+        for (const [k, v] of Object.entries(saved.claudeOpenGroups)) {
+          mergedGroups.set(k, v);
+        }
+      }
+      for (const messageId of order) {
+        const group = groups.get(messageId)!;
+        mergedGroups.delete(messageId);
+        mergedGroups.set(messageId, {
+          firstRef: group.firstRef,
+          timestamp: group.timestamp,
+          cwd: group.cwd,
+          sessionId: group.sessionId,
+          blockFallbackFrom: group.blockFallbackFrom,
+          blockFallbackTo: group.blockFallbackTo
+        });
+      }
+      const boundedEntries = Array.from(mergedGroups.entries()).slice(-MAX_CLAUDE_OPEN_GROUPS);
+      recordFile(file, config.cursor, streamResult.byteLength, {
+        ...(streamResult.lineCount !== undefined ? { lineCount: streamResult.lineCount } : {}),
+        ...(boundedEntries.length > 0 ? { claudeOpenGroups: Object.fromEntries(boundedEntries) } : {})
+      });
+    }
   }
 }
 
 function emitGroupEvents(group: MessageGroup, config: ParserConfig, events: UsageEventInput[], warnings: string[], fallbackTime: string) {
-  const { firstRow, lastRow } = group;
+  const { lastRow } = group;
   const usage = lastRow.message.usage as Record<string, unknown>;
   const finalNumbers = usageNumbers(usage);
   const finalModel = modelOf(lastRow);
-  const occurredAt = typeof firstRow.timestamp === "string" ? firstRow.timestamp : fallbackTime;
-  const workspacePath = findWorkspaceFromPath(firstRow.cwd, config.projectRoots);
+  const occurredAt = group.timestamp ?? fallbackTime;
+  const workspacePath = findWorkspaceFromPath(group.cwd, config.projectRoots);
   const baseId = `claude-jsonl:${group.messageId}:${group.firstRef}`;
 
   const cacheCreationDetail = (usage.cache_creation ?? {}) as Record<string, unknown>;
@@ -230,7 +331,7 @@ function emitGroupEvents(group: MessageGroup, config: ParserConfig, events: Usag
   const shared = {
     source: "claude-code" as const,
     projectName: inferProjectName(workspacePath),
-    sessionId: (firstRow.sessionId ?? null) as string | null,
+    sessionId: group.sessionId,
     workspacePath,
     serviceTier,
     occurredAt

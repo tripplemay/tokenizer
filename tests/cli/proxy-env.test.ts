@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { captureProxyEnv, loadProxyEnv, resolveProxyUrl } from "@/cli/proxy-env";
+import { captureProxyEnv, loadProxyEnv, normalizeProxyUrl, resolveProxyUrl } from "@/cli/proxy-env";
+import { createProxyAgent } from "@/cli/fetch";
 
 let dir: string;
 let file: string;
@@ -63,5 +64,16 @@ describe("resolveProxyUrl", () => {
 
   it("prefers HTTPS_PROXY over HTTP_PROXY", () => {
     expect(resolveProxyUrl({ HTTP_PROXY: "http://a:1", HTTPS_PROXY: "http://b:2" }, file)).toBe("http://b:2");
+  });
+
+  it("normalizes scheme-less host:port and rejects malformed or unsupported proxy URLs", () => {
+    expect(normalizeProxyUrl("  http://127.0.0.1:7890  ")).toBe("http://127.0.0.1:7890");
+    expect(normalizeProxyUrl("127.0.0.1:7890")).toBe("http://127.0.0.1:7890");
+    expect(normalizeProxyUrl("socks5://127.0.0.1:1080")).toBe("socks5://127.0.0.1:1080");
+    expect(normalizeProxyUrl("not-a-proxy-url")).toBeNull();
+    expect(normalizeProxyUrl("ftp://proxy.local:21")).toBeNull();
+    expect(normalizeProxyUrl("http://:8080")).toBeNull();
+    expect(resolveProxyUrl({ HTTPS_PROXY: "not-a-url", HTTP_PROXY: "127.0.0.1:7890" }, file)).toBe("http://127.0.0.1:7890");
+    expect(createProxyAgent("not-a-valid-url")).toBeNull();
   });
 });

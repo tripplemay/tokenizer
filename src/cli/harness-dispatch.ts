@@ -164,16 +164,51 @@ function readRegistry(repoPath: string): Map<string, RegistryAgent> {
   // 注册表迁到该格式（5bd8c52，2026-07-31）后，旧实现返回空表使 dispatch 镜像静默断链
   //（BL-DISPATCH-USAGE-CAPTURE F004 实测撞出）；本函数只做镜像身份匹配，
   // 权威校验仍在机器侧 dispatch 机件与服务端白名单。
+  const integrationsById = new Map<string, { modelFamily: string; hasLocalCli: boolean }>();
   if (Array.isArray(registry.integrations) && registry.integrations.length <= 50) {
     for (const rawIntegration of registry.integrations) {
       const integration = record(rawIntegration);
-      const tool = safeId(integration?.tool) ?? safeId(integration?.id);
+      const id = safeId(integration?.id);
       const modelFamily = safeId(integration?.model_family);
-      if (!tool || !modelFamily || !record(integration?.local_cli)) continue;
-      for (const role of KNOWN_ROLES) {
-        const id = `local-cli--${tool}--${role}`;
-        if (agents.has(id)) continue;
-        agents.set(id, { id, modelFamily, transport: "local-cli", roles: [role] });
+      if (!id || !modelFamily || integrationsById.has(id)) continue;
+
+      const hasLocalCli = Boolean(record(integration?.local_cli));
+      integrationsById.set(id, { modelFamily, hasLocalCli });
+
+      if (hasLocalCli) {
+        for (const role of KNOWN_ROLES) {
+          const agentId = `local-cli--${id}--${role}`;
+          if (agents.has(agentId)) continue;
+          agents.set(agentId, { id: agentId, modelFamily, transport: "local-cli", roles: [role] });
+        }
+      }
+
+      const subagentObj = record(integration?.subagent);
+      const bridgeId = safeId(subagentObj?.bridge);
+      if (subagentObj && bridgeId) {
+        const subagentRoles = Array.isArray(subagentObj.roles)
+          ? subagentObj.roles.filter((role): role is string => typeof role === "string" && KNOWN_ROLES.has(role))
+          : [...KNOWN_ROLES];
+        for (const role of new Set(subagentRoles.length > 0 ? subagentRoles : [...KNOWN_ROLES])) {
+          const agentId = `subagent--${id}--${role}`;
+          if (agents.has(agentId)) continue;
+          agents.set(agentId, { id: agentId, modelFamily, transport: "subagent", roles: [role] });
+        }
+      }
+    }
+  }
+  if (Array.isArray(registry.a2a_targets) && registry.a2a_targets.length <= 50) {
+    for (const rawTarget of registry.a2a_targets) {
+      const target = record(rawTarget);
+      const targetId = safeId(target?.id);
+      const integrationId = safeId(target?.integration_id);
+      if (!targetId || !integrationId) continue;
+      const source = integrationsById.get(integrationId);
+      if (!source || !source.hasLocalCli) continue;
+      for (const role of ["planner", "evaluator"] as const) {
+        const agentId = `a2a--${targetId}--${role}`;
+        if (agents.has(agentId)) continue;
+        agents.set(agentId, { id: agentId, modelFamily: source.modelFamily, transport: "a2a", roles: [role] });
       }
     }
   }

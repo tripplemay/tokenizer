@@ -32,7 +32,7 @@ export const PROXY_ENV_KEYS = [
 export function captureProxyEnv(env: Record<string, string | undefined> = process.env): Record<string, string> {
   const captured: Record<string, string> = {};
   for (const key of PROXY_ENV_KEYS) {
-    const value = env[key];
+    const value = env[key]?.trim();
     if (value) captured[key] = value;
   }
   return captured;
@@ -50,11 +50,38 @@ export function loadProxyEnv(path: string = proxyEnvPath): Record<string, string
     const parsed = JSON.parse(readFileSync(path, "utf8")) as Record<string, unknown>;
     const result: Record<string, string> = {};
     for (const [key, value] of Object.entries(parsed)) {
-      if (typeof value === "string" && value) result[key] = value;
+      if (typeof value === "string") {
+        const trimmed = value.trim();
+        if (trimmed) result[key] = trimmed;
+      }
     }
     return result;
   } catch {
     return {};
+  }
+}
+
+const ALLOWED_PROXY_PROTOCOLS = new Set(["http:", "https:", "socks5:", "socks:"]);
+const SCHEMELESS_HOST_PORT_RE = /^(?:\[[^\]]+\]|[^/:?#\s]+):\d+\/?$/;
+
+export function normalizeProxyUrl(raw: string | null | undefined): string | null {
+  if (typeof raw !== "string") return null;
+  const trimmed = raw.trim();
+  if (!trimmed || /[\s\u0000-\u001f]/.test(trimmed)) return null;
+
+  let candidate = trimmed;
+  if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:\/\//.test(trimmed)) {
+    if (!SCHEMELESS_HOST_PORT_RE.test(trimmed)) return null;
+    candidate = `http://${trimmed}`;
+  }
+
+  try {
+    const parsed = new URL(candidate);
+    if (!ALLOWED_PROXY_PROTOCOLS.has(parsed.protocol)) return null;
+    if (!parsed.hostname) return null;
+    return candidate;
+  } catch {
+    return null;
   }
 }
 
@@ -66,11 +93,13 @@ export function loadProxyEnv(path: string = proxyEnvPath): Record<string, string
 export function resolveProxyUrl(env: Record<string, string | undefined> = process.env, path: string = proxyEnvPath): string | null {
   const ordered = ["HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy"];
   for (const key of ordered) {
-    if (env[key]) return env[key] as string;
+    const normalized = normalizeProxyUrl(env[key]);
+    if (normalized) return normalized;
   }
   const saved = loadProxyEnv(path);
   for (const key of ordered) {
-    if (saved[key]) return saved[key];
+    const normalized = normalizeProxyUrl(saved[key]);
+    if (normalized) return normalized;
   }
   return null;
 }

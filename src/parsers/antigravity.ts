@@ -4,8 +4,8 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { appendStartOffset, recordFile, shouldSkipAppendOnlyFile } from "@/cli/cursor";
 import { findWorkspaceFromPath, inferProjectName } from "@/cli/project";
-import { readJsonlFile } from "@/parsers/jsonl";
-import { isPathUnder } from "@/shared/path";
+import { findLineStartOffset, forEachJsonlLineFrom, scanRawLinesBackward } from "@/parsers/jsonl";
+import { isPathUnder, pathCacheKey } from "@/shared/path";
 import { normalizeTokenCount, UsageEventInput } from "@/shared/usage";
 import { ParserConfig, ParserResult } from "./types";
 
@@ -155,7 +155,8 @@ function parseOccurredAt(raw: unknown, fallbackIso: string): string {
   const s = cleanString(raw);
   if (!s) return fallbackIso;
   const ms = Date.parse(s);
-  return Number.isFinite(ms) ? s : fallbackIso;
+  if (!Number.isFinite(ms)) return fallbackIso;
+  return s.endsWith("Z") || s.endsWith("z") ? s : new Date(ms).toISOString();
 }
 
 function compactRawJson(
@@ -199,18 +200,13 @@ export function parseAntigravityUsage(config: ParserConfig): ParserResult {
   const seenEventIds = new Set<string>();
   const targets = discoverTranscripts(config.homeDir);
 
+  const PLANNER_NEEDLE = Buffer.from("PLANNER_RESPONSE");
+
   for (const target of targets) {
     const { surface, conversationId, file } = target;
     if (config.cursor && shouldSkipAppendOnlyFile(file, config.cursor)) continue;
     const emitAfter = config.cursor ? appendStartOffset(file, config.cursor) : 0;
-
-    let jsonl;
-    try {
-      jsonl = readJsonlFile(file);
-    } catch (error) {
-      warnings.push(`Failed to read Antigravity transcript ${file}: ${(error as Error).message}`);
-      continue;
-    }
+    const saved = config.cursor?.files[pathCacheKey(file)];
 
     const workspacePath = resolveAntigravityWorkspacePath(workspaceMap.get(conversationId), config.projectRoots);
     const projectName = inferProjectName(workspacePath);
@@ -221,67 +217,109 @@ export function parseAntigravityUsage(config: ParserConfig): ParserResult {
       fallbackTime = new Date().toISOString();
     }
 
-    let lastModel: string | null = null;
+    let lastModel: string | null = saved?.lastModel !== undefined ? saved.lastModel : null;
+    let resolvedPrefixModel = saved?.lastModel !== undefined;
+    let prefixScanLimit: number | null = null;
+    let streamResult: { byteLength: number; effectiveStart: number; lineCount: number | undefined };
 
-    jsonl.lines.forEach(({ text: line, lineNumber, endOffset }) => {
-      if (!line.trim()) return;
-      let row: TranscriptRow;
-      try {
-        row = JSON.parse(line) as TranscriptRow;
-      } catch (error) {
-        if (endOffset > emitAfter) {
-          warnings.push(`Failed to parse Antigravity ${file}:${lineNumber}: ${(error as Error).message}`);
-        }
-        return;
-      }
-      if (!row || typeof row !== "object") return;
+    try {
+      const startLineNumber =
+        emitAfter > 0 && saved?.lineCount !== undefined && findLineStartOffset(file, emitAfter) === emitAfter
+          ? saved.lineCount + 1
+          : undefined;
+      streamResult = forEachJsonlLineFrom(
+        file,
+        emitAfter,
+        ({ text: line, endOffset, getLineNumber }) => {
+          if (!line.trim()) return;
+          let row: TranscriptRow;
+          try {
+            row = JSON.parse(line) as TranscriptRow;
+          } catch (error) {
+            if (endOffset > emitAfter) {
+              warnings.push(`Failed to parse Antigravity ${file}:${getLineNumber()}: ${(error as Error).message}`);
+            }
+            return;
+          }
+          if (!row || typeof row !== "object") return;
 
-      const rowType = cleanString(row.type);
-      const explicitModel = cleanString(row.model);
-      if (rowType === "PLANNER_RESPONSE" && explicitModel) {
-        lastModel = explicitModel;
-      }
+          const rowType = cleanString(row.type);
+          const explicitModel = cleanString(row.model);
+          if (rowType === "PLANNER_RESPONSE" && explicitModel) {
+            lastModel = explicitModel;
+          }
 
-      if (endOffset <= emitAfter) return;
-      if (rowType !== "PLANNER_RESPONSE" && rowType !== "CHECKPOINT") return;
+          if (endOffset <= emitAfter) return;
+          if (rowType !== "PLANNER_RESPONSE" && rowType !== "CHECKPOINT") return;
 
-      const rawInput = normalizeTokenCount(row.input_tokens);
-      const cachedInputTokens = normalizeTokenCount(row.cache_read_tokens);
-      const cacheWriteTokens = normalizeTokenCount(row.cache_write_tokens ?? row.cache_creation_input_tokens);
-      // Tokenizer convention: inputTokens = total input the model saw (fresh + cache read + cache write).
-      const inputTokens = rawInput + cachedInputTokens + cacheWriteTokens;
-      const outputTokens = normalizeTokenCount(row.output_tokens);
-      const totalTokens = inputTokens + outputTokens;
-      if (totalTokens === 0) return;
+          if (rowType === "CHECKPOINT" && explicitModel === null && lastModel === null && emitAfter > 0 && !resolvedPrefixModel) {
+            resolvedPrefixModel = true;
+            prefixScanLimit ??= findLineStartOffset(file, emitAfter);
+            scanRawLinesBackward(file, prefixScanLimit, (lineBuf) => {
+              if (!lineBuf.includes(PLANNER_NEEDLE)) return;
+              try {
+                const prevRow = JSON.parse(lineBuf.toString("utf8")) as TranscriptRow;
+                if (cleanString(prevRow?.type) === "PLANNER_RESPONSE") {
+                  const prevModel = cleanString(prevRow.model);
+                  if (prevModel) {
+                    lastModel = prevModel;
+                    return false;
+                  }
+                }
+              } catch {
+                // Ignore malformed historical line during backward scan.
+              }
+            });
+          }
 
-      const inheritedModel = rowType === "CHECKPOINT" && explicitModel === null && lastModel !== null;
-      const model = rowType === "CHECKPOINT" ? explicitModel ?? lastModel : explicitModel;
-      const stepKey =
-        typeof row.step_index === "number" && Number.isSafeInteger(row.step_index) && row.step_index >= 0
-          ? String(row.step_index)
-          : `line-${lineNumber}`;
-      const sourceEventId = `antigravity:${conversationId}:${stepKey}:${rowType}`;
-      if (seenEventIds.has(sourceEventId)) return;
-      seenEventIds.add(sourceEventId);
+          const rawInput = normalizeTokenCount(row.input_tokens);
+          const cachedInputTokens = normalizeTokenCount(row.cache_read_tokens);
+          const cacheWriteTokens = normalizeTokenCount(row.cache_write_tokens ?? row.cache_creation_input_tokens);
+          // Tokenizer convention: inputTokens = total input the model saw (fresh + cache read + cache write).
+          const inputTokens = rawInput + cachedInputTokens + cacheWriteTokens;
+          const outputTokens = normalizeTokenCount(row.output_tokens);
+          const totalTokens = inputTokens + outputTokens;
+          if (totalTokens === 0) return;
 
-      events.push({
-        source: "antigravity",
-        sourceEventId,
-        projectName,
-        sessionId: conversationId,
-        workspacePath,
-        model,
-        inputTokens,
-        outputTokens,
-        cachedInputTokens,
-        cacheWriteTokens,
-        totalTokens,
-        occurredAt: parseOccurredAt(row.created_at, fallbackTime),
-        rawJson: compactRawJson(surface, row, model, inheritedModel),
+          const inheritedModel = rowType === "CHECKPOINT" && explicitModel === null && lastModel !== null;
+          const model = rowType === "CHECKPOINT" ? explicitModel ?? lastModel : explicitModel;
+          const stepKey =
+            typeof row.step_index === "number" && Number.isSafeInteger(row.step_index) && row.step_index >= 0
+              ? String(row.step_index)
+              : `line-${getLineNumber()}`;
+          const sourceEventId = `antigravity:${conversationId}:${stepKey}:${rowType}`;
+          if (seenEventIds.has(sourceEventId)) return;
+          seenEventIds.add(sourceEventId);
+
+          events.push({
+            source: "antigravity",
+            sourceEventId,
+            projectName,
+            sessionId: conversationId,
+            workspacePath,
+            model,
+            inputTokens,
+            outputTokens,
+            cachedInputTokens,
+            cacheWriteTokens,
+            totalTokens,
+            occurredAt: parseOccurredAt(row.created_at, fallbackTime),
+            rawJson: compactRawJson(surface, row, model, inheritedModel),
+          });
+        },
+        { startLineNumber }
+      );
+    } catch (error) {
+      warnings.push(`Failed to read Antigravity transcript ${file}: ${(error as Error).message}`);
+      continue;
+    }
+
+    if (config.cursor) {
+      recordFile(file, config.cursor, streamResult.byteLength, {
+        lastModel,
+        ...(streamResult.lineCount !== undefined ? { lineCount: streamResult.lineCount } : {})
       });
-    });
-
-    if (config.cursor) recordFile(file, config.cursor, jsonl.byteLength);
+    }
   }
 
   return { events, warnings };
@@ -306,12 +344,11 @@ export function diagnoseAntigravity(homeDir: string, projectRoots: string[] = [j
     const workspacePath = resolveAntigravityWorkspacePath(workspaceMap.get(target.conversationId), projectRoots);
     let turns = 0;
     try {
-      const { lines } = readJsonlFile(target.file);
-      for (const { text } of lines) {
-        if (!text.trim()) continue;
+      forEachJsonlLineFrom(target.file, 0, ({ text }) => {
+        if (!text.trim()) return;
         try {
           const row = JSON.parse(text) as TranscriptRow;
-          if (row.type !== "PLANNER_RESPONSE" && row.type !== "CHECKPOINT") continue;
+          if (row.type !== "PLANNER_RESPONSE" && row.type !== "CHECKPOINT") return;
           const total =
             normalizeTokenCount(row.input_tokens) +
             normalizeTokenCount(row.cache_read_tokens) +
@@ -321,7 +358,7 @@ export function diagnoseAntigravity(homeDir: string, projectRoots: string[] = [j
         } catch {
           // Ignore malformed lines during diagnostics.
         }
-      }
+      });
     } catch {
       // Unreadable transcript — still list path.
     }

@@ -3,7 +3,8 @@ import { basename, dirname, join } from "node:path";
 import { normalizeTokenCount, UsageEventInput } from "@/shared/usage";
 import { findWorkspaceFromPath, inferProjectName } from "@/cli/project";
 import { appendStartOffset, recordFile, shouldSkipAppendOnlyFile } from "@/cli/cursor";
-import { readJsonlFile } from "@/parsers/jsonl";
+import { findLineStartOffset, forEachJsonlLineFrom } from "@/parsers/jsonl";
+import { pathCacheKey } from "@/shared/path";
 import { ParserConfig, ParserResult } from "./types";
 
 const KIMI_DIR = ".kimi-code";
@@ -65,6 +66,7 @@ export function parseKimiCodeUsage(config: ParserConfig): ParserResult {
   for (const file of walkWire(root)) {
     if (config.cursor && shouldSkipAppendOnlyFile(file, config.cursor)) continue;
     const emitAfter = config.cursor ? appendStartOffset(file, config.cursor) : 0;
+    const saved = config.cursor?.files[pathCacheKey(file)];
     // .../<sessionDir>/agents/<agentId>/wire.jsonl -> climb three levels.
     const sessionDir = dirname(dirname(dirname(file)));
     if (!workDirCache.has(sessionDir)) workDirCache.set(sessionDir, readWorkDir(sessionDir, sessionIndex));
@@ -72,52 +74,68 @@ export function parseKimiCodeUsage(config: ParserConfig): ParserResult {
     const projectName = inferProjectName(workspacePath);
     const sessionId = basename(sessionDir);
     const fallbackTime = statSync(file).mtime.toISOString();
-    const jsonl = readJsonlFile(file);
 
-    jsonl.lines.forEach(({ text: line, lineNumber, endOffset }) => {
-      if (!line.trim()) return;
-      if (endOffset <= emitAfter) return;
-      try {
-        const row = JSON.parse(line) as any;
-        // Only per-turn usage rows. Each is the incremental usage of one API
-        // request, so summing them is correct. Ignore any future cumulative
-        // "session" scope (would double-count) and every non-usage wire event.
-        if (row.type !== "usage.record" || row.usageScope !== "turn" || !row.usage) return;
+    const startLineNumber =
+      emitAfter > 0 && saved?.lineCount !== undefined && findLineStartOffset(file, emitAfter) === emitAfter
+        ? saved.lineCount + 1
+        : undefined;
+    const streamResult = forEachJsonlLineFrom(
+      file,
+      emitAfter,
+      ({ text: line, endOffset, getLineNumber }) => {
+        if (!line.trim()) return;
+        if (endOffset <= emitAfter) return;
+        const lineNumber = getLineNumber();
+        try {
+          const row = JSON.parse(line) as any;
+          // Only per-turn usage rows. Each is the incremental usage of one API
+          // request, so summing them is correct. Ignore any future cumulative
+          // "session" scope (would double-count) and every non-usage wire event.
+          if (row.type !== "usage.record" || row.usageScope !== "turn" || !row.usage) return;
 
-        const usage = row.usage;
-        const cachedInputTokens = normalizeTokenCount(usage.inputCacheRead);
-        const cacheWriteTokens = normalizeTokenCount(usage.inputCacheCreation);
-        // inputTokens = total input the model saw (fresh + cache read + cache
-        // write), matching the project-wide convention; the two cache buckets
-        // stay as separate subsets for the dashboard decomposition.
-        const inputTokens = normalizeTokenCount(usage.inputOther) + cachedInputTokens + cacheWriteTokens;
-        const outputTokens = normalizeTokenCount(usage.output);
-        const totalTokens = inputTokens + outputTokens;
-        if (totalTokens === 0) return;
+          const usage = row.usage;
+          const cachedInputTokens = normalizeTokenCount(usage.inputCacheRead);
+          const cacheWriteTokens = normalizeTokenCount(usage.inputCacheCreation);
+          // inputTokens = total input the model saw (fresh + cache read + cache
+          // write), matching the project-wide convention; the two cache buckets
+          // stay as separate subsets for the dashboard decomposition.
+          const inputTokens = normalizeTokenCount(usage.inputOther) + cachedInputTokens + cacheWriteTokens;
+          const outputTokens = normalizeTokenCount(usage.output);
+          const totalTokens = inputTokens + outputTokens;
+          if (totalTokens === 0) return;
 
-        const occurredAt =
-          typeof row.time === "number" && Number.isFinite(row.time) ? new Date(row.time).toISOString() : fallbackTime;
+          const occurredAt =
+            typeof row.time === "number" && Number.isFinite(row.time) ? new Date(row.time).toISOString() : fallbackTime;
 
-        events.push({
-          source: "kimicode",
-          sourceEventId: `kimicode:${file}:${lineNumber}:${row.time ?? fallbackTime}`,
-          projectName,
-          sessionId,
-          workspacePath,
-          model: row.model ?? null,
-          inputTokens,
-          outputTokens,
-          cachedInputTokens,
-          cacheWriteTokens,
-          totalTokens,
-          occurredAt,
-          rawJson: row
-        });
-      } catch (error) {
-        warnings.push(`Failed to parse Kimi Code ${file}:${lineNumber}: ${(error as Error).message}`);
-      }
-    });
-    if (config.cursor) recordFile(file, config.cursor, jsonl.byteLength);
+          events.push({
+            source: "kimicode",
+            sourceEventId: `kimicode:${file}:${lineNumber}:${row.time ?? fallbackTime}`,
+            projectName,
+            sessionId,
+            workspacePath,
+            model: row.model ?? null,
+            inputTokens,
+            outputTokens,
+            cachedInputTokens,
+            cacheWriteTokens,
+            totalTokens,
+            occurredAt,
+            rawJson: row
+          });
+        } catch (error) {
+          warnings.push(`Failed to parse Kimi Code ${file}:${lineNumber}: ${(error as Error).message}`);
+        }
+      },
+      { startLineNumber, needLineNumber: true }
+    );
+    if (config.cursor) {
+      recordFile(
+        file,
+        config.cursor,
+        streamResult.byteLength,
+        streamResult.lineCount !== undefined ? { lineCount: streamResult.lineCount } : undefined
+      );
+    }
   }
 
   return { events, warnings };

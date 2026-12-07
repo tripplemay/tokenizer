@@ -3,8 +3,8 @@ import { join } from "node:path";
 import { appendStartOffset, recordFile, shouldSkipAppendOnlyFile } from "@/cli/cursor";
 import { defaultCursorHooksPath, defaultCursorUsagePath, isTokenizerCursorHookEntry } from "@/cli/cursor-hook";
 import { findWorkspaceFromPath, inferProjectName } from "@/cli/project";
-import { readJsonlFile } from "@/parsers/jsonl";
-import { isPathUnder } from "@/shared/path";
+import { findLineStartOffset, forEachJsonlLineFrom } from "@/parsers/jsonl";
+import { isPathUnder, pathCacheKey } from "@/shared/path";
 import { normalizeTokenCount, UsageEventInput } from "@/shared/usage";
 import { ParserConfig, ParserResult } from "./types";
 
@@ -69,14 +69,7 @@ export function parseCursorUsage(
     return { events, warnings };
   }
   const emitAfter = config.cursor ? appendStartOffset(file, config.cursor) : 0;
-
-  let jsonl;
-  try {
-    jsonl = readJsonlFile(file);
-  } catch (error) {
-    warnings.push(`Failed to read Cursor usage log ${file}: ${(error as Error).message}`);
-    return { events, warnings };
-  }
+  const saved = config.cursor?.files[pathCacheKey(file)];
 
   let fallbackTime: string;
   try {
@@ -86,75 +79,96 @@ export function parseCursorUsage(
   }
 
   const seenEventIds = new Set<string>();
-
-  jsonl.lines.forEach(({ text: line, lineNumber, endOffset }) => {
-    if (endOffset <= emitAfter) return;
-    if (!line.trim()) return;
-
-    let row: CursorUsageRow;
-    try {
-      row = JSON.parse(line) as CursorUsageRow;
-    } catch (error) {
-      warnings.push(`Failed to parse Cursor usage ${file}:${lineNumber}: ${(error as Error).message}`);
-      return;
-    }
-    if (!isPlainObject(row)) return;
-
-    // Cursor stop/afterAgentResponse hooks report input_tokens inclusive of
-    // cache_read_tokens + cache_write_tokens.
-    const cachedInputTokens = normalizeTokenCount(row.cache_read_tokens);
-    const cacheWriteTokens = normalizeTokenCount(row.cache_write_tokens);
-    const rawInput = normalizeTokenCount(row.input_tokens);
-    const inputTokens = Math.max(rawInput, cachedInputTokens + cacheWriteTokens);
-    const outputTokens = normalizeTokenCount(row.output_tokens);
-    const totalTokens = inputTokens + outputTokens;
-    if (totalTokens === 0) return;
-
-    const conversationId = cleanString(row.conversation_id);
-    const generationId = cleanString(row.generation_id);
-    const occurredAt = parseTimestamp(row.ts, fallbackTime);
-    const sourceEventId =
-      conversationId && generationId
-        ? `cursor:${conversationId}:${generationId}`
-        : generationId
-          ? `cursor:gen:${generationId}`
-          : `cursor:line:${lineNumber}:${occurredAt}`;
-
-    if (seenEventIds.has(sourceEventId)) return;
-    seenEventIds.add(sourceEventId);
-
-    const workspacePath = resolveWorkspace(row.workspace_roots, config.projectRoots);
-    const projectName = inferProjectName(workspacePath);
-    const model = cleanString(row.model);
-    const hookEvent = cleanString(row.hook_event_name);
-    const status = cleanString(row.status);
-    const loopCount =
-      typeof row.loop_count === "number" && Number.isSafeInteger(row.loop_count) && row.loop_count >= 0
-        ? row.loop_count
+  let streamResult: { byteLength: number; lineCount: number | undefined };
+  try {
+    const startLineNumber =
+      emitAfter > 0 && saved?.lineCount !== undefined && findLineStartOffset(file, emitAfter) === emitAfter
+        ? saved.lineCount + 1
         : undefined;
+    streamResult = forEachJsonlLineFrom(
+      file,
+      emitAfter,
+      ({ text: line, endOffset, getLineNumber }) => {
+        if (endOffset <= emitAfter) return;
+        if (!line.trim()) return;
 
-    events.push({
-      source: "cursor",
-      sourceEventId,
-      projectName,
-      sessionId: conversationId,
-      workspacePath,
-      model,
-      inputTokens,
-      outputTokens,
-      cachedInputTokens,
-      cacheWriteTokens,
-      totalTokens,
-      occurredAt,
-      rawJson: {
-        ...(hookEvent ? { hookEvent } : {}),
-        ...(status ? { status } : {}),
-        ...(loopCount !== undefined ? { loopCount } : {}),
+        let row: CursorUsageRow;
+        try {
+          row = JSON.parse(line) as CursorUsageRow;
+        } catch (error) {
+          warnings.push(`Failed to parse Cursor usage ${file}:${getLineNumber()}: ${(error as Error).message}`);
+          return;
+        }
+        if (!isPlainObject(row)) return;
+
+        // Cursor stop/afterAgentResponse hooks report input_tokens inclusive of
+        // cache_read_tokens + cache_write_tokens.
+        const cachedInputTokens = normalizeTokenCount(row.cache_read_tokens);
+        const cacheWriteTokens = normalizeTokenCount(row.cache_write_tokens);
+        const rawInput = normalizeTokenCount(row.input_tokens);
+        const inputTokens = Math.max(rawInput, cachedInputTokens + cacheWriteTokens);
+        const outputTokens = normalizeTokenCount(row.output_tokens);
+        const totalTokens = inputTokens + outputTokens;
+        if (totalTokens === 0) return;
+
+        const conversationId = cleanString(row.conversation_id);
+        const generationId = cleanString(row.generation_id);
+        const occurredAt = parseTimestamp(row.ts, fallbackTime);
+        const sourceEventId =
+          conversationId && generationId
+            ? `cursor:${conversationId}:${generationId}`
+            : generationId
+              ? `cursor:gen:${generationId}`
+              : `cursor:line:${getLineNumber()}:${occurredAt}`;
+
+        if (seenEventIds.has(sourceEventId)) return;
+        seenEventIds.add(sourceEventId);
+
+        const workspacePath = resolveWorkspace(row.workspace_roots, config.projectRoots);
+        const projectName = inferProjectName(workspacePath);
+        const model = cleanString(row.model);
+        const hookEvent = cleanString(row.hook_event_name);
+        const status = cleanString(row.status);
+        const loopCount =
+          typeof row.loop_count === "number" && Number.isSafeInteger(row.loop_count) && row.loop_count >= 0
+            ? row.loop_count
+            : undefined;
+
+        events.push({
+          source: "cursor",
+          sourceEventId,
+          projectName,
+          sessionId: conversationId,
+          workspacePath,
+          model,
+          inputTokens,
+          outputTokens,
+          cachedInputTokens,
+          cacheWriteTokens,
+          totalTokens,
+          occurredAt,
+          rawJson: {
+            ...(hookEvent ? { hookEvent } : {}),
+            ...(status ? { status } : {}),
+            ...(loopCount !== undefined ? { loopCount } : {}),
+          },
+        });
       },
-    });
-  });
+      { startLineNumber }
+    );
+  } catch (error) {
+    warnings.push(`Failed to read Cursor usage log ${file}: ${(error as Error).message}`);
+    return { events, warnings };
+  }
 
-  if (config.cursor) recordFile(file, config.cursor, jsonl.byteLength);
+  if (config.cursor) {
+    recordFile(
+      file,
+      config.cursor,
+      streamResult.byteLength,
+      streamResult.lineCount !== undefined ? { lineCount: streamResult.lineCount } : undefined
+    );
+  }
   return { events, warnings };
 }
 
