@@ -1,0 +1,157 @@
+{
+  "batch_id": "BL-BACKEND-FIX-SECURITY-DATA",
+  "fix_round": 0,
+  "evaluated_at": "2026-12-07T07:16:00Z",
+  "overall": "PASS",
+  "baseline_deployed_sha": "efa13f5",
+  "local_evaluated_sha": "01fceab",
+  "push_status": "local-only (not pushed to origin/main)",
+  "summary": {
+    "features_total": 7,
+    "features_pass": 7,
+    "features_partial": 0,
+    "features_fail": 0,
+    "findings_total": 9,
+    "findings_pass": 9,
+    "findings_fail": 0
+  },
+  "migration_rehearsal": {
+    "engine": "PostgreSQL 16.16 (ephemeral container eval-security-data-pg on 127.0.0.1:55461, torn down and colima stopped)",
+    "eval_clean": {
+      "result": "PASS",
+      "migrations_applied": 29
+    },
+    "eval_dup": {
+      "result": "PASS",
+      "prior_migrations_applied": 28,
+      "target_migration": "20261207000000_unique_name_only_project",
+      "deduplicated_projects": "3 name-only rows (prj-old, prj-mid, prj-new) for dup-u1 merged to prj-old; workspacePath row prj-ws and tenant dup-u2 row prj-u2 preserved",
+      "fk_repointing": "UsageEvent (ue-1, ue-2, ue-3 -> prj-old) and HarnessProject (hp-old, hp-new -> prj-old) 100% repointed with 0 null/lost links",
+      "partial_unique_index_check": "Postgres SQLSTATE 23505 on Project_userId_name_nameonly_key when inserting duplicate (dup-u1, 'Unknown Project', NULL, NULL)"
+    }
+  },
+  "l1_checks": {
+    "lint": "PASS (npm run lint -> 0 warnings, 0 errors)",
+    "verify": "PASS (npm run verify -> prisma generate + tsc --noEmit 0 errors)",
+    "default_test_suite": "PASS (env -u BACKEND_REVIEW_DB_URL -u EVAL_SECURITY_DATA_DB_URL npm test -> 122 passed | 74 skipped (196), 1594 passed | 213 skipped (1807))",
+    "evaluator_unit_suite": "PASS (npx vitest run tests/evaluator/bl-backend-fix-security-data.test.ts -> 8 passed (8))",
+    "evaluator_db_probe_suite": "PASS (EVAL_SECURITY_DATA_DB_URL=... DATABASE_URL=... npx vitest run tests/evaluator/bl-backend-fix-security-data-db.probe.test.ts -> 9 passed (9))",
+    "build": "PASS (env -u AUTH_SECRET DATABASE_URL=... npm run build -> Next.js 15.5.18 compiled in 6.8s, 6/6 static pages)"
+  },
+  "invariants": {
+    "AGENT_FEATURE_VERSION": 9,
+    "MIN_AGENT_FEATURE_VERSION": 9,
+    "LATEST_AGENT_RELEASE_version": "1.6.0",
+    "backend_review_archive_unmodified": true,
+    "real_user_state_untouched": true
+  },
+  "feature_verdicts": [
+    {
+      "feature_id": "F001",
+      "result": "PASS",
+      "findings": ["B-01"],
+      "evidence": "src/cli/cursor.ts preserves legacy emptyCursor() shape and adds optional opencodeLastTimeUpdated/opencodeSeenIdsAtWatermark; src/parsers/opencode.ts queries coalesce(nullif(time_updated,0), time_created) >= cutoff and advances watermark only after emitting tokenized assistant events. Verified via bl-backend-fix-security-data.test.ts (2/2 B-01 unit tests) and bl-backend-fix-security-data-db.probe.test.ts (runOnce() + SQLite -> POST /api/usage/events/batch -> Postgres)."
+    },
+    {
+      "feature_id": "F002",
+      "result": "PASS",
+      "findings": ["B-02", "B-03"],
+      "evidence": "src/shared/usage.ts clamps tokens to INT4 2147483647; src/shared/input-sanitization.ts strips NUL from keys/values and device/project/model fields; app/api/usage/events/batch/route.ts rejects malformed JSON/missing fields with 400; src/server/ingest.ts isolates bad occurredAt/sourceEventId, nulls invalid/overflow costUsd, and hardens ensureProject concurrency; migration 20261207000000_unique_name_only_project deduplicates & adds partial unique index. Verified via clean+dup migration rehearsals, unit tests (2/2), and DB probes (B-02, B-03)."
+    },
+    {
+      "feature_id": "F003",
+      "result": "PASS",
+      "findings": ["B-06", "B-25"],
+      "evidence": "src/shared/model-price.ts defines isValidTrackableModelKey (<=128, safe charset); detect.ts filters invalid keys, uses hasOwnProperty, caps ingest detect at 5; llm-fallback.ts separates system/user JSON payload; lookup.ts/trigger.ts cap 25 keys / 5 LLM calls; app/api/admin/pricing/scan/route.ts includes REPROCESSABLE_STATUSES (failed/detected). Verified via unit tests (3/3) and DB probes (B-06, B-25)."
+    },
+    {
+      "feature_id": "F004",
+      "result": "PASS",
+      "findings": ["B-05", "B-24"],
+      "evidence": "app/api/harness/report/route.ts uses project-scoped dispatch:<project.id>:<taskId> while reusing same-repoKey legacy dispatch:<taskId> and scoping model:null backfill; resets decision/signature/relay/notifiedAt when re-raised gate has strictly newer raisedAt while preserving signature when raised_at is omitted or unchanged. Verified via DB probes B-05 and B-24 full roundtrip (with Resend email mock and Ed25519 signing)."
+    },
+    {
+      "feature_id": "F005",
+      "result": "PASS",
+      "findings": ["B-04", "B-21"],
+      "evidence": "app/api/summary/route.ts and app/api/summary/daily/route.ts resolve await getUserTimezone(userId) and pass to getDailySummary; app/api/events/route.ts clamps take via parseEventsTake to [1, 500] with default 100. Verified against real Postgres in DB probes B-04 and B-21."
+    },
+    {
+      "feature_id": "F006",
+      "result": "PASS",
+      "findings": [],
+      "evidence": "Verified Generator commits bc6c31c, 03ad319, b02be6b, f5e5524, 05e53b1, 01fceab leave AGENT_FEATURE_VERSION=9, MIN_AGENT_FEATURE_VERSION=9, LATEST_AGENT_RELEASE.version='1.6.0', and full L1 passes."
+    },
+    {
+      "feature_id": "F007",
+      "result": "PASS",
+      "findings": ["B-01", "B-02", "B-03", "B-04", "B-05", "B-06", "B-21", "B-24", "B-25"],
+      "evidence": "Independent isolated Evaluator completed clean+duplicate Postgres 16 migration rehearsals, authored and passed 8 unit tests + 9 real-Postgres probes across all 9 P0/P1 findings, tore down container/colima, and passed full L1."
+    }
+  ],
+  "finding_verdicts": [
+    {
+      "finding_id": "B-01",
+      "severity": "P0",
+      "feature_id": "F001",
+      "result": "PASS",
+      "evidence": "Streaming total=0 and user rows do not advance cursor; time_updated updates, same-ms rows, out-of-order completion, and legacy cursor upgrade all recover cleanly via runOnce() -> POST /api/usage/events/batch -> Postgres."
+    },
+    {
+      "finding_id": "B-02",
+      "severity": "P1",
+      "feature_id": "F002",
+      "result": "PASS",
+      "evidence": "Malformed JSON/missing fields return 400; invalid occurredAt/non-string sourceEventId isolated as rejected=2 while 3 valid siblings insert; costUsd 'NaN'/1e10/-1 nulled; tokens clamped to 2147483647; NUL stripped from rawJson keys, device hostname/platform/metadata, repoKey, and model."
+    },
+    {
+      "finding_id": "B-03",
+      "severity": "P1",
+      "feature_id": "F002",
+      "result": "PASS",
+      "evidence": "Concurrent Promise.all name-only ingestion produces 1 Project row; workspacePath-only sync preserves canonical repoKey name; concurrent repoKey adoption P2002 recovery leaves 0 projectId=null rows; migration deduplicates and enforces Project_userId_name_nameonly_key (23505)."
+    },
+    {
+      "finding_id": "B-04",
+      "severity": "P1",
+      "feature_id": "F005",
+      "result": "PASS",
+      "evidence": "GET /api/summary and GET /api/summary/daily match getDailySummary(tz) for America/Los_Angeles user across UTC day boundary."
+    },
+    {
+      "finding_id": "B-05",
+      "severity": "P1",
+      "feature_id": "F004",
+      "result": "PASS",
+      "evidence": "Two HarnessProjects sharing taskId materialize distinct dispatch:<project.id>:<taskId> UsageEvents; model:null backfill does not cross-mutate; legacy dispatch:<taskId> for matching repoKey is reused without double billing."
+    },
+    {
+      "finding_id": "B-06",
+      "severity": "P1",
+      "feature_id": "F003",
+      "result": "PASS",
+      "evidence": "POST /api/admin/pricing/scan dryRun:true reports toRetry/retryKeys; dryRun:false retries pre-existing failed & detected rows via mocked LiteLLM to auto_applied while leaving approved & rejected untouched."
+    },
+    {
+      "finding_id": "B-21",
+      "severity": "P1",
+      "feature_id": "F005",
+      "result": "PASS",
+      "evidence": "GET /api/events?take=-500000, -2, 0, abc return 100 newest rows in desc order; ?take=99999 returns 500 newest rows in desc order."
+    },
+    {
+      "finding_id": "B-24",
+      "severity": "P1",
+      "feature_id": "F004",
+      "result": "PASS",
+      "evidence": "Full report -> human approve -> runHarnessSync relay (consumedAt=null) -> re-raise with newer raised_at resets decisionSig/relayedAt/notifiedAt and fires 2nd Resend email; omitted or unchanged raised_at preserves decisionSig."
+    },
+    {
+      "finding_id": "B-25",
+      "severity": "P1",
+      "feature_id": "F003",
+      "result": "PASS",
+      "evidence": "Non-admin POST /api/usage/events/batch strips NUL before detection, rejects prompt injection & >128-char model keys, caps new ModelPrice rows at 5, bounds runPriceLookups to 25 keys / 5 LLM calls leaving 25 detected, and isolates model_id in JSON user message."
+    }
+  ]
+}
