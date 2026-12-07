@@ -1,0 +1,152 @@
+{
+  "batch_id": "BL-BACKEND-FIX-PERF-INDEX",
+  "fix_round": 0,
+  "evaluated_at": "2026-12-07T07:03:00Z",
+  "overall": "PASS",
+  "baseline_sha": "363a64d",
+  "local_evaluated_sha": "66becf5",
+  "push_status": "local-only (not pushed to origin/main)",
+  "summary": {
+    "features_total": 8,
+    "features_pass": 8,
+    "features_partial": 0,
+    "features_fail": 0,
+    "findings_total": 13,
+    "findings_pass": 13,
+    "findings_fail": 0
+  },
+  "migration_rehearsal": {
+    "engine": "PostgreSQL 16.16 (ephemeral container eval-perf-index-pg on 127.0.0.1:55462, work_mem=4MB, /dev/shm=64.0M; destroyed and colima stopped)",
+    "eval_clean": {
+      "result": "PASS",
+      "migrations_applied": 46
+    },
+    "eval_upgrade": {
+      "result": "PASS",
+      "prior_migrations_applied": 29,
+      "upgraded_migrations_applied": 46,
+      "seeded_rows": {
+        "UsageEvent": 58000,
+        "QuotaSnapshot": 60,
+        "HarnessProject": 4,
+        "HarnessGate": 520,
+        "HarnessTransition": 6
+      },
+      "new_indexes_valid": 7,
+      "dropped_indexes_absent": 9,
+      "extended_statistics": [
+        "UsageEvent_occurredAt_hour_stats",
+        "UsageEvent_occurredAt_15m_stats"
+      ]
+    }
+  },
+  "l1_checks": {
+    "lint": "PASS (npm run lint -> 0 warnings, 0 errors)",
+    "verify": "PASS (npm run verify -> prisma generate v5.22.0 + tsc --noEmit 0 errors)",
+    "default_test_suite": "PASS (env -u BACKEND_REVIEW_DB_URL -u EVAL_PERF_INDEX_DB_URL npm test -> 127 passed | 75 skipped (202), 1635 passed | 221 skipped (1856))",
+    "evaluator_unit_suite": "PASS (tests/evaluator/bl-backend-fix-perf-index.test.ts -> 12 passed)",
+    "evaluator_db_probe_suite": "PASS (EVAL_PERF_INDEX_DB_URL=... DATABASE_URL=... npx vitest run tests/evaluator/bl-backend-fix-perf-index-db.probe.test.ts -> 8 passed against real PG 16 prior to teardown; subsequent TS-only TransitionRecord->TransitionLike type alias fix verified via tsc --noEmit)",
+    "build": "PASS (env -u AUTH_SECRET DATABASE_URL=postgresql://placeholder:placeholder@localhost:5432/placeholder npm run build -> Next.js 15.5.18 compiled in 9.9s, 6/6 static pages)"
+  },
+  "invariants": {
+    "AGENT_FEATURE_VERSION": 9,
+    "MIN_AGENT_FEATURE_VERSION": 9,
+    "LATEST_AGENT_RELEASE_version": "1.6.0",
+    "backend_review_archive_unmodified": true,
+    "backlog_cleaned": true,
+    "real_user_state_untouched": true
+  },
+  "finding_verdicts": [
+    {
+      "finding_id": "B-18",
+      "severity": "P1",
+      "feature_id": "F001",
+      "result": "PASS",
+      "evidence": "17 single-statement CONCURRENTLY/statistics migrations applied cleanly on both eval_clean (0->46) and seeded eval_upgrade (29->46); 7 new indexes indisvalid=true, 9 redundant indexes dropped, 2 pg_statistic_ext objects created."
+    },
+    {
+      "finding_id": "B-17",
+      "severity": "P1",
+      "feature_id": "F002",
+      "result": "PASS",
+      "evidence": "eventsCursorWhere adds top-level occurredAt <= cursor.occurredAt; PG 16 EXPLAIN uses Index Only Scan on UsageEvent_userId_occurredAt_id_desc_idx (0.049ms, 5 buffers, Heap Fetches=0); app/events/page.tsx omits rawJson."
+    },
+    {
+      "finding_id": "B-16",
+      "severity": "P1",
+      "feature_id": "F002",
+      "result": "PASS",
+      "evidence": "loadPhaseUsage bounds VALUES and outer WHERE with ::timestamp hitting UsageEvent_userId_repoKey_occurredAt_idx (0.273ms); done-only zero-width batch short-circuits with 0 DB queries."
+    },
+    {
+      "finding_id": "B-13",
+      "severity": "P1",
+      "feature_id": "F003",
+      "result": "PASS",
+      "evidence": "getBreakdown(model)=1, getBreakdown(source)=1, getDeviceSummary=1, getSummary(all)=2, getSummary(30d)=3, getDeviceDetail=2, getProjectDetail=2 UsageEvent queries via GROUPING SETS and consolidated groupBy."
+    },
+    {
+      "finding_id": "B-15",
+      "severity": "P1",
+      "feature_id": "F003",
+      "result": "PASS",
+      "evidence": "getModelDetail consolidates into 2 UsageEvent queries (events without rawJson + GROUPING SETS) and PG 16 EXPLAIN hits UsageEvent_userId_model_occurredAt_idx (0.108ms, 28 buffers)."
+    },
+    {
+      "finding_id": "F-29",
+      "severity": "P2",
+      "feature_id": "F003",
+      "result": "PASS",
+      "evidence": "Detail functions exclude rawJson and consolidate redundant per-table scans."
+    },
+    {
+      "finding_id": "B-63",
+      "severity": "P2",
+      "feature_id": "F003",
+      "result": "PASS",
+      "evidence": "getDeviceSummary & getProjectDetail.byModel preserve totalTokens DESC order; 404 ownership checks short-circuit with 0 UsageEvent scans; /api/projects uses take: 500."
+    },
+    {
+      "finding_id": "B-14",
+      "severity": "P1",
+      "feature_id": "F004",
+      "result": "PASS",
+      "evidence": "All 6 bucketed queries show 0 Sort/Disk spill under work_mem=4MB via two-stage HashAggregate and match direct row-level timezone grouping across Asia/Shanghai, America/New_York (DST), Asia/Kolkata (+05:30), and Asia/Kathmandu (+05:45); getHomepageDailyBundle consolidates homepage charts into 1 scan."
+    },
+    {
+      "finding_id": "B-64",
+      "severity": "P2",
+      "feature_id": "F004",
+      "result": "PASS",
+      "evidence": "All summary exports normalize defaults before React.cache/unstable_cache; getEffectivePrices uses React.cache()."
+    },
+    {
+      "finding_id": "B-22",
+      "severity": "P1",
+      "feature_id": "F005",
+      "result": "PASS",
+      "evidence": "MAX_SERIALIZABLE_ATTEMPTS=6 full-jitter backoff, SERIALIZABLE_TX_OPTIONS(5000/15000), all 6 Serializable routes wired; live 5-way concurrent mode-intents POST against PG 16 yields 0 unhandled P2034 500s; exhausted P2034 maps to 503 + Retry-After: 1."
+    },
+    {
+      "finding_id": "F-08",
+      "severity": "P1",
+      "feature_id": "F006",
+      "result": "PASS",
+      "evidence": "/harness split/bounded (100 active, 50 historical, no features, 100 gates + PendingGatesSync), /api/harness/gates take:101, /devices 50/page, shared ClientStatusBadge clock, PG 16 selects HarnessGate_userId_pending_idx and HarnessGate_userId_unconsumed_order_idx."
+    },
+    {
+      "finding_id": "F-14",
+      "severity": "P2",
+      "feature_id": "F006",
+      "result": "PASS",
+      "evidence": "PendingGatesBadge visibility pause + AbortController + 30->60->120s backoff + /harness poll skip; TimezoneReporter conditional PATCH; updateUserTimezoneIfValid preserves User.xmin on PG 16 when timezone matches."
+    },
+    {
+      "finding_id": "F-07",
+      "severity": "P1",
+      "feature_id": "F004/F006",
+      "result": "PASS",
+      "evidence": "getCachedAgentUpdateSummary + revalidateAgentUpdateCache tag invalidation in RootLayout; AutoRefresh visibility cooldown + 60s analytics / 30s control-plane cadence; 4 ApexCharts memoized with useMemo and dynamicAnimation disabled."
+    }
+  ]
+}

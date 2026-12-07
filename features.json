@@ -63,7 +63,7 @@
       "title": "独立隔离 Evaluator 真库双迁移演练、EXPLAIN (ANALYZE, BUFFERS) 与并发回归验收",
       "priority": "high",
       "executor": "evaluator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "隔离上下文 Evaluator 对全部 11 项（B-13..B-18, B-22, F-07, F-08, F-29, F-14）完成代码核查与临时 PostgreSQL 16 容器双库迁移演练（eval_clean 46 迁移 + eval_upgrade 29->46 迁移）及真库 EXPLAIN/并发探针验证；验后销毁容器并停止 colima；重跑 L1 全绿；产出 signoff 报告与 verdict JSON 并更新 status。"
     }
   ]
