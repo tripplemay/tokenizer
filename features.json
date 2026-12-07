@@ -1,70 +1,46 @@
 {
-  "batch": "BL-BACKEND-FIX-PERF-INDEX",
-  "spec": "docs/specs/BL-BACKEND-FIX-PERF-INDEX-spec.md",
+  "batch": "BL-HOMEPAGE-REALTIME-SYNC",
+  "spec": "docs/specs/BL-HOMEPAGE-REALTIME-SYNC-spec.md",
   "features": [
     {
       "id": "F001",
-      "title": "零锁表 CONCURRENTLY 索引治理与表达式统计迁移（B-18, B-15, B-16, B-17, B-13, F-08）",
+      "title": "实现零 SWR 写穿失效进程内缓存层 src/server/fresh-cache.ts",
       "priority": "high",
       "executor": "generator",
-      "status": "completed",
-      "acceptance": "prisma/schema.prisma 与 17 个顺序迁移（20261207100001..17）严格遵循每条 CONCURRENTLY 单语句独占一文件、先建 7 个新索引再删 9 个冗余/旧索引、最后建两项 CREATE STATISTICS + ANALYZE；新增 tests/server/migration-concurrently.test.ts 校验通过且 npx prisma validate 与 npm run verify 退出 0。"
+      "status": "pending",
+      "acceptance": "globalThis[Symbol.for(\"@tokenizer/fresh-cache-store\")] 单例共享 entries/inFlight/epochs/bootId；严格 Hard TTL 过期同步重算无 SWR；invalidateFreshCacheTags 支持同 tag 无限次连续递增生效；Single-Flight 并发合并且写竞态禁止旧结果回写污染；getDashboardVersion O(1) 零 DB 产出；tests/server/fresh-cache.test.ts 与 verify 全绿。"
     },
     {
       "id": "F002",
-      "title": "修复 B-17 & B-16：/events 游标上界寻址与 loadPhaseUsage 标量边界及零宽短路",
+      "title": "迁移全部首页服务端缓存并接通全量 9 处写入端同步失效",
       "priority": "high",
       "executor": "generator",
-      "status": "completed",
-      "acceptance": "eventsCursorWhere 新增 occurredAt <= cursor.occurredAt 顶层界；app/events/page.tsx 显式 select 排除 rawJson；loadPhaseUsage 外层追加 minStart/maxEnd ::timestamp 标量界（VALUES 对齐 ::timestamp），且 getBatchCostImpl 在全零宽区间（如 done-only）零 DB 查询短路返回；单测全绿。"
+      "status": "pending",
+      "acceptance": "summaries.ts（9 导出）、quota.ts、model-prices.ts、agent-version.ts 全部迁移至 React.cache + withFreshCache（不改 harness-cost.ts）；ingestUsageEvents、heartbeat、enroll、quota/snapshots/batch、harness/report、harness-relay-identity、cleanup-claude-legacy、pricing/review 与 lookup 全部按域同步失效并保留原有 tag 测试契约；tests/server/cache-invalidation-wiring.test.ts 与 lint/verify/相关单测全绿。"
     },
     {
       "id": "F003",
-      "title": "修复 B-13, B-15, F-29 & B-63：消除 summaries.ts 重复全量扫描、合并详情页查询与 404 前置",
+      "title": "新增零 DB 版本探针、升级 AutoRefresh、ClientRelativeTime 与秒级时间对齐",
       "priority": "high",
       "executor": "generator",
-      "status": "completed",
-      "acceptance": "getBreakdown(model)=1 查询、getBreakdown(source)=1 查询、getDeviceSummary=1 次 groupBy 并按 totalTokens DESC 排序、getSummary 经 GROUPING SETS 降至 <=2/3 查询、getDeviceDetail/getProjectDetail/getModelDetail 各降至 2 次 UsageEvent 查询且排除 rawJson；详情页 404 前置零扫描，/api/projects 加 take:500；新增 summaries-perf.test.ts 全绿。"
+      "status": "pending",
+      "acceptance": "新增 GET /api/dashboard/version（auth 401/200、no-store、0 DB 查询）；AutoRefresh 解耦 visibilityCooldownMs=3000ms、支持 versionUrl(15s 探针 + 退避 + 挂载校对 initialVersion) 与 pageshow(persisted) 刷新；新增 ClientRelativeTime 复用共享时钟并带秒级 title，数据质量卡改用 formatDateTimeSeconds，RangeSelector/GitFilterToggle 设 prefetch={false}；首页与 /devices 接线并有单测全绿。"
     },
     {
       "id": "F004",
-      "title": "修复 B-14, B-64 & F-07(服务端)：日图两阶段无外排聚合、首页单扫合并、React.cache 去重与 agent-version 缓存",
+      "title": "全量 L1 门禁验证与状态移交（building -> verifying）",
       "priority": "high",
       "executor": "generator",
-      "status": "completed",
-      "acceptance": "全部 6 条时间分桶 SQL 改用 isWholeHourTimezone(tz) 自适应 1h/15m 两阶段预聚合（Stage 1 内计算逐行 billableTokens，去冗余 ORDER BY）；新增 getHomepageDailyBundle 单扫合并首页 3 张日图；所有摘要导出与 getEffectivePrices 套用 React.cache() 与默认参数归一；app/layout.tsx 改用带 tag 失效的 getCachedAgentUpdateSummary（保留纯 getAgentUpdateSummary）；单测全绿。"
+      "status": "pending",
+      "acceptance": "npm run lint（0 warning/error）、npm run verify、env -u BACKEND_REVIEW_DB_URL -u EVAL_PERF_INDEX_DB_URL npm test 与无 AUTH_SECRET 的 npm run build 全部退出 0；AGENT_FEATURE_VERSION=9、LATEST_AGENT_RELEASE=1.6.0、harness-cost.ts 与 backend-review/*.probe.test.ts 均未改动；progress.json 切至 verifying。"
     },
     {
       "id": "F005",
-      "title": "修复 B-22：Serializable 事务指数退避抖动、mode-intents 重试与耗尽 503 映射",
-      "priority": "high",
-      "executor": "generator",
-      "status": "completed",
-      "acceptance": "retrySerializableTransaction 提升至 MAX_SERIALIZABLE_ATTEMPTS=6 并执行 full-jitter 指数退避，导出 SERIALIZABLE_TX_OPTIONS(maxWait:5000,timeout:15000) 与 serializationConflictResponse(503+Retry-After:1)；POST /api/harness/mode-intents 套重试且全部 6 条 Serializable 路由统一超时配置与 503 耗尽响应；新增 serializable-transaction.test.ts 与更新路由单测全绿。"
-    },
-    {
-      "id": "F006",
-      "title": "修复 F-08, F-14 & F-07(客户端)：/harness & /devices 有界化、共享时钟、徽章退避同步、timezone 零无效写入、AutoRefresh 冷却/60s 与图表防重绘",
-      "priority": "high",
-      "executor": "generator",
-      "status": "completed",
-      "acceptance": "/harness 拆活跃/历史两路有界查询并去 features、gates 限 100 配合部分索引精确 pendingCount 与 PendingGatesSync；/api/harness/gates 加限；/devices 每页 50 分页；ClientStatusBadge 共享单定时器；PendingGatesBadge 隐藏暂停/AbortController/退避且 /harness 跳过轮询；updateUserTimezoneIfValid compare-and-update 且 TimezoneReporter 同值跳过；AutoRefresh 冷却+分析页 60s/控制面 30s；4 个 ApexChart memoize+禁动态重绘；i18n 与单测全绿。"
-    },
-    {
-      "id": "F007",
-      "title": "全量 L1 验证与状态切换（building -> verifying）",
-      "priority": "high",
-      "executor": "generator",
-      "status": "completed",
-      "acceptance": "npm run lint（0 error/warning）、npm run verify、env -u BACKEND_REVIEW_DB_URL npm test 与无 AUTH_SECRET 的 npm run build 全部退出码 0；AGENT_FEATURE_VERSION=9、LATEST_AGENT_RELEASE=1.6.0 与 backend-review 历史探针均未变更；progress.json 切换至 verifying 并填写简洁 generator_handoff。"
-    },
-    {
-      "id": "F008",
-      "title": "独立隔离 Evaluator 真库双迁移演练、EXPLAIN (ANALYZE, BUFFERS) 与并发回归验收",
+      "title": "独立隔离 Evaluator 审校、多轮写穿实证与 L1 复验",
       "priority": "high",
       "executor": "evaluator",
-      "status": "completed",
-      "acceptance": "隔离上下文 Evaluator 对全部 11 项（B-13..B-18, B-22, F-07, F-08, F-29, F-14）完成代码核查与临时 PostgreSQL 16 容器双库迁移演练（eval_clean 46 迁移 + eval_upgrade 29->46 迁移）及真库 EXPLAIN/并发探针验证；验后销毁容器并停止 colima；重跑 L1 全绿；产出 signoff 报告与 verdict JSON 并更新 status。"
+      "status": "pending",
+      "acceptance": "独立隔离上下文 Evaluator 逐项核查全部首页卡片与写入链路零遗漏；新增并全过 tests/evaluator/bl-homepage-realtime-sync.test.ts（覆盖 3 轮连续写穿零 SWR、Hard TTL 过期、写竞态、/api/dashboard/version、AutoRefresh、ClientRelativeTime、秒级对齐与不变量）；重跑全量 L1 通过；产出 signoff 与 verdict 并切 status 至 done。"
     }
   ]
 }
