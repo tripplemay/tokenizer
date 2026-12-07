@@ -1,0 +1,48 @@
+{
+  "batch_id": "BL-WEB-PERF-STABILITY",
+  "fix_round": 0,
+  "evaluated_at": "2026-12-07T09:28:00Z",
+  "overall": "PASS",
+  "baseline_sha": "5f51b5e",
+  "generator_handoff_sha": "a3ecaf7",
+  "push_status": "local-only (Evaluator did not git push)",
+  "summary": {
+    "features_total": 5,
+    "features_pass": 5,
+    "features_partial": 0,
+    "features_fail": 0
+  },
+  "l1_checks": {
+    "lint": "PASS (npm run lint -> 0 warnings, 0 errors)",
+    "verify": "PASS (npm run verify -> prisma generate v5.22.0 + tsc --noEmit 0 errors)",
+    "default_test_suite": "PASS (env -u BACKEND_REVIEW_DB_URL -u EVAL_PERF_INDEX_DB_URL npm test -> 137 passed | 75 skipped (212), 1699 passed | 221 skipped (1920))",
+    "evaluator_suite": "PASS (tests/evaluator/bl-web-perf-stability.test.ts -> 14 passed)",
+    "build": "PASS (env -u AUTH_SECRET npm run build -> Next.js 15.5.18 compiled in 10.0s, 7/7 static pages; .next/static/css total 84,613 bytes [845B + 83,768B]; .next/server/app/favicon.ico/route.js generated)"
+  },
+  "verified_checks": [
+    {
+      "id": "f001-sparkline-safe-apex-hydration",
+      "result": "PASS",
+      "evidence": "app/_components/sparkline.tsx has zero react-apexcharts / next/dynamic imports and emits finite SVG paths for empty, single, negative/flat, 2-point, NaN, and Infinity inputs with preserved accent color; SafeApexChart disables redrawOnParentResize/redrawOnWindowResize, defers via IntersectionObserver(200px), enforces isConnected + >=16x16px dimensions, sanitizes non-finite series points, and clears w.globals.resizeTimer + neutralizes hooks before destroy(); BarChart/LineChart preserve {chartData, chartOptions} contract and forward ready={chartTypeReady}; AnimatedNumber renders authoritative SSR values immediately."
+    },
+    {
+      "id": "f002-db-singleton-cache-decoupling-grouping-sets",
+      "result": "PASS",
+      "evidence": "src/server/db.ts binds PrismaClient unconditionally on globalThis[Symbol.for(\"@tokenizer/prisma\")]; fresh-cache preserves 6-segment getDashboardVersion() and decouples timezone & deviceNames tags; heartbeat handles optional mocked name safely and routine heartbeats avoid UsageEvent/QuotaSnapshot re-scans while keeping getDeviceSummary 1st-read fresh; getHomepageOverviewBundle executes 1 single-pass GROUPING SETS query matching getSummary/getProjectSummary/getDeviceSummary/getBreakdown across masks 7, 3, 5, 6, Unknown Project, null project, null/unpriced models, gitOnly, and 7d priorCompute/priorCost; app/page.tsx and app/devices/page.tsx warm queries in parallel and keep prefetch={false} on drilldowns."
+    },
+    {
+      "id": "f003-navigation-streaming-css-resilience-favicon",
+      "result": "PASS",
+      "evidence": "NavigationProgress wrapped in <Suspense fallback={null}> in AdminShell; SidebarLinks sets prefetch={false}, pending highlight, and onNavigate drawer close; 4 loading.tsx routes present; PendingGatesBadge narrows useEffect to [isHarnessPage]; next.config.mjs emits X-Accel-Buffering: no on dynamic routes; deploy/nginx/tokenizer.conf sets proxy_buffering off, Connection \"\", and text/x-component gzip; duplicate @tailwind and all Google Fonts @imports removed (built CSS 84,613 bytes vs ~165.5KB); bilingual app/error.tsx & app/global-error.tsx + en/zh-CN errorBoundary key parity; AutoRefresh guards navigator.onLine === false and recovers on visible online; valid ICO app/favicon.ico (314 bytes, 00 00 01 00) built to .next/server/app/favicon.ico/route.js."
+    }
+  ],
+  "invariants": {
+    "AGENT_FEATURE_VERSION": 9,
+    "MIN_AGENT_FEATURE_VERSION": 9,
+    "LATEST_AGENT_RELEASE_version": "1.6.0",
+    "zero_db_migrations_vs_5f51b5e": true,
+    "harness_cost_unmodified_vs_5f51b5e": true,
+    "existing_evaluator_probes_unmodified_vs_5f51b5e": true,
+    "real_user_state_untouched": true
+  }
+}

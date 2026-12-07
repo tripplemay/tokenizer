@@ -39,7 +39,7 @@
       "title": "独立隔离 Evaluator 审校、性能与稳定性探针实证与 L1 复验",
       "priority": "high",
       "executor": "evaluator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "独立隔离上下文 Evaluator 审计全部源码改动与 spec；新增并全过 tests/evaluator/bl-web-perf-stability.test.ts；重跑全量 L1 通过；产出 docs/test-reports/BL-WEB-PERF-STABILITY-signoff-2026-12-07.md 与 verdict json 并切 status 至 done。"
     }
   ]
