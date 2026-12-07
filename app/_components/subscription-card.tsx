@@ -4,7 +4,7 @@ import Card from "@/components/card";
 import { getQuotaLatest, type QuotaLatestProvider, type QuotaLatestWindow } from "@/server/quota";
 import { getUserTimezone } from "@/server/timezone";
 import { formatUsd } from "@/shared/format";
-import { formatQuotaTimestamp, getQuotaFreshness, getQuotaRemaining, getQuotaWindowDuration, orderQuotaAccounts, summarizeProviderQuota } from "@/shared/quota-presentation";
+import { formatQuotaTimestamp, getQuotaFreshness, getQuotaRemaining, getQuotaWindowDuration, orderQuotaAccounts, summarizeProviderQuota, type ProviderQuotaSummary } from "@/shared/quota-presentation";
 import { SubscriptionCollapsible, type SubscriptionSummaryItem } from "./subscription-collapsible";
 
 export async function SubscriptionCard({ userId }: { userId: string }) {
@@ -38,31 +38,19 @@ export async function SubscriptionCard({ userId }: { userId: string }) {
   const summaries: SubscriptionSummaryItem[] = [];
   if (codexAccounts.length > 0) {
     cards.push(<CodexSubscriptionCard key="codex-chatgpt" accounts={codexAccounts} t={t} tz={tz} locale={locale} now={now} />);
-    summaries.push({
-      ...summarizeProviderQuota("codex-chatgpt", codexAccounts, now),
-      label: t("subscription.summary.providers.codex-chatgpt")
-    });
+    summaries.push(buildSummaryItem(summarizeProviderQuota("codex-chatgpt", codexAccounts, now), t));
   }
   if (antigravityAccounts.length > 0) {
     cards.push(<AntigravitySubscriptionCard key="antigravity" accounts={antigravityAccounts} t={t} tz={tz} locale={locale} now={now} />);
-    summaries.push({
-      ...summarizeProviderQuota("antigravity", antigravityAccounts, now),
-      label: t("subscription.summary.providers.antigravity")
-    });
+    summaries.push(buildSummaryItem(summarizeProviderQuota("antigravity", antigravityAccounts, now), t));
   }
   if (grokAccounts.length > 0) {
     cards.push(<GrokSubscriptionCard key="grok-build" accounts={grokAccounts} t={t} tz={tz} locale={locale} now={now} />);
-    summaries.push({
-      ...summarizeProviderQuota("grok-build", grokAccounts, now),
-      label: t("subscription.summary.providers.grok-build")
-    });
+    summaries.push(buildSummaryItem(summarizeProviderQuota("grok-build", grokAccounts, now), t));
   }
   if (cursorAccounts.length > 0) {
     cards.push(<CursorSubscriptionCard key="cursor" accounts={cursorAccounts} t={t} tz={tz} locale={locale} now={now} />);
-    summaries.push({
-      ...summarizeProviderQuota("cursor", cursorAccounts, now),
-      label: t("subscription.summary.providers.cursor")
-    });
+    summaries.push(buildSummaryItem(summarizeProviderQuota("cursor", cursorAccounts, now), t));
   }
 
   if (cards.length === 0) {
@@ -83,6 +71,22 @@ export async function SubscriptionCard({ userId }: { userId: string }) {
 
 type Translator = (key: string, values?: Record<string, string | number>) => string;
 type SnapshotContext = { t: Translator; tz: string; locale: string; now: number };
+
+function buildSummaryItem(summary: ProviderQuotaSummary, t: Translator): SubscriptionSummaryItem {
+  const { buckets, ...base } = summary;
+  return {
+    ...base,
+    label: t(`subscription.summary.providers.${base.provider}`),
+    ...(buckets
+      ? {
+          buckets: buckets.map((b) => ({
+            ...b,
+            label: t(`subscription.summary.antigravityBuckets.${b.key}`)
+          }))
+        }
+      : {})
+  };
+}
 
 function CodexSubscriptionCard({ accounts, t, tz, locale, now }: { accounts: QuotaLatestProvider[] } & SnapshotContext) {
   return (

@@ -439,6 +439,10 @@
         "antigravity": "Antigravity",
         "grok-build": "Grok",
         "cursor": "Cursor"
+      },
+      "antigravityBuckets": {
+        "gemini": "Gemini",
+        "thirdParty": "Claude/GPT"
       }
     },
     "codex": {

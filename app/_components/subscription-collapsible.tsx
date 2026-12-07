@@ -2,10 +2,15 @@
 
 import React, { useId, useState } from "react";
 import { MdBolt, MdExpandMore } from "react-icons/md";
-import type { ProviderQuotaSummary, QuotaSummaryTone } from "@/shared/quota-presentation";
+import type { ProviderQuotaSummary, QuotaSummaryBucket, QuotaSummaryTone } from "@/shared/quota-presentation";
 
-export type SubscriptionSummaryItem = ProviderQuotaSummary & {
+export type SubscriptionSummaryBucketItem = QuotaSummaryBucket & {
   label: string;
+};
+
+export type SubscriptionSummaryItem = Omit<ProviderQuotaSummary, "buckets"> & {
+  label: string;
+  buckets?: SubscriptionSummaryBucketItem[];
 };
 
 const DOT_CLASS_BY_TONE: Record<QuotaSummaryTone, string> = {
@@ -23,6 +28,23 @@ const PILL_CLASS_BY_TONE: Record<QuotaSummaryTone, string> = {
   pending: "border-gray-200 bg-gray-50/70 text-gray-500 dark:border-white/10 dark:bg-white/5 dark:text-gray-400",
   unknown: "border-gray-200 bg-gray-50/70 text-gray-500 dark:border-white/10 dark:bg-white/5 dark:text-gray-400"
 };
+
+const BUCKET_TEXT_CLASS_BY_TONE: Record<QuotaSummaryTone, string> = {
+  healthy: "text-navy-700 dark:text-white",
+  warning: "text-amber-700 dark:text-amber-300",
+  danger: "text-red-600 dark:text-red-300",
+  pending: "text-gray-500 dark:text-gray-400",
+  unknown: "text-gray-500 dark:text-gray-400"
+};
+
+function formatQuotaSummaryValue(
+  remaining: number | null,
+  tone: QuotaSummaryTone,
+  pendingRefreshLabel: string
+): string {
+  if (remaining != null) return `${remaining}%`;
+  return tone === "pending" ? pendingRefreshLabel : "—";
+}
 
 function resolveBarBorderClass(summaries: SubscriptionSummaryItem[]): string {
   if (summaries.some((s) => s.tone === "danger")) {
@@ -76,22 +98,49 @@ export function SubscriptionCollapsible({
 
         <span className="flex flex-wrap items-center gap-2">
           {summaries.map((item) => {
-            const valueText =
-              item.remaining != null
-                ? `${item.remaining}%`
-                : item.tone === "pending"
-                  ? pendingRefreshLabel
-                  : "—";
+            const hasBuckets = Array.isArray(item.buckets) && item.buckets.length > 0;
+            const valueText = formatQuotaSummaryValue(item.remaining, item.tone, pendingRefreshLabel);
             return (
               <span
                 key={item.provider}
                 data-summary-provider={item.provider}
                 data-summary-tone={item.tone}
-                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs ${PILL_CLASS_BY_TONE[item.tone]}`}
+                className={`inline-flex flex-wrap items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs ${PILL_CLASS_BY_TONE[item.tone]}`}
               >
-                <span className={`h-2 w-2 flex-shrink-0 rounded-full ${DOT_CLASS_BY_TONE[item.tone]}`} aria-hidden="true" />
-                <span>{item.label}</span>
-                <span className="font-semibold tabular-nums">{valueText}</span>
+                {hasBuckets ? (
+                  <>
+                    <span className="font-medium">{item.label}</span>
+                    {item.buckets!.map((bucket, idx) => (
+                      <React.Fragment key={bucket.key}>
+                        {idx > 0 && (
+                          <span className="opacity-40" aria-hidden="true">
+                            ·
+                          </span>
+                        )}
+                        <span
+                          data-summary-bucket={bucket.key}
+                          data-summary-bucket-tone={bucket.tone}
+                          className={`inline-flex items-center gap-1 ${BUCKET_TEXT_CLASS_BY_TONE[bucket.tone]}`}
+                        >
+                          <span
+                            className={`h-2 w-2 flex-shrink-0 rounded-full ${DOT_CLASS_BY_TONE[bucket.tone]}`}
+                            aria-hidden="true"
+                          />
+                          <span className="opacity-80">{bucket.label}</span>
+                          <span className="font-semibold tabular-nums">
+                            {formatQuotaSummaryValue(bucket.remaining, bucket.tone, pendingRefreshLabel)}
+                          </span>
+                        </span>
+                      </React.Fragment>
+                    ))}
+                  </>
+                ) : (
+                  <>
+                    <span className={`h-2 w-2 flex-shrink-0 rounded-full ${DOT_CLASS_BY_TONE[item.tone]}`} aria-hidden="true" />
+                    <span>{item.label}</span>
+                    <span className="font-semibold tabular-nums">{valueText}</span>
+                  </>
+                )}
                 {item.accountCount > 1 && <span className="text-[11px] opacity-70">+{item.accountCount - 1}</span>}
               </span>
             );

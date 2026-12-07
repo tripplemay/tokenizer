@@ -759,4 +759,198 @@ describe("SubscriptionCard collapsible summary & summarizeProviderQuota", () => 
     refreshedBtn.props.onClick();
     expect(expandedState).toBe(false);
   });
+
+  it("summarizes Antigravity Gemini and Claude/GPT pools separately without external spend masking primary", () => {
+    const now = Date.parse("2026-12-07T00:05:00.000Z");
+    const freshAt = "2026-12-07T00:04:00.000Z";
+    const staleAt = "2026-12-06T23:00:00.000Z";
+
+    // Case 1: Gemini 92%/94% + Claude/GPT 50% -> primary 92% healthy + buckets [92, 50].
+    const dualAccount: QuotaLatestProvider = {
+      accountKey: "agy-dual",
+      capturedAt: freshAt,
+      capturedBy: null,
+      windows: [
+        { windowKey: "gemini-weekly", capturedAt: freshAt, utilization: 0.06, usedRaw: null, limitRaw: null, unit: "percent", resetsAt: null, rawJson: { group: "Gemini Models" } },
+        { windowKey: "gemini-5h", capturedAt: freshAt, utilization: 0.08, usedRaw: null, limitRaw: null, unit: "percent", resetsAt: null, rawJson: { group: "Gemini Models" } },
+        { windowKey: "3p-5h", capturedAt: freshAt, utilization: 0.5, usedRaw: null, limitRaw: null, unit: "percent", resetsAt: null, rawJson: { group: "Claude and GPT models" } }
+      ]
+    };
+    expect(summarizeProviderQuota("antigravity", [dualAccount], now)).toEqual({
+      provider: "antigravity",
+      remaining: 92,
+      tone: "healthy",
+      accountCount: 1,
+      buckets: [
+        { key: "gemini", remaining: 92, tone: "healthy", isPrimary: true },
+        { key: "thirdParty", remaining: 50, tone: "healthy", isPrimary: false }
+      ]
+    });
+
+    // Case 2: Gemini 92% + Claude/GPT 8% (danger) -> top-level stays healthy, thirdParty bucket is danger.
+    const lowExternal: QuotaLatestProvider = {
+      ...dualAccount,
+      windows: [
+        dualAccount.windows[1],
+        { windowKey: "3p-5h", capturedAt: freshAt, utilization: 0.92, usedRaw: null, limitRaw: null, unit: "percent", resetsAt: null, rawJson: { group: "Claude and GPT models" } }
+      ]
+    };
+    expect(summarizeProviderQuota("antigravity", [lowExternal], now)).toEqual({
+      provider: "antigravity",
+      remaining: 92,
+      tone: "healthy",
+      accountCount: 1,
+      buckets: [
+        { key: "gemini", remaining: 92, tone: "healthy", isPrimary: true },
+        { key: "thirdParty", remaining: 8, tone: "danger", isPrimary: false }
+      ]
+    });
+
+    // Case 3: Gemini 8% (danger) + Claude/GPT 90% -> top-level is danger (8%).
+    const lowGemini: QuotaLatestProvider = {
+      ...dualAccount,
+      windows: [
+        { windowKey: "gemini-5h", capturedAt: freshAt, utilization: 0.92, usedRaw: null, limitRaw: null, unit: "percent", resetsAt: null, rawJson: { group: "Gemini Models" } },
+        { windowKey: "3p-5h", capturedAt: freshAt, utilization: 0.1, usedRaw: null, limitRaw: null, unit: "percent", resetsAt: null, rawJson: { group: "Claude and GPT models" } }
+      ]
+    };
+    expect(summarizeProviderQuota("antigravity", [lowGemini], now)).toEqual({
+      provider: "antigravity",
+      remaining: 8,
+      tone: "danger",
+      accountCount: 1,
+      buckets: [
+        { key: "gemini", remaining: 8, tone: "danger", isPrimary: true },
+        { key: "thirdParty", remaining: 90, tone: "healthy", isPrimary: false }
+      ]
+    });
+
+    // Case 4: Mixed freshness (Gemini fresh 92%, Claude/GPT stale) -> thirdParty is pending, no stale leak.
+    const mixedFresh: QuotaLatestProvider = {
+      ...dualAccount,
+      windows: [
+        dualAccount.windows[1],
+        { windowKey: "3p-5h", capturedAt: staleAt, utilization: 0.85, usedRaw: null, limitRaw: null, unit: "percent", resetsAt: null, rawJson: { group: "Claude and GPT models" } }
+      ]
+    };
+    expect(summarizeProviderQuota("antigravity", [mixedFresh], now)).toEqual({
+      provider: "antigravity",
+      remaining: 92,
+      tone: "healthy",
+      accountCount: 1,
+      buckets: [
+        { key: "gemini", remaining: 92, tone: "healthy", isPrimary: true },
+        { key: "thirdParty", remaining: null, tone: "pending", isPrimary: false }
+      ]
+    });
+
+    // Case 5: Both pools stale -> collapses cleanly to single pending without duplicate buckets.
+    const allStale: QuotaLatestProvider = {
+      accountKey: "agy-stale",
+      capturedAt: staleAt,
+      capturedBy: null,
+      windows: [
+        { windowKey: "gemini-5h", capturedAt: staleAt, utilization: 0.08, usedRaw: null, limitRaw: null, unit: "percent", resetsAt: null, rawJson: { group: "Gemini Models" } },
+        { windowKey: "3p-5h", capturedAt: staleAt, utilization: 0.5, usedRaw: null, limitRaw: null, unit: "percent", resetsAt: null, rawJson: { group: "Claude and GPT models" } }
+      ]
+    };
+    expect(summarizeProviderQuota("antigravity", [allStale], now)).toEqual({
+      provider: "antigravity",
+      remaining: null,
+      tone: "pending",
+      accountCount: 1
+    });
+
+    // Case 6: Gemini-only -> single value without buckets; third-party-only -> single Claude/GPT bucket; windowKey fallback when group absent.
+    const geminiOnly: QuotaLatestProvider = {
+      accountKey: "agy-gemini-only",
+      capturedAt: freshAt,
+      capturedBy: null,
+      windows: [{ windowKey: "gemini-5h", capturedAt: freshAt, utilization: 0.12, usedRaw: null, limitRaw: null, unit: "percent", resetsAt: null, rawJson: null }]
+    };
+    expect(summarizeProviderQuota("antigravity", [geminiOnly], now)).toEqual({
+      provider: "antigravity",
+      remaining: 88,
+      tone: "healthy",
+      accountCount: 1
+    });
+
+    const thirdPartyOnly: QuotaLatestProvider = {
+      accountKey: "agy-3p-only",
+      capturedAt: freshAt,
+      capturedBy: null,
+      windows: [{ windowKey: "3p-5h", capturedAt: freshAt, utilization: 0.5, usedRaw: null, limitRaw: null, unit: "percent", resetsAt: null, rawJson: null }]
+    };
+    expect(summarizeProviderQuota("antigravity", [thirdPartyOnly], now)).toEqual({
+      provider: "antigravity",
+      remaining: 50,
+      tone: "healthy",
+      accountCount: 1,
+      buckets: [{ key: "thirdParty", remaining: 50, tone: "healthy", isPrimary: false }]
+    });
+  });
+
+  it("renders Antigravity dual-pool pill in SSR in both locales while bar border follows Gemini primary tone", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-07T00:05:00.000Z"));
+    const freshAt = "2026-12-07T00:04:00.000Z";
+    const staleAt = "2026-12-06T23:00:00.000Z";
+
+    const agyAccount: QuotaLatestProvider = {
+      accountKey: "inst-1",
+      capturedAt: freshAt,
+      capturedBy: { id: "dev-1", name: "MacBook-Air" },
+      windows: [
+        { windowKey: "gemini-5h", capturedAt: freshAt, utilization: 0.08, usedRaw: null, limitRaw: null, unit: "percent", resetsAt: null, rawJson: { group: "Gemini Models" } },
+        { windowKey: "3p-5h", capturedAt: freshAt, utilization: 0.92, usedRaw: null, limitRaw: null, unit: "percent", resetsAt: null, rawJson: { group: "Claude and GPT models" } }
+      ]
+    };
+
+    for (const locale of ["en", "zh-CN"] as const) {
+      const messages = JSON.parse(readFileSync(`messages/${locale}.json`, "utf8"));
+      mocks.getLocale.mockResolvedValue(locale);
+      mocks.getUserTimezone.mockResolvedValue("Asia/Shanghai");
+      mocks.getTranslations.mockResolvedValue(createTranslator({ locale, messages, onError: (e) => { throw e; } }));
+      mocks.getQuotaLatest.mockResolvedValue({
+        byProvider: { antigravity: agyAccount },
+        accountsByProvider: { antigravity: [agyAccount] }
+      });
+
+      const html = await render();
+      expect(html).toContain('data-summary-provider="antigravity" data-summary-tone="healthy"');
+      expect(html).toContain('data-summary-bucket="gemini" data-summary-bucket-tone="healthy"');
+      expect(html).toContain('data-summary-bucket="thirdParty" data-summary-bucket-tone="danger"');
+      expect(html).toContain("Gemini");
+      expect(html).toContain("92%");
+      expect(html).toContain("Claude/GPT");
+      expect(html).toContain("8%");
+      // External pool <=10% must NOT dye the outer collapsible bar border red.
+      expect(html).not.toContain("border-red-200");
+    }
+
+    // When both groups are stale, SSR collapses to single awaiting refresh without duplicate buckets.
+    const zhMessages = JSON.parse(readFileSync("messages/zh-CN.json", "utf8"));
+    mocks.getLocale.mockResolvedValue("zh-CN");
+    mocks.getTranslations.mockResolvedValue(createTranslator({ locale: "zh-CN", messages: zhMessages, onError: (e) => { throw e; } }));
+    mocks.getQuotaLatest.mockResolvedValue({
+      byProvider: {},
+      accountsByProvider: {
+        antigravity: [
+          {
+            accountKey: "inst-stale",
+            capturedAt: staleAt,
+            capturedBy: null,
+            windows: [
+              { windowKey: "gemini-5h", capturedAt: staleAt, utilization: 0.08, usedRaw: null, limitRaw: null, unit: "percent", resetsAt: null, rawJson: { group: "Gemini Models" } },
+              { windowKey: "3p-5h", capturedAt: staleAt, utilization: 0.5, usedRaw: null, limitRaw: null, unit: "percent", resetsAt: null, rawJson: { group: "Claude and GPT models" } }
+            ]
+          }
+        ]
+      }
+    });
+    const staleHtml = await render();
+    expect(staleHtml).toContain('data-summary-provider="antigravity" data-summary-tone="pending"');
+    expect(staleHtml).not.toContain("data-summary-bucket");
+    expect(staleHtml).toContain("待刷新");
+  });
 });
