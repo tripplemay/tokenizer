@@ -23,7 +23,7 @@
       "title": "修复 B-13, B-15, F-29 & B-63：消除 summaries.ts 重复全量扫描、合并详情页查询与 404 前置",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "getBreakdown(model)=1 查询、getBreakdown(source)=1 查询、getDeviceSummary=1 次 groupBy 并按 totalTokens DESC 排序、getSummary 经 GROUPING SETS 降至 <=2/3 查询、getDeviceDetail/getProjectDetail/getModelDetail 各降至 2 次 UsageEvent 查询且排除 rawJson；详情页 404 前置零扫描，/api/projects 加 take:500；新增 summaries-perf.test.ts 全绿。"
     },
     {

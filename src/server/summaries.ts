@@ -1,4 +1,5 @@
 import { unstable_cache } from "next/cache";
+import { Prisma } from "@prisma/client";
 import { prisma } from "./db";
 import { computeSummaryMetrics } from "./summary-metrics";
 import { decomposeCost, estimateCost, getModelPrice, sumCostAcrossModels, type ModelPriceRow } from "@/shared/model-pricing";
@@ -55,26 +56,6 @@ function sumNumeric(value: number | bigint | null | undefined): number {
   return typeof value === "bigint" ? Number(value) : value;
 }
 
-// One-shot cost aggregation across an arbitrary WHERE. Prisma `groupBy({ by: ["model"] })`
-// gives us the per-model token rollup; we then walk the rows and apply the
-// per-model unit price.
-async function costForWhere(where: Record<string, unknown>, prices: Record<string, ModelPriceRow>): Promise<number> {
-  const rows = await prisma.usageEvent.groupBy({
-    by: ["model"],
-    where,
-    _sum: { inputTokens: true, cachedInputTokens: true, cacheWriteTokens: true, outputTokens: true }
-  });
-  return rows.reduce((total, row) => {
-    const c = estimateCost(row.model, {
-      inputTokens: row._sum.inputTokens ?? 0,
-      cachedInputTokens: row._sum.cachedInputTokens ?? 0,
-      cacheWriteTokens: row._sum.cacheWriteTokens ?? 0,
-      outputTokens: row._sum.outputTokens ?? 0
-    }, prices);
-    return total + (c ?? 0);
-  }, 0);
-}
-
 async function computeAndCostFor(where: Record<string, unknown>, prices: Record<string, ModelPriceRow>): Promise<{ compute: number; cost: number }> {
   const rows = await prisma.usageEvent.groupBy({
     by: ["model"],
@@ -95,64 +76,158 @@ async function computeAndCostFor(where: Record<string, unknown>, prices: Record<
   return { compute, cost };
 }
 
+type SummaryGroupingRow = {
+  groupingMask: number | bigint;
+  model: string | null;
+  projectId: string | null;
+  deviceId: string | null;
+  events: number | bigint | null;
+  totalTokens: number | bigint | null;
+  inputTokens: number | bigint | null;
+  outputTokens: number | bigint | null;
+  cachedInputTokens: number | bigint | null;
+  cacheWriteTokens: number | bigint | null;
+  reasoningOutputTokens: number | bigint | null;
+  fallbackEvents: number | bigint | null;
+  unknownProjectTotal: number | bigint | null;
+  unknownProjectInput: number | bigint | null;
+  unknownProjectOutput: number | bigint | null;
+  unknownProjectCached: number | bigint | null;
+};
+
 async function getSummaryImpl(tenantId: string, range: RangeOption = "all") {
   const prices = await getEffectivePrices();
   const now = new Date();
-  const where = rangeWhere(range, tenantId);
+  const since = rangeStart(range);
   const prior = priorWindow(range, now);
 
-  const [
-    total,
-    eventCount,
-    activeProjectIds,
-    activeDeviceIds,
-    lastEvent,
-    unknownProject,
-    unknownModel,
-    costByModel,
-    fallbackAgg,
-    priorMetrics
-  ] = await Promise.all([
-    prisma.usageEvent.aggregate({ where, _sum: { totalTokens: true, inputTokens: true, outputTokens: true, cachedInputTokens: true, cacheWriteTokens: true, reasoningOutputTokens: true } }),
-    prisma.usageEvent.count({ where }),
-    prisma.usageEvent.groupBy({ by: ["projectId"], where, _count: true }),
-    prisma.usageEvent.groupBy({ by: ["deviceId"], where, _count: true }),
+  const unknownProjects = await prisma.project.findMany({
+    where: { userId: tenantId, name: "Unknown Project" },
+    select: { id: true }
+  });
+  const unknownProjectIds = unknownProjects.map((p) => p.id);
+  const sinceFilter = since ? Prisma.sql`AND "occurredAt" >= ${since}` : Prisma.empty;
+  const unknownProjectTotalExpr = unknownProjectIds.length
+    ? Prisma.sql`SUM("totalTokens") FILTER (WHERE "projectId" = ANY(${unknownProjectIds}::text[]))::bigint`
+    : Prisma.sql`0::bigint`;
+  const unknownProjectInputExpr = unknownProjectIds.length
+    ? Prisma.sql`SUM("inputTokens") FILTER (WHERE "projectId" = ANY(${unknownProjectIds}::text[]))::bigint`
+    : Prisma.sql`0::bigint`;
+  const unknownProjectOutputExpr = unknownProjectIds.length
+    ? Prisma.sql`SUM("outputTokens") FILTER (WHERE "projectId" = ANY(${unknownProjectIds}::text[]))::bigint`
+    : Prisma.sql`0::bigint`;
+  const unknownProjectCachedExpr = unknownProjectIds.length
+    ? Prisma.sql`SUM("cachedInputTokens") FILTER (WHERE "projectId" = ANY(${unknownProjectIds}::text[]))::bigint`
+    : Prisma.sql`0::bigint`;
+
+  const [groupingRows, lastEvent, priorMetrics] = await Promise.all([
+    prisma.$queryRaw<SummaryGroupingRow[]>(Prisma.sql`
+      SELECT
+        GROUPING("model", "projectId", "deviceId")::int AS "groupingMask",
+        "model",
+        "projectId",
+        "deviceId",
+        COUNT(*)::bigint AS "events",
+        SUM("totalTokens")::bigint AS "totalTokens",
+        SUM("inputTokens")::bigint AS "inputTokens",
+        SUM("outputTokens")::bigint AS "outputTokens",
+        SUM("cachedInputTokens")::bigint AS "cachedInputTokens",
+        SUM("cacheWriteTokens")::bigint AS "cacheWriteTokens",
+        SUM("reasoningOutputTokens")::bigint AS "reasoningOutputTokens",
+        COUNT(*) FILTER (WHERE "fallbackFromModel" IS NOT NULL)::bigint AS "fallbackEvents",
+        ${unknownProjectTotalExpr} AS "unknownProjectTotal",
+        ${unknownProjectInputExpr} AS "unknownProjectInput",
+        ${unknownProjectOutputExpr} AS "unknownProjectOutput",
+        ${unknownProjectCachedExpr} AS "unknownProjectCached"
+      FROM "UsageEvent"
+      WHERE "userId" = ${tenantId}
+        ${sinceFilter}
+      GROUP BY GROUPING SETS (("model"), ("projectId"), ("deviceId"))
+    `),
     prisma.usageEvent.findFirst({ where: { userId: tenantId }, orderBy: { occurredAt: "desc" }, select: { occurredAt: true } }),
-    prisma.usageEvent.aggregate({ where: { ...where, project: { name: "Unknown Project" } }, _sum: { totalTokens: true, inputTokens: true, outputTokens: true, cachedInputTokens: true } }),
-    prisma.usageEvent.aggregate({ where: { ...where, model: null }, _sum: { totalTokens: true, inputTokens: true, outputTokens: true, cachedInputTokens: true } }),
-    prisma.usageEvent.groupBy({ by: ["model"], where, _sum: { inputTokens: true, cachedInputTokens: true, cacheWriteTokens: true, outputTokens: true } }),
-    // One row per mid-request model downgrade: the final event of a fallback
-    // carries fallbackFromModel (the segment events carry fallbackToModel and
-    // would double-count occurrences).
-    prisma.usageEvent.count({ where: { ...where, fallbackFromModel: { not: null } } }),
     prior ? computeAndCostFor({ userId: tenantId, occurredAt: { gte: prior.gte, lt: prior.lt } }, prices) : Promise.resolve(null)
   ]);
 
-  const inputTokens = total._sum.inputTokens ?? 0;
-  const outputTokens = total._sum.outputTokens ?? 0;
-  const cachedInputTokens = total._sum.cachedInputTokens ?? 0;
-  const cacheWriteTokens = total._sum.cacheWriteTokens ?? 0;
-  const metrics = computeSummaryMetrics({ inputTokens, outputTokens, cachedInputTokens });
+  let totalTokens = 0;
+  let inputTokens = 0;
+  let outputTokens = 0;
+  let cachedInputTokens = 0;
+  let cacheWriteTokens = 0;
+  let reasoningOutputTokens = 0;
+  let eventCount = 0;
+  let fallbackEvents = 0;
+  let projectCount = 0;
+  let deviceCount = 0;
+  let unknownProjectTotal = 0;
+  let unknownProjectInput = 0;
+  let unknownProjectOutput = 0;
+  let unknownProjectCached = 0;
+  let unknownModelTokens = 0;
+  let unknownModelInput = 0;
+  let unknownModelOutput = 0;
+  let unknownModelCached = 0;
+  const costByModelRows: Array<{
+    model: string | null;
+    inputTokens: number;
+    cachedInputTokens: number;
+    cacheWriteTokens: number;
+    outputTokens: number;
+  }> = [];
 
-  const { cost: totalCost, unpricedTokens } = sumCostAcrossModels(
-    costByModel.map((row) => ({
-      model: row.model,
-      inputTokens: row._sum.inputTokens ?? 0,
-      cachedInputTokens: row._sum.cachedInputTokens ?? 0,
-      cacheWriteTokens: row._sum.cacheWriteTokens ?? 0,
-      outputTokens: row._sum.outputTokens ?? 0
-    })),
-    prices
-  );
+  for (const row of groupingRows) {
+    const mask = Number(row.groupingMask);
+    if (mask === 3) {
+      // ("model") grouping set
+      const rowInput = bigintToNumber(row.inputTokens);
+      const rowOutput = bigintToNumber(row.outputTokens);
+      const rowCached = bigintToNumber(row.cachedInputTokens);
+      const rowCacheWrite = bigintToNumber(row.cacheWriteTokens);
+      const rowTotal = bigintToNumber(row.totalTokens);
+      totalTokens += rowTotal;
+      inputTokens += rowInput;
+      outputTokens += rowOutput;
+      cachedInputTokens += rowCached;
+      cacheWriteTokens += rowCacheWrite;
+      reasoningOutputTokens += bigintToNumber(row.reasoningOutputTokens);
+      eventCount += bigintToNumber(row.events);
+      fallbackEvents += bigintToNumber(row.fallbackEvents);
+      unknownProjectTotal += bigintToNumber(row.unknownProjectTotal);
+      unknownProjectInput += bigintToNumber(row.unknownProjectInput);
+      unknownProjectOutput += bigintToNumber(row.unknownProjectOutput);
+      unknownProjectCached += bigintToNumber(row.unknownProjectCached);
+      if (row.model === null) {
+        unknownModelTokens += rowTotal;
+        unknownModelInput += rowInput;
+        unknownModelOutput += rowOutput;
+        unknownModelCached += rowCached;
+      }
+      costByModelRows.push({
+        model: row.model,
+        inputTokens: rowInput,
+        cachedInputTokens: rowCached,
+        cacheWriteTokens: rowCacheWrite,
+        outputTokens: rowOutput
+      });
+    } else if (mask === 5) {
+      // ("projectId") grouping set
+      projectCount += 1;
+    } else if (mask === 6) {
+      // ("deviceId") grouping set
+      deviceCount += 1;
+    }
+  }
+
+  const metrics = computeSummaryMetrics({ inputTokens, outputTokens, cachedInputTokens });
+  const { cost: totalCost, unpricedTokens } = sumCostAcrossModels(costByModelRows, prices);
 
   return {
     range,
-    totalTokens: total._sum.totalTokens ?? 0,
+    totalTokens,
     inputTokens,
     outputTokens,
     cachedInputTokens,
     cacheWriteTokens,
-    reasoningOutputTokens: total._sum.reasoningOutputTokens ?? 0,
+    reasoningOutputTokens,
     billableTokens: metrics.billableTokens,
     cacheHitRate: metrics.cacheHitRate,
     totalCost,
@@ -160,242 +235,384 @@ async function getSummaryImpl(tenantId: string, range: RangeOption = "all") {
     priorCompute: priorMetrics?.compute ?? null,
     priorCost: priorMetrics?.cost ?? null,
     eventCount,
-    projectCount: activeProjectIds.length,
-    deviceCount: activeDeviceIds.length,
+    projectCount,
+    deviceCount,
     lastEventAt: lastEvent?.occurredAt?.toISOString() ?? null,
-    unknownProjectTokens: unknownProject._sum.totalTokens ?? 0,
-    unknownProjectBillable: billableOf(unknownProject._sum.inputTokens ?? 0, unknownProject._sum.cachedInputTokens ?? 0, unknownProject._sum.outputTokens ?? 0),
-    unknownModelTokens: unknownModel._sum.totalTokens ?? 0,
-    unknownModelBillable: billableOf(unknownModel._sum.inputTokens ?? 0, unknownModel._sum.cachedInputTokens ?? 0, unknownModel._sum.outputTokens ?? 0),
-    fallbackEvents: fallbackAgg
+    unknownProjectTokens: unknownProjectTotal,
+    unknownProjectBillable: billableOf(unknownProjectInput, unknownProjectCached, unknownProjectOutput),
+    unknownModelTokens,
+    unknownModelBillable: billableOf(unknownModelInput, unknownModelCached, unknownModelOutput),
+    fallbackEvents
   };
 }
 
 async function getDeviceSummaryImpl(tenantId: string, range: RangeOption = "all") {
   const prices = await getEffectivePrices();
   const where = rangeWhere(range, tenantId);
-  const rows = await prisma.usageEvent.groupBy({
-    by: ["deviceId"],
-    where,
-    _sum: { totalTokens: true, inputTokens: true, outputTokens: true, cachedInputTokens: true, cacheWriteTokens: true, reasoningOutputTokens: true },
-    _count: true,
-    _max: { occurredAt: true },
-    orderBy: { _sum: { totalTokens: "desc" } }
-  });
-  const costRows = await prisma.usageEvent.groupBy({
-    by: ["deviceId", "model"],
-    where,
-    _sum: { inputTokens: true, cachedInputTokens: true, cacheWriteTokens: true, outputTokens: true }
-  });
-  const costByDevice = new Map<string, number>();
+  const [costRows, devices] = await Promise.all([
+    prisma.usageEvent.groupBy({
+      by: ["deviceId", "model"],
+      where,
+      _sum: {
+        totalTokens: true,
+        inputTokens: true,
+        outputTokens: true,
+        cachedInputTokens: true,
+        cacheWriteTokens: true,
+        reasoningOutputTokens: true
+      },
+      _count: true,
+      _max: { occurredAt: true }
+    }),
+    prisma.device.findMany({ where: { userId: tenantId } })
+  ]);
+
+  const byDevice = new Map<string, {
+    totalTokens: number;
+    inputTokens: number;
+    outputTokens: number;
+    cachedInputTokens: number;
+    cacheWriteTokens: number;
+    reasoningOutputTokens: number;
+    cost: number;
+    events: number;
+    maxOccurredAt: Date | null;
+  }>();
   for (const row of costRows) {
-    const c = estimateCost(row.model, {
-      inputTokens: row._sum.inputTokens ?? 0,
-      cachedInputTokens: row._sum.cachedInputTokens ?? 0,
-      cacheWriteTokens: row._sum.cacheWriteTokens ?? 0,
-      outputTokens: row._sum.outputTokens ?? 0
-    }, prices);
-    if (c == null) continue;
-    costByDevice.set(row.deviceId, (costByDevice.get(row.deviceId) ?? 0) + c);
-  }
-  const devices = await prisma.device.findMany({ where: { userId: tenantId } });
-  const rowByDeviceId = new Map(rows.map((row) => [row.deviceId, row]));
-  const deviceById = new Map(devices.map((device) => [device.id, device]));
-  const ids = new Set([...devices.map((device) => device.id), ...rows.map((row) => row.deviceId)]);
-  return Array.from(ids).map((deviceId) => {
-    const row = rowByDeviceId.get(deviceId);
-    const device = deviceById.get(deviceId);
-    const inputTokens = row?._sum.inputTokens ?? 0;
-    const outputTokens = row?._sum.outputTokens ?? 0;
-    const cachedInputTokens = row?._sum.cachedInputTokens ?? 0;
-    return {
-      deviceId,
-      name: device?.name ?? deviceId,
-      hostname: device?.hostname ?? null,
-      platform: device?.platform ?? null,
-      lastSeenAt: device?.lastSeenAt?.toISOString() ?? null,
-      lastSyncAt: device?.lastSyncAt?.toISOString() ?? null,
-      lastEventAt: row?._max.occurredAt?.toISOString() ?? null,
-      agentVersion: device?.agentVersion ?? null,
-      agentReleaseVersion: device?.agentReleaseVersion ?? null,
-      agentFeatureVersion: device?.agentFeatureVersion ?? null,
-      queueDepth: device?.queueDepth ?? null,
-      lastError: device?.lastError ?? null,
-      lastErrorAt: device?.lastErrorAt?.toISOString() ?? null,
-      lastSyncStatus: device?.lastSyncStatus ?? null,
-      lastHarnessSyncAt: device?.lastHarnessSyncAt?.toISOString() ?? null,
-      harnessSyncStatus: device?.harnessSyncStatus ?? null,
-      harnessDiagnostics: device?.harnessDiagnostics ?? null,
-      totalTokens: row?._sum.totalTokens ?? 0,
-      inputTokens,
-      outputTokens,
-      cachedInputTokens,
-      cacheWriteTokens: row?._sum.cacheWriteTokens ?? 0,
-      reasoningOutputTokens: row?._sum.reasoningOutputTokens ?? 0,
-      billableTokens: billableOf(inputTokens, cachedInputTokens, outputTokens),
-      cacheHitRate: inputTokens > 0 ? Math.min(1, cachedInputTokens / inputTokens) : 0,
-      cost: costByDevice.get(deviceId) ?? 0,
-      events: row?._count ?? 0
+    const i = row._sum.inputTokens ?? 0;
+    const c = row._sum.cachedInputTokens ?? 0;
+    const w = row._sum.cacheWriteTokens ?? 0;
+    const o = row._sum.outputTokens ?? 0;
+    const prev = byDevice.get(row.deviceId) ?? {
+      totalTokens: 0,
+      inputTokens: 0,
+      outputTokens: 0,
+      cachedInputTokens: 0,
+      cacheWriteTokens: 0,
+      reasoningOutputTokens: 0,
+      cost: 0,
+      events: 0,
+      maxOccurredAt: null
     };
-  });
+    prev.totalTokens += row._sum.totalTokens ?? 0;
+    prev.inputTokens += i;
+    prev.outputTokens += o;
+    prev.cachedInputTokens += c;
+    prev.cacheWriteTokens += w;
+    prev.reasoningOutputTokens += row._sum.reasoningOutputTokens ?? 0;
+    prev.events += row._count;
+    const rowCost = estimateCost(row.model, { inputTokens: i, cachedInputTokens: c, cacheWriteTokens: w, outputTokens: o }, prices);
+    if (rowCost != null) prev.cost += rowCost;
+    if (row._max.occurredAt && (!prev.maxOccurredAt || row._max.occurredAt.getTime() > prev.maxOccurredAt.getTime())) {
+      prev.maxOccurredAt = row._max.occurredAt;
+    }
+    byDevice.set(row.deviceId, prev);
+  }
+
+  const deviceById = new Map(devices.map((device) => [device.id, device]));
+  const ids = new Set([...devices.map((device) => device.id), ...byDevice.keys()]);
+  return Array.from(ids)
+    .map((deviceId) => {
+      const agg = byDevice.get(deviceId);
+      const device = deviceById.get(deviceId);
+      const inputTokens = agg?.inputTokens ?? 0;
+      const outputTokens = agg?.outputTokens ?? 0;
+      const cachedInputTokens = agg?.cachedInputTokens ?? 0;
+      return {
+        deviceId,
+        name: device?.name ?? deviceId,
+        hostname: device?.hostname ?? null,
+        platform: device?.platform ?? null,
+        lastSeenAt: device?.lastSeenAt?.toISOString() ?? null,
+        lastSyncAt: device?.lastSyncAt?.toISOString() ?? null,
+        lastEventAt: agg?.maxOccurredAt?.toISOString() ?? null,
+        agentVersion: device?.agentVersion ?? null,
+        agentReleaseVersion: device?.agentReleaseVersion ?? null,
+        agentFeatureVersion: device?.agentFeatureVersion ?? null,
+        queueDepth: device?.queueDepth ?? null,
+        lastError: device?.lastError ?? null,
+        lastErrorAt: device?.lastErrorAt?.toISOString() ?? null,
+        lastSyncStatus: device?.lastSyncStatus ?? null,
+        lastHarnessSyncAt: device?.lastHarnessSyncAt?.toISOString() ?? null,
+        harnessSyncStatus: device?.harnessSyncStatus ?? null,
+        harnessDiagnostics: device?.harnessDiagnostics ?? null,
+        totalTokens: agg?.totalTokens ?? 0,
+        inputTokens,
+        outputTokens,
+        cachedInputTokens,
+        cacheWriteTokens: agg?.cacheWriteTokens ?? 0,
+        reasoningOutputTokens: agg?.reasoningOutputTokens ?? 0,
+        billableTokens: billableOf(inputTokens, cachedInputTokens, outputTokens),
+        cacheHitRate: inputTokens > 0 ? Math.min(1, cachedInputTokens / inputTokens) : 0,
+        cost: agg?.cost ?? 0,
+        events: agg?.events ?? 0
+      };
+    })
+    .sort((a, b) => b.totalTokens - a.totalTokens || (b.lastSeenAt ?? "").localeCompare(a.lastSeenAt ?? "") || a.name.localeCompare(b.name));
 }
+
+type DeviceDetailGroupingRow = {
+  groupingMask: number | bigint;
+  projectId: string | null;
+  source: string | null;
+  model: string | null;
+  events: number | bigint | null;
+  totalTokens: number | bigint | null;
+  inputTokens: number | bigint | null;
+  outputTokens: number | bigint | null;
+  cachedInputTokens: number | bigint | null;
+  cacheWriteTokens: number | bigint | null;
+  reasoningOutputTokens: number | bigint | null;
+};
 
 // Detail rollup for a single device. Mirrors getProjectDetail() in shape so
 // /devices/[id] can reuse the same table layouts.
 export async function getDeviceDetail(tenantId: string, deviceId: string, range: RangeOption = "all") {
+  const device = await prisma.device.findFirst({ where: { id: deviceId, userId: tenantId } });
+  if (!device) {
+    return {
+      device: null,
+      totals: {
+        totalTokens: 0,
+        inputTokens: 0,
+        outputTokens: 0,
+        cachedInputTokens: 0,
+        cacheWriteTokens: 0,
+        reasoningOutputTokens: 0,
+        billableTokens: 0,
+        cacheHitRate: 0,
+        cost: 0,
+        eventCount: 0
+      },
+      events: [],
+      byProject: [],
+      byModel: [],
+      bySource: []
+    };
+  }
+
   const prices = await getEffectivePrices();
+  const since = rangeStart(range);
   const where = { deviceId, ...rangeWhere(range, tenantId) };
-  const [device, totals, eventCount, events, byProject, byModel, bySource, projectCostRows, modelCostRows, sourceCostRows, deviceCost] = await Promise.all([
-    prisma.device.findFirst({ where: { id: deviceId, userId: tenantId } }),
-    prisma.usageEvent.aggregate({
+  const sinceFilter = since ? Prisma.sql`AND "occurredAt" >= ${since}` : Prisma.empty;
+
+  const [events, groupingRows] = await Promise.all([
+    prisma.usageEvent.findMany({
       where,
-      _sum: { totalTokens: true, inputTokens: true, outputTokens: true, cachedInputTokens: true, cacheWriteTokens: true, reasoningOutputTokens: true }
+      take: 100,
+      orderBy: { occurredAt: "desc" },
+      select: {
+        id: true,
+        occurredAt: true,
+        workspacePath: true,
+        source: true,
+        model: true,
+        totalTokens: true,
+        inputTokens: true,
+        outputTokens: true,
+        cachedInputTokens: true,
+        cacheWriteTokens: true,
+        reasoningOutputTokens: true
+      }
     }),
-    prisma.usageEvent.count({ where }),
-    prisma.usageEvent.findMany({ where, take: 100, orderBy: { occurredAt: "desc" } }),
-    prisma.usageEvent.groupBy({
-      by: ["projectId"],
-      where,
-      _sum: { totalTokens: true, inputTokens: true, outputTokens: true, cachedInputTokens: true },
-      _count: true,
-      orderBy: { _sum: { totalTokens: "desc" } },
-      take: 20
-    }),
-    prisma.usageEvent.groupBy({
-      by: ["model"],
-      where,
-      _sum: { totalTokens: true, inputTokens: true, outputTokens: true, cachedInputTokens: true },
-      _count: true,
-      orderBy: { _sum: { totalTokens: "desc" } }
-    }),
-    prisma.usageEvent.groupBy({
-      by: ["source"],
-      where,
-      _sum: { totalTokens: true, inputTokens: true, outputTokens: true, cachedInputTokens: true },
-      _count: true
-    }),
-    prisma.usageEvent.groupBy({
-      by: ["projectId", "model"],
-      where,
-      _sum: { inputTokens: true, cachedInputTokens: true, cacheWriteTokens: true, outputTokens: true }
-    }),
-    prisma.usageEvent.groupBy({
-      by: ["model"],
-      where,
-      _sum: { inputTokens: true, cachedInputTokens: true, cacheWriteTokens: true, outputTokens: true }
-    }),
-    prisma.usageEvent.groupBy({
-      by: ["source", "model"],
-      where,
-      _sum: { inputTokens: true, cachedInputTokens: true, cacheWriteTokens: true, outputTokens: true }
-    }),
-    costForWhere(where, prices)
+    prisma.$queryRaw<DeviceDetailGroupingRow[]>(Prisma.sql`
+      SELECT
+        GROUPING("projectId", "source", "model")::int AS "groupingMask",
+        "projectId",
+        "source",
+        "model",
+        COUNT(*)::bigint AS "events",
+        SUM("totalTokens")::bigint AS "totalTokens",
+        SUM("inputTokens")::bigint AS "inputTokens",
+        SUM("outputTokens")::bigint AS "outputTokens",
+        SUM("cachedInputTokens")::bigint AS "cachedInputTokens",
+        SUM("cacheWriteTokens")::bigint AS "cacheWriteTokens",
+        SUM("reasoningOutputTokens")::bigint AS "reasoningOutputTokens"
+      FROM "UsageEvent"
+      WHERE "userId" = ${tenantId}
+        AND "deviceId" = ${deviceId}
+        ${sinceFilter}
+      GROUP BY GROUPING SETS (("model"), ("projectId", "model"), ("source", "model"))
+    `)
   ]);
 
-  const costByProject = new Map<string, number>();
-  for (const row of projectCostRows) {
-    const key = row.projectId ?? "__null__";
-    const c = estimateCost(row.model, {
-      inputTokens: row._sum.inputTokens ?? 0,
-      cachedInputTokens: row._sum.cachedInputTokens ?? 0,
-      cacheWriteTokens: row._sum.cacheWriteTokens ?? 0,
-      outputTokens: row._sum.outputTokens ?? 0
-    }, prices);
-    if (c == null) continue;
-    costByProject.set(key, (costByProject.get(key) ?? 0) + c);
+  let totalTokens = 0;
+  let inputTokens = 0;
+  let outputTokens = 0;
+  let cachedInputTokens = 0;
+  let cacheWriteTokens = 0;
+  let reasoningOutputTokens = 0;
+  let deviceCost = 0;
+  let eventCount = 0;
+
+  const byModelRows: Array<{
+    model: string | null;
+    totalTokens: number;
+    inputTokens: number;
+    outputTokens: number;
+    cachedInputTokens: number;
+    billableTokens: number;
+    cost: number;
+    events: number;
+  }> = [];
+
+  const projectMap = new Map<string, {
+    projectId: string | null;
+    totalTokens: number;
+    inputTokens: number;
+    outputTokens: number;
+    cachedInputTokens: number;
+    cost: number;
+    events: number;
+  }>();
+
+  const sourceMap = new Map<string, {
+    source: string;
+    totalTokens: number;
+    inputTokens: number;
+    outputTokens: number;
+    cachedInputTokens: number;
+    cost: number;
+    events: number;
+  }>();
+
+  for (const row of groupingRows) {
+    const mask = Number(row.groupingMask);
+    const t = bigintToNumber(row.totalTokens);
+    const i = bigintToNumber(row.inputTokens);
+    const o = bigintToNumber(row.outputTokens);
+    const c = bigintToNumber(row.cachedInputTokens);
+    const w = bigintToNumber(row.cacheWriteTokens);
+    const ev = bigintToNumber(row.events);
+    const rowCost = estimateCost(row.model, { inputTokens: i, cachedInputTokens: c, cacheWriteTokens: w, outputTokens: o }, prices) ?? 0;
+
+    if (mask === 6) {
+      // ("model")
+      totalTokens += t;
+      inputTokens += i;
+      outputTokens += o;
+      cachedInputTokens += c;
+      cacheWriteTokens += w;
+      reasoningOutputTokens += bigintToNumber(row.reasoningOutputTokens);
+      deviceCost += rowCost;
+      eventCount += ev;
+      byModelRows.push({
+        model: row.model,
+        totalTokens: t,
+        inputTokens: i,
+        outputTokens: o,
+        cachedInputTokens: c,
+        billableTokens: billableOf(i, c, o),
+        cost: rowCost,
+        events: ev
+      });
+    } else if (mask === 2) {
+      // ("projectId", "model")
+      const key = row.projectId ?? "__null__";
+      const prev = projectMap.get(key) ?? {
+        projectId: row.projectId,
+        totalTokens: 0,
+        inputTokens: 0,
+        outputTokens: 0,
+        cachedInputTokens: 0,
+        cost: 0,
+        events: 0
+      };
+      prev.totalTokens += t;
+      prev.inputTokens += i;
+      prev.outputTokens += o;
+      prev.cachedInputTokens += c;
+      prev.cost += rowCost;
+      prev.events += ev;
+      projectMap.set(key, prev);
+    } else if (mask === 4 && row.source !== null) {
+      // ("source", "model")
+      const prev = sourceMap.get(row.source) ?? {
+        source: row.source,
+        totalTokens: 0,
+        inputTokens: 0,
+        outputTokens: 0,
+        cachedInputTokens: 0,
+        cost: 0,
+        events: 0
+      };
+      prev.totalTokens += t;
+      prev.inputTokens += i;
+      prev.outputTokens += o;
+      prev.cachedInputTokens += c;
+      prev.cost += rowCost;
+      prev.events += ev;
+      sourceMap.set(row.source, prev);
+    }
   }
-  const costByModelMap = new Map<string, number>();
-  for (const row of modelCostRows) {
-    const c = estimateCost(row.model, {
-      inputTokens: row._sum.inputTokens ?? 0,
-      cachedInputTokens: row._sum.cachedInputTokens ?? 0,
-      cacheWriteTokens: row._sum.cacheWriteTokens ?? 0,
-      outputTokens: row._sum.outputTokens ?? 0
-    }, prices);
-    if (c == null) continue;
-    costByModelMap.set(row.model ?? "__null__", (costByModelMap.get(row.model ?? "__null__") ?? 0) + c);
-  }
-  const costBySource = new Map<string, number>();
-  for (const row of sourceCostRows) {
-    const c = estimateCost(row.model, {
-      inputTokens: row._sum.inputTokens ?? 0,
-      cachedInputTokens: row._sum.cachedInputTokens ?? 0,
-      cacheWriteTokens: row._sum.cacheWriteTokens ?? 0,
-      outputTokens: row._sum.outputTokens ?? 0
-    }, prices);
-    if (c == null) continue;
-    costBySource.set(row.source, (costBySource.get(row.source) ?? 0) + c);
-  }
+
+  byModelRows.sort((a, b) => b.totalTokens - a.totalTokens);
+  const topProjects = Array.from(projectMap.values())
+    .sort((a, b) => b.totalTokens - a.totalTokens)
+    .slice(0, 20);
+  const bySource = Array.from(sourceMap.values())
+    .sort((a, b) => b.totalTokens - a.totalTokens)
+    .map((row) => ({
+      source: row.source,
+      totalTokens: row.totalTokens,
+      billableTokens: billableOf(row.inputTokens, row.cachedInputTokens, row.outputTokens),
+      cost: row.cost,
+      events: row.events
+    }));
 
   // Resolve project names; null projectId rows fall through as "Unknown"
-  const projectIds = byProject.map((r) => r.projectId).filter((id): id is string => Boolean(id));
+  const projectIds = topProjects.map((r) => r.projectId).filter((id): id is string => Boolean(id));
   const projects = projectIds.length ? await prisma.project.findMany({ where: { id: { in: projectIds }, userId: tenantId } }) : [];
   const projectById = new Map(projects.map((p) => [p.id, p]));
-
-  const inputTokens = totals._sum.inputTokens ?? 0;
-  const outputTokens = totals._sum.outputTokens ?? 0;
-  const cachedInputTokens = totals._sum.cachedInputTokens ?? 0;
 
   return {
     device,
     totals: {
-      totalTokens: totals._sum.totalTokens ?? 0,
+      totalTokens,
       inputTokens,
       outputTokens,
       cachedInputTokens,
-      cacheWriteTokens: totals._sum.cacheWriteTokens ?? 0,
-      reasoningOutputTokens: totals._sum.reasoningOutputTokens ?? 0,
+      cacheWriteTokens,
+      reasoningOutputTokens,
       billableTokens: billableOf(inputTokens, cachedInputTokens, outputTokens),
       cacheHitRate: inputTokens > 0 ? Math.min(1, cachedInputTokens / inputTokens) : 0,
       cost: deviceCost,
       eventCount
     },
     events,
-    byProject: byProject.map((row) => {
+    byProject: topProjects.map((row) => {
       const project = row.projectId ? projectById.get(row.projectId) : undefined;
-      const i = row._sum.inputTokens ?? 0;
-      const o = row._sum.outputTokens ?? 0;
-      const c = row._sum.cachedInputTokens ?? 0;
       return {
         projectId: row.projectId,
         name: project?.name ?? "Unknown Project",
         repoKey: project?.repoKey ?? null,
         workspacePath: project?.workspacePath ?? null,
-        totalTokens: row._sum.totalTokens ?? 0,
-        billableTokens: billableOf(i, c, o),
-        cost: costByProject.get(row.projectId ?? "__null__") ?? 0,
-        events: row._count
+        totalTokens: row.totalTokens,
+        billableTokens: billableOf(row.inputTokens, row.cachedInputTokens, row.outputTokens),
+        cost: row.cost,
+        events: row.events
       };
     }),
-    byModel: byModel.map((row) => {
-      const i = row._sum.inputTokens ?? 0;
-      const o = row._sum.outputTokens ?? 0;
-      const c = row._sum.cachedInputTokens ?? 0;
-      return {
-        model: row.model,
-        totalTokens: row._sum.totalTokens ?? 0,
-        inputTokens: i,
-        outputTokens: o,
-        cachedInputTokens: c,
-        billableTokens: billableOf(i, c, o),
-        cost: costByModelMap.get(row.model ?? "__null__") ?? 0,
-        events: row._count
-      };
-    }),
-    bySource: bySource.map((row) => {
-      const i = row._sum.inputTokens ?? 0;
-      const o = row._sum.outputTokens ?? 0;
-      const c = row._sum.cachedInputTokens ?? 0;
-      return {
-        source: row.source,
-        totalTokens: row._sum.totalTokens ?? 0,
-        billableTokens: billableOf(i, c, o),
-        cost: costBySource.get(row.source) ?? 0,
-        events: row._count
-      };
-    })
+    byModel: byModelRows,
+    bySource
   };
 }
+
+type ModelDetailGroupingRow = {
+  groupingMask: number | bigint;
+  projectId: string | null;
+  deviceId: string | null;
+  source: string | null;
+  fallbackToModel: string | null;
+  fallbackFromModel: string | null;
+  events: number | bigint | null;
+  totalTokens: number | bigint | null;
+  inputTokens: number | bigint | null;
+  outputTokens: number | bigint | null;
+  cachedInputTokens: number | bigint | null;
+  cacheWriteTokens: number | bigint | null;
+  reasoningOutputTokens: number | bigint | null;
+};
 
 // Detail rollup for a single model string. Exact match — date-suffixed variants
 // (e.g. claude-haiku-4-5-20251001) drill in as their own page. Mirrors
@@ -403,65 +620,146 @@ export async function getDeviceDetail(tenantId: string, deviceId: string, range:
 // [from, to) window. Not cached (returns Prisma Date objects on `events`).
 export async function getModelDetail(tenantId: string, model: string, fromMs: number, toMs: number) {
   const prices = await getEffectivePrices();
-  const where = { userId: tenantId, model, occurredAt: { gte: new Date(fromMs), lt: new Date(toMs) } };
-  const [totals, eventCount, events, byProject, byDevice, bySource, fallbackOutRows, fallbackInRows] = await Promise.all([
-    prisma.usageEvent.aggregate({
+  const from = new Date(fromMs);
+  const to = new Date(toMs);
+  const where = { userId: tenantId, model, occurredAt: { gte: from, lt: to } };
+  const [events, groupingRows] = await Promise.all([
+    prisma.usageEvent.findMany({
       where,
-      _sum: { totalTokens: true, inputTokens: true, outputTokens: true, cachedInputTokens: true, cacheWriteTokens: true, reasoningOutputTokens: true }
+      take: 100,
+      orderBy: { occurredAt: "desc" },
+      select: {
+        id: true,
+        occurredAt: true,
+        source: true,
+        inputTokens: true,
+        outputTokens: true,
+        totalTokens: true,
+        cachedInputTokens: true,
+        cacheWriteTokens: true
+      }
     }),
-    prisma.usageEvent.count({ where }),
-    prisma.usageEvent.findMany({ where, take: 100, orderBy: { occurredAt: "desc" } }),
-    prisma.usageEvent.groupBy({
-      by: ["projectId"],
-      where,
-      _sum: { totalTokens: true, inputTokens: true, outputTokens: true, cachedInputTokens: true, cacheWriteTokens: true },
-      _count: true,
-      orderBy: { _sum: { totalTokens: "desc" } },
-      take: 20
-    }),
-    prisma.usageEvent.groupBy({
-      by: ["deviceId"],
-      where,
-      _sum: { totalTokens: true, inputTokens: true, outputTokens: true, cachedInputTokens: true, cacheWriteTokens: true },
-      _count: true,
-      orderBy: { _sum: { totalTokens: "desc" } },
-      take: 20
-    }),
-    prisma.usageEvent.groupBy({
-      by: ["source"],
-      where,
-      _sum: { totalTokens: true, inputTokens: true, outputTokens: true, cachedInputTokens: true, cacheWriteTokens: true },
-      _count: true
-    }),
-    // Mid-request fallbacks touching this model. "Out": segments this model
-    // started before the request fell back to another model. "In": events
-    // this model served after a request fell back from another model.
-    prisma.usageEvent.groupBy({
-      by: ["fallbackToModel"],
-      where: { ...where, fallbackToModel: { not: null } },
-      _sum: { totalTokens: true, inputTokens: true, outputTokens: true, cachedInputTokens: true, cacheWriteTokens: true },
-      _count: true
-    }),
-    prisma.usageEvent.groupBy({
-      by: ["fallbackFromModel"],
-      where: { ...where, fallbackFromModel: { not: null } },
-      _sum: { totalTokens: true, inputTokens: true, outputTokens: true, cachedInputTokens: true, cacheWriteTokens: true },
-      _count: true
-    })
+    prisma.$queryRaw<ModelDetailGroupingRow[]>(Prisma.sql`
+      SELECT
+        GROUPING("projectId", "deviceId", "source", "fallbackToModel", "fallbackFromModel")::int AS "groupingMask",
+        "projectId",
+        "deviceId",
+        "source",
+        "fallbackToModel",
+        "fallbackFromModel",
+        COUNT(*)::bigint AS "events",
+        SUM("totalTokens")::bigint AS "totalTokens",
+        SUM("inputTokens")::bigint AS "inputTokens",
+        SUM("outputTokens")::bigint AS "outputTokens",
+        SUM("cachedInputTokens")::bigint AS "cachedInputTokens",
+        SUM("cacheWriteTokens")::bigint AS "cacheWriteTokens",
+        SUM("reasoningOutputTokens")::bigint AS "reasoningOutputTokens"
+      FROM "UsageEvent"
+      WHERE "userId" = ${tenantId}
+        AND "model" = ${model}
+        AND "occurredAt" >= ${from}
+        AND "occurredAt" < ${to}
+      GROUP BY GROUPING SETS ((), ("projectId"), ("deviceId"), ("source"), ("fallbackToModel"), ("fallbackFromModel"))
+    `)
   ]);
+
+  let totalTokens = 0;
+  let inputTokens = 0;
+  let outputTokens = 0;
+  let cachedInputTokens = 0;
+  let cacheWriteTokens = 0;
+  let reasoningOutputTokens = 0;
+  let eventCount = 0;
+
+  const byProjectRows: Array<{
+    projectId: string | null;
+    totalTokens: number;
+    inputTokens: number;
+    outputTokens: number;
+    cachedInputTokens: number;
+    cacheWriteTokens: number;
+    events: number;
+  }> = [];
+  const byDeviceRows: Array<{
+    deviceId: string;
+    totalTokens: number;
+    inputTokens: number;
+    outputTokens: number;
+    cachedInputTokens: number;
+    cacheWriteTokens: number;
+    events: number;
+  }> = [];
+  const bySourceRows: Array<{
+    source: string;
+    totalTokens: number;
+    inputTokens: number;
+    outputTokens: number;
+    cachedInputTokens: number;
+    cacheWriteTokens: number;
+    events: number;
+  }> = [];
+  const fallbackOutRows: Array<{
+    model: string;
+    events: number;
+    totalTokens: number;
+    inputTokens: number;
+    outputTokens: number;
+    cachedInputTokens: number;
+    cacheWriteTokens: number;
+  }> = [];
+  const fallbackInRows: Array<{
+    model: string;
+    events: number;
+    totalTokens: number;
+    inputTokens: number;
+    outputTokens: number;
+    cachedInputTokens: number;
+    cacheWriteTokens: number;
+  }> = [];
+
+  for (const row of groupingRows) {
+    const mask = Number(row.groupingMask);
+    const t = bigintToNumber(row.totalTokens);
+    const i = bigintToNumber(row.inputTokens);
+    const o = bigintToNumber(row.outputTokens);
+    const c = bigintToNumber(row.cachedInputTokens);
+    const w = bigintToNumber(row.cacheWriteTokens);
+    const ev = bigintToNumber(row.events);
+
+    if (mask === 31) {
+      totalTokens = t;
+      inputTokens = i;
+      outputTokens = o;
+      cachedInputTokens = c;
+      cacheWriteTokens = w;
+      reasoningOutputTokens = bigintToNumber(row.reasoningOutputTokens);
+      eventCount = ev;
+    } else if (mask === 15) {
+      byProjectRows.push({ projectId: row.projectId, totalTokens: t, inputTokens: i, outputTokens: o, cachedInputTokens: c, cacheWriteTokens: w, events: ev });
+    } else if (mask === 23 && row.deviceId !== null) {
+      byDeviceRows.push({ deviceId: row.deviceId, totalTokens: t, inputTokens: i, outputTokens: o, cachedInputTokens: c, cacheWriteTokens: w, events: ev });
+    } else if (mask === 27 && row.source !== null) {
+      bySourceRows.push({ source: row.source, totalTokens: t, inputTokens: i, outputTokens: o, cachedInputTokens: c, cacheWriteTokens: w, events: ev });
+    } else if (mask === 29 && row.fallbackToModel !== null) {
+      fallbackOutRows.push({ model: row.fallbackToModel, events: ev, totalTokens: t, inputTokens: i, outputTokens: o, cachedInputTokens: c, cacheWriteTokens: w });
+    } else if (mask === 30 && row.fallbackFromModel !== null) {
+      fallbackInRows.push({ model: row.fallbackFromModel, events: ev, totalTokens: t, inputTokens: i, outputTokens: o, cachedInputTokens: c, cacheWriteTokens: w });
+    }
+  }
+
+  byProjectRows.sort((a, b) => b.totalTokens - a.totalTokens);
+  const topProjects = byProjectRows.slice(0, 20);
+  byDeviceRows.sort((a, b) => b.totalTokens - a.totalTokens);
+  const topDevices = byDeviceRows.slice(0, 20);
+  bySourceRows.sort((a, b) => b.totalTokens - a.totalTokens);
 
   // A single model means one unit price for the whole page, so cost for any
   // token bundle is a direct estimateCost() call (0 when the model is unpriced).
-  const costOf = (s: { inputTokens: number | null; cachedInputTokens: number | null; cacheWriteTokens: number | null; outputTokens: number | null }) =>
-    estimateCost(model, {
-      inputTokens: s.inputTokens ?? 0,
-      cachedInputTokens: s.cachedInputTokens ?? 0,
-      cacheWriteTokens: s.cacheWriteTokens ?? 0,
-      outputTokens: s.outputTokens ?? 0
-    }, prices) ?? 0;
+  const costOf = (s: { inputTokens: number; cachedInputTokens: number; cacheWriteTokens: number; outputTokens: number }) =>
+    estimateCost(model, s, prices) ?? 0;
 
-  const projectIds = byProject.map((r) => r.projectId).filter((id): id is string => Boolean(id));
-  const deviceIds = byDevice.map((r) => r.deviceId);
+  const projectIds = topProjects.map((r) => r.projectId).filter((id): id is string => Boolean(id));
+  const deviceIds = topDevices.map((r) => r.deviceId);
   const [projects, devices] = await Promise.all([
     projectIds.length ? prisma.project.findMany({ where: { id: { in: projectIds }, userId: tenantId } }) : Promise.resolve([]),
     deviceIds.length ? prisma.device.findMany({ where: { id: { in: deviceIds }, userId: tenantId } }) : Promise.resolve([])
@@ -469,10 +767,6 @@ export async function getModelDetail(tenantId: string, model: string, fromMs: nu
   const projectById = new Map(projects.map((p) => [p.id, p]));
   const deviceById = new Map(devices.map((d) => [d.id, d]));
 
-  const inputTokens = totals._sum.inputTokens ?? 0;
-  const outputTokens = totals._sum.outputTokens ?? 0;
-  const cachedInputTokens = totals._sum.cachedInputTokens ?? 0;
-  const cacheWriteTokens = totals._sum.cacheWriteTokens ?? 0;
   const tokenAggregate = { inputTokens, cachedInputTokens, cacheWriteTokens, outputTokens };
 
   return {
@@ -480,80 +774,69 @@ export async function getModelDetail(tenantId: string, model: string, fromMs: nu
     price: getModelPrice(model, prices),
     costBreakdown: decomposeCost(model, tokenAggregate, prices),
     totals: {
-      totalTokens: totals._sum.totalTokens ?? 0,
+      totalTokens,
       inputTokens,
       outputTokens,
       cachedInputTokens,
       cacheWriteTokens,
-      reasoningOutputTokens: totals._sum.reasoningOutputTokens ?? 0,
+      reasoningOutputTokens,
       billableTokens: billableOf(inputTokens, cachedInputTokens, outputTokens),
       cacheHitRate: inputTokens > 0 ? Math.min(1, cachedInputTokens / inputTokens) : 0,
       cost: estimateCost(model, tokenAggregate, prices) ?? 0,
       eventCount
     },
     events,
-    byProject: byProject.map((row) => {
+    byProject: topProjects.map((row) => {
       const project = row.projectId ? projectById.get(row.projectId) : undefined;
-      const i = row._sum.inputTokens ?? 0;
-      const o = row._sum.outputTokens ?? 0;
-      const c = row._sum.cachedInputTokens ?? 0;
       return {
         projectId: row.projectId,
         name: project?.name ?? "Unknown Project",
         repoKey: project?.repoKey ?? null,
         workspacePath: project?.workspacePath ?? null,
-        totalTokens: row._sum.totalTokens ?? 0,
-        billableTokens: billableOf(i, c, o),
-        cost: costOf(row._sum),
-        events: row._count
+        totalTokens: row.totalTokens,
+        billableTokens: billableOf(row.inputTokens, row.cachedInputTokens, row.outputTokens),
+        cost: costOf(row),
+        events: row.events
       };
     }),
-    byDevice: byDevice.map((row) => {
+    byDevice: topDevices.map((row) => {
       const device = deviceById.get(row.deviceId);
-      const i = row._sum.inputTokens ?? 0;
-      const o = row._sum.outputTokens ?? 0;
-      const c = row._sum.cachedInputTokens ?? 0;
       return {
         deviceId: row.deviceId,
         name: device?.name ?? row.deviceId,
         platform: device?.platform ?? null,
-        totalTokens: row._sum.totalTokens ?? 0,
-        billableTokens: billableOf(i, c, o),
-        cost: costOf(row._sum),
-        events: row._count
+        totalTokens: row.totalTokens,
+        billableTokens: billableOf(row.inputTokens, row.cachedInputTokens, row.outputTokens),
+        cost: costOf(row),
+        events: row.events
       };
     }),
-    bySource: bySource.map((row) => {
-      const i = row._sum.inputTokens ?? 0;
-      const o = row._sum.outputTokens ?? 0;
-      const c = row._sum.cachedInputTokens ?? 0;
-      return {
-        source: row.source,
-        totalTokens: row._sum.totalTokens ?? 0,
-        billableTokens: billableOf(i, c, o),
-        cost: costOf(row._sum),
-        events: row._count
-      };
-    }),
+    bySource: bySourceRows.map((row) => ({
+      source: row.source,
+      totalTokens: row.totalTokens,
+      billableTokens: billableOf(row.inputTokens, row.cachedInputTokens, row.outputTokens),
+      cost: costOf(row),
+      events: row.events
+    })),
     fallback: {
       out: fallbackOutRows
         .map((row) => ({
-          model: row.fallbackToModel as string,
-          events: row._count,
-          totalTokens: row._sum.totalTokens ?? 0,
-          outputTokens: row._sum.outputTokens ?? 0,
-          billableTokens: billableOf(row._sum.inputTokens ?? 0, row._sum.cachedInputTokens ?? 0, row._sum.outputTokens ?? 0),
-          cost: costOf(row._sum)
+          model: row.model,
+          events: row.events,
+          totalTokens: row.totalTokens,
+          outputTokens: row.outputTokens,
+          billableTokens: billableOf(row.inputTokens, row.cachedInputTokens, row.outputTokens),
+          cost: costOf(row)
         }))
         .sort((a, b) => b.events - a.events),
       in: fallbackInRows
         .map((row) => ({
-          model: row.fallbackFromModel as string,
-          events: row._count,
-          totalTokens: row._sum.totalTokens ?? 0,
-          outputTokens: row._sum.outputTokens ?? 0,
-          billableTokens: billableOf(row._sum.inputTokens ?? 0, row._sum.cachedInputTokens ?? 0, row._sum.outputTokens ?? 0),
-          cost: costOf(row._sum)
+          model: row.model,
+          events: row.events,
+          totalTokens: row.totalTokens,
+          outputTokens: row.outputTokens,
+          billableTokens: billableOf(row.inputTokens, row.cachedInputTokens, row.outputTokens),
+          cost: costOf(row)
         }))
         .sort((a, b) => b.events - a.events)
     }
@@ -792,65 +1075,137 @@ async function getProjectSummaryImpl(tenantId: string, range: RangeOption = "all
 export async function getProjectDetail(tenantId: string, projectId: string) {
   const prices = await getEffectivePrices();
   const projectWhere = { userId: tenantId, projectId };
-  const [totals, events, bySource, byModel, sourceCostRows, modelCostRows, projectCost] = await Promise.all([
-    prisma.usageEvent.aggregate({
+  const [events, sourceModelRows] = await Promise.all([
+    prisma.usageEvent.findMany({
       where: projectWhere,
-      _sum: { totalTokens: true, inputTokens: true, outputTokens: true, cachedInputTokens: true, cacheWriteTokens: true }
-    }),
-    prisma.usageEvent.findMany({ where: projectWhere, take: 100, orderBy: { occurredAt: "desc" } }),
-    prisma.usageEvent.groupBy({
-      by: ["source"],
-      where: projectWhere,
-      _sum: { totalTokens: true, inputTokens: true, outputTokens: true, cachedInputTokens: true },
-      _count: true
-    }),
-    prisma.usageEvent.groupBy({
-      by: ["model"],
-      where: projectWhere,
-      _sum: { totalTokens: true, inputTokens: true, outputTokens: true, cachedInputTokens: true },
-      _count: true
+      take: 100,
+      orderBy: { occurredAt: "desc" },
+      select: {
+        id: true,
+        occurredAt: true,
+        source: true,
+        model: true,
+        totalTokens: true,
+        inputTokens: true,
+        outputTokens: true,
+        cachedInputTokens: true,
+        cacheWriteTokens: true,
+        reasoningOutputTokens: true
+      }
     }),
     prisma.usageEvent.groupBy({
       by: ["source", "model"],
       where: projectWhere,
-      _sum: { inputTokens: true, cachedInputTokens: true, cacheWriteTokens: true, outputTokens: true }
-    }),
-    prisma.usageEvent.groupBy({
-      by: ["model"],
-      where: projectWhere,
-      _sum: { inputTokens: true, cachedInputTokens: true, cacheWriteTokens: true, outputTokens: true }
-    }),
-    costForWhere(projectWhere, prices)
+      _sum: { totalTokens: true, inputTokens: true, outputTokens: true, cachedInputTokens: true, cacheWriteTokens: true },
+      _count: true
+    })
   ]);
 
-  const costBySource = new Map<string, number>();
-  for (const row of sourceCostRows) {
-    const c = estimateCost(row.model, {
-      inputTokens: row._sum.inputTokens ?? 0,
-      cachedInputTokens: row._sum.cachedInputTokens ?? 0,
-      cacheWriteTokens: row._sum.cacheWriteTokens ?? 0,
-      outputTokens: row._sum.outputTokens ?? 0
-    }, prices);
-    if (c == null) continue;
-    costBySource.set(row.source, (costBySource.get(row.source) ?? 0) + c);
-  }
-  const costByModelMap = new Map<string, number>();
-  for (const row of modelCostRows) {
-    const c = estimateCost(row.model, {
-      inputTokens: row._sum.inputTokens ?? 0,
-      cachedInputTokens: row._sum.cachedInputTokens ?? 0,
-      cacheWriteTokens: row._sum.cacheWriteTokens ?? 0,
-      outputTokens: row._sum.outputTokens ?? 0
-    }, prices);
-    if (c == null) continue;
-    costByModelMap.set(row.model ?? "__null__", (costByModelMap.get(row.model ?? "__null__") ?? 0) + c);
+  let totalTokens = 0;
+  let inputTokens = 0;
+  let outputTokens = 0;
+  let cachedInputTokens = 0;
+  let cacheWriteTokens = 0;
+
+  const sourceMap = new Map<string, {
+    source: string;
+    _sum: { totalTokens: number; inputTokens: number; outputTokens: number; cachedInputTokens: number };
+    _count: number;
+    cost: number;
+  }>();
+  const modelMap = new Map<string, {
+    model: string | null;
+    _sum: { totalTokens: number; inputTokens: number; outputTokens: number; cachedInputTokens: number; cacheWriteTokens: number };
+    _count: number;
+  }>();
+
+  for (const row of sourceModelRows) {
+    const t = row._sum.totalTokens ?? 0;
+    const i = row._sum.inputTokens ?? 0;
+    const o = row._sum.outputTokens ?? 0;
+    const c = row._sum.cachedInputTokens ?? 0;
+    const w = row._sum.cacheWriteTokens ?? 0;
+    totalTokens += t;
+    inputTokens += i;
+    outputTokens += o;
+    cachedInputTokens += c;
+    cacheWriteTokens += w;
+
+    const srcPrev = sourceMap.get(row.source) ?? {
+      source: row.source,
+      _sum: { totalTokens: 0, inputTokens: 0, outputTokens: 0, cachedInputTokens: 0 },
+      _count: 0,
+      cost: 0
+    };
+    srcPrev._sum.totalTokens += t;
+    srcPrev._sum.inputTokens += i;
+    srcPrev._sum.outputTokens += o;
+    srcPrev._sum.cachedInputTokens += c;
+    srcPrev._count += row._count;
+    const srcCost = estimateCost(row.model, { inputTokens: i, cachedInputTokens: c, cacheWriteTokens: w, outputTokens: o }, prices);
+    if (srcCost != null) srcPrev.cost += srcCost;
+    sourceMap.set(row.source, srcPrev);
+
+    const modelKey = row.model ?? "__null__";
+    const modPrev = modelMap.get(modelKey) ?? {
+      model: row.model,
+      _sum: { totalTokens: 0, inputTokens: 0, outputTokens: 0, cachedInputTokens: 0, cacheWriteTokens: 0 },
+      _count: 0
+    };
+    modPrev._sum.totalTokens += t;
+    modPrev._sum.inputTokens += i;
+    modPrev._sum.outputTokens += o;
+    modPrev._sum.cachedInputTokens += c;
+    modPrev._sum.cacheWriteTokens += w;
+    modPrev._count += row._count;
+    modelMap.set(modelKey, modPrev);
   }
 
+  let projectCost = 0;
+  const byModel = Array.from(modelMap.values())
+    .map((entry) => {
+      const cost = estimateCost(
+        entry.model,
+        {
+          inputTokens: entry._sum.inputTokens,
+          cachedInputTokens: entry._sum.cachedInputTokens,
+          cacheWriteTokens: entry._sum.cacheWriteTokens,
+          outputTokens: entry._sum.outputTokens
+        },
+        prices
+      ) ?? 0;
+      projectCost += cost;
+      return {
+        model: entry.model,
+        _sum: {
+          totalTokens: entry._sum.totalTokens,
+          inputTokens: entry._sum.inputTokens,
+          outputTokens: entry._sum.outputTokens,
+          cachedInputTokens: entry._sum.cachedInputTokens
+        },
+        _count: entry._count,
+        cost
+      };
+    })
+    .sort((a, b) => (b._sum.totalTokens ?? 0) - (a._sum.totalTokens ?? 0));
+
+  const bySource = Array.from(sourceMap.values())
+    .sort((a, b) => (b._sum.totalTokens ?? 0) - (a._sum.totalTokens ?? 0));
+
+  const hasRows = sourceModelRows.length > 0;
   return {
-    totals,
+    totals: {
+      _sum: {
+        totalTokens: hasRows ? totalTokens : null,
+        inputTokens: hasRows ? inputTokens : null,
+        outputTokens: hasRows ? outputTokens : null,
+        cachedInputTokens: hasRows ? cachedInputTokens : null,
+        cacheWriteTokens: hasRows ? cacheWriteTokens : null
+      }
+    },
     events,
-    bySource: bySource.map((row) => ({ ...row, cost: costBySource.get(row.source) ?? 0 })),
-    byModel: byModel.map((row) => ({ ...row, cost: costByModelMap.get(row.model ?? "__null__") ?? 0 })),
+    bySource,
+    byModel,
     projectCost
   };
 }
@@ -1047,54 +1402,100 @@ async function getDailyBySourceImpl(
 
 async function getBreakdownImpl(tenantId: string, field: "source" | "model", range: RangeOption = "all") {
   const where = rangeWhere(range, tenantId);
-  const [rows, costRows] = await Promise.all([
-    prisma.usageEvent.groupBy({
-      by: [field],
+  const prices = await getEffectivePrices();
+
+  if (field === "model") {
+    const rows = await prisma.usageEvent.groupBy({
+      by: ["model"],
       where,
       _sum: { totalTokens: true, inputTokens: true, outputTokens: true, cachedInputTokens: true, cacheWriteTokens: true },
       _count: true,
       orderBy: { _sum: { totalTokens: "desc" } },
       take: 20
-    }),
-    prisma.usageEvent.groupBy({
-      by: [field, "model"],
-      where,
-      _sum: { inputTokens: true, cachedInputTokens: true, cacheWriteTokens: true, outputTokens: true }
-    })
-  ]);
-  const prices = await getEffectivePrices();
-  const costByKey = new Map<string, number>();
-  for (const row of costRows) {
-    const key = String(row[field] ?? "unknown");
-    const c = estimateCost(row.model, {
-      inputTokens: sumNumeric(row._sum.inputTokens),
-      cachedInputTokens: sumNumeric(row._sum.cachedInputTokens),
-      cacheWriteTokens: sumNumeric(row._sum.cacheWriteTokens),
-      outputTokens: sumNumeric(row._sum.outputTokens)
-    }, prices);
-    if (c == null) continue;
-    costByKey.set(key, (costByKey.get(key) ?? 0) + c);
+    });
+    return rows.map((row) => {
+      const inputTokens = row._sum.inputTokens ?? 0;
+      const outputTokens = row._sum.outputTokens ?? 0;
+      const cachedInputTokens = row._sum.cachedInputTokens ?? 0;
+      const cacheWriteTokens = row._sum.cacheWriteTokens ?? 0;
+      const billableTokens = billableOf(inputTokens, cachedInputTokens, outputTokens);
+      const cost = estimateCost(row.model, { inputTokens, cachedInputTokens, cacheWriteTokens, outputTokens }, prices) ?? 0;
+      return {
+        name: String(row.model ?? "unknown"),
+        totalTokens: row._sum.totalTokens ?? 0,
+        inputTokens,
+        outputTokens,
+        cachedInputTokens,
+        cacheWriteTokens,
+        billableTokens,
+        cost,
+        events: row._count,
+        avgTokensPerEvent: row._count > 0 ? Math.round((row._sum.totalTokens ?? 0) / row._count) : 0,
+        avgBillablePerEvent: row._count > 0 ? Math.round(billableTokens / row._count) : 0
+      };
+    });
   }
-  return rows.map((row) => {
-    const inputTokens = row._sum.inputTokens ?? 0;
-    const outputTokens = row._sum.outputTokens ?? 0;
-    const cachedInputTokens = row._sum.cachedInputTokens ?? 0;
-    const billableTokens = billableOf(inputTokens, cachedInputTokens, outputTokens);
-    const key = String(row[field] ?? "unknown");
-    return {
-      name: key,
-      totalTokens: row._sum.totalTokens ?? 0,
-      inputTokens,
-      outputTokens,
-      cachedInputTokens,
-      cacheWriteTokens: row._sum.cacheWriteTokens ?? 0,
-      billableTokens,
-      cost: costByKey.get(key) ?? 0,
-      events: row._count,
-      avgTokensPerEvent: row._count > 0 ? Math.round((row._sum.totalTokens ?? 0) / row._count) : 0,
-      avgBillablePerEvent: row._count > 0 ? Math.round(billableTokens / row._count) : 0
-    };
+
+  const rows = await prisma.usageEvent.groupBy({
+    by: ["source", "model"],
+    where,
+    _sum: { totalTokens: true, inputTokens: true, outputTokens: true, cachedInputTokens: true, cacheWriteTokens: true },
+    _count: true
   });
+  const bySource = new Map<string, {
+    totalTokens: number;
+    inputTokens: number;
+    outputTokens: number;
+    cachedInputTokens: number;
+    cacheWriteTokens: number;
+    cost: number;
+    events: number;
+  }>();
+  for (const row of rows) {
+    const key = String(row.source ?? "unknown");
+    const i = sumNumeric(row._sum.inputTokens);
+    const o = sumNumeric(row._sum.outputTokens);
+    const c = sumNumeric(row._sum.cachedInputTokens);
+    const w = sumNumeric(row._sum.cacheWriteTokens);
+    const t = sumNumeric(row._sum.totalTokens);
+    const prev = bySource.get(key) ?? {
+      totalTokens: 0,
+      inputTokens: 0,
+      outputTokens: 0,
+      cachedInputTokens: 0,
+      cacheWriteTokens: 0,
+      cost: 0,
+      events: 0
+    };
+    prev.totalTokens += t;
+    prev.inputTokens += i;
+    prev.outputTokens += o;
+    prev.cachedInputTokens += c;
+    prev.cacheWriteTokens += w;
+    prev.events += row._count;
+    const dollars = estimateCost(row.model, { inputTokens: i, cachedInputTokens: c, cacheWriteTokens: w, outputTokens: o }, prices);
+    if (dollars != null) prev.cost += dollars;
+    bySource.set(key, prev);
+  }
+  return Array.from(bySource.entries())
+    .sort((a, b) => b[1].totalTokens - a[1].totalTokens)
+    .slice(0, 20)
+    .map(([name, agg]) => {
+      const billableTokens = billableOf(agg.inputTokens, agg.cachedInputTokens, agg.outputTokens);
+      return {
+        name,
+        totalTokens: agg.totalTokens,
+        inputTokens: agg.inputTokens,
+        outputTokens: agg.outputTokens,
+        cachedInputTokens: agg.cachedInputTokens,
+        cacheWriteTokens: agg.cacheWriteTokens,
+        billableTokens,
+        cost: agg.cost,
+        events: agg.events,
+        avgTokensPerEvent: agg.events > 0 ? Math.round(agg.totalTokens / agg.events) : 0,
+        avgBillablePerEvent: agg.events > 0 ? Math.round(billableTokens / agg.events) : 0
+      };
+    });
 }
 
 // ---- Cached public API ---------------------------------------------------

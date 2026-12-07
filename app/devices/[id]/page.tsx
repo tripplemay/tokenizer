@@ -83,11 +83,8 @@ export default async function DeviceDetailPage({ params, searchParams }: { param
   const session = await requireSession();
   const tenantId = session.user.id;
   const tz = await getUserTimezone(tenantId);
-  const [t, detail, daily] = await Promise.all([
-    getTranslations(),
-    getDeviceDetail(tenantId, id, range),
-    getDailyForDevice(tenantId, id, range, tz)
-  ]);
+  const t = await getTranslations();
+  const detail = await getDeviceDetail(tenantId, id, range);
 
   const tRelative = t as (key: string, values?: Record<string, string | number>) => string;
 
@@ -104,6 +101,8 @@ export default async function DeviceDetailPage({ params, searchParams }: { param
       </div>
     );
   }
+
+  const daily = await getDailyForDevice(tenantId, id, range, tz);
 
   const { device, totals, events, byProject, byModel, bySource } = detail;
   const { key: statusKey, color: statusColor } = deviceStatusBadge(device.lastSeenAt?.toISOString() ?? null, Date.now());

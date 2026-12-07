@@ -21,11 +21,28 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
   const session = await requireSession();
   const tenantId = session.user.id;
   const tz = await getUserTimezone(tenantId);
-  // Scope project lookup to the current tenant so a leaked URL like
-  // /projects/<some-other-users-id> doesn't reveal someone else's project.
-  const [t, project, detail, harnessProjectRows] = await Promise.all([
+  // Scope project lookup to the current tenant first so a 404 or leaked URL
+  // never triggers detail/harness scans.
+  const [t, project] = await Promise.all([
     getTranslations(),
-    prisma.project.findFirst({ where: { id, userId: tenantId } }),
+    prisma.project.findFirst({ where: { id, userId: tenantId } })
+  ]);
+
+  if (!project) {
+    return (
+      <div className="space-y-5">
+        <Link href="/" className="inline-flex items-center gap-1 text-xs font-medium text-brand-500 hover:underline">
+          <MdArrowBack className="h-4 w-4" />
+          {t("project.back")}
+        </Link>
+        <Card extra="p-6">
+          <p className="text-navy-700 dark:text-white">{t("project.notFound")}</p>
+        </Card>
+      </div>
+    );
+  }
+
+  const [detail, harnessProjectRows] = await Promise.all([
     getProjectDetail(tenantId, id),
     // BL-COST-BATCH-V1 F003：该用量项目关联的 harness 批次（外键 HarnessProject.projectId）
     prisma.harnessProject.findMany({
@@ -57,20 +74,6 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
       }
     })
   ]);
-
-  if (!project) {
-    return (
-      <div className="space-y-5">
-        <Link href="/" className="inline-flex items-center gap-1 text-xs font-medium text-brand-500 hover:underline">
-          <MdArrowBack className="h-4 w-4" />
-          {t("project.back")}
-        </Link>
-        <Card extra="p-6">
-          <p className="text-navy-700 dark:text-white">{t("project.notFound")}</p>
-        </Card>
-      </div>
-    );
-  }
 
   const harnessProjectsTruncated = harnessProjectRows.length > MAX_LINKED_HARNESS_PROJECTS;
   const harnessProjects = harnessProjectRows.slice(0, MAX_LINKED_HARNESS_PROJECTS);
