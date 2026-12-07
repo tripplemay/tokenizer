@@ -47,7 +47,7 @@
       "title": "全量 L1 验证与状态切换（building -> verifying）",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "npm run lint（0 error/warning）、npm run verify、env -u BACKEND_REVIEW_DB_URL npm test 与无 AUTH_SECRET 的 npm run build 全部退出码 0；AGENT_FEATURE_VERSION=9 与 agent-releases 1.6.0 未变更；progress.json 切换至 verifying 并填写简洁 generator_handoff。"
     },
     {

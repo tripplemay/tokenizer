@@ -1,12 +1,12 @@
 {
-  "status": "building",
+  "status": "verifying",
   "user_goal": "修复 BL-BACKEND-REVIEW 审核确认的批次 1 全部 9 项 P0/P1 安全与数据正确性缺陷（B-01、B-02、B-03、B-04、B-05、B-06、B-21、B-24、B-25），并将批次 2/3 P1 修复入库 backlog.json。",
   "total_features": 7,
-  "completed_features": 5,
+  "completed_features": 6,
   "fix_rounds": 0,
   "current_sprint": "BL-BACKEND-FIX-SECURITY-DATA",
   "dashboard_url": null,
-  "last_updated": "2026-12-07T07:00:00Z",
+  "last_updated": "2026-12-07T07:05:00Z",
   "reference_docs": [
     "docs/test-reports/backend-code-review-2026-12-07.md",
     "docs/test-reports/backend-code-review-2026-12-07-verdict.json",
@@ -20,9 +20,10 @@
   },
   "role_assignments": null,
   "evaluator_feedback": null,
-  "generator_handoff": null,
+  "generator_handoff": "F001-F006 building commits complete locally (`bc6c31c`, `03ad319`, `b02be6b`, `f5e5524`, `05e53b1`): fixed B-01..B-06, B-21, B-24, B-25 plus Prisma migration `20261207000000_unique_name_only_project`. L1 passed (`npm run lint`, `npm run verify`, `env -u BACKEND_REVIEW_DB_URL npm test` 121 passed / 73 skipped, `env -u AUTH_SECRET npm run build`). Ready for F007 isolated Evaluator with real scratch PostgreSQL 16 verification.",
   "session_notes": {
-    "planning": "【BL-BACKEND-FIX-SECURITY-DATA planning->building，2026-12-07，0/7】按用户裁决将批次 2（BL-BACKEND-FIX-PERF-INDEX，7 项 P1）与批次 3（BL-BACKEND-FIX-AGENT-RELIABILITY，9 项 P1）入库 backlog.json，并锁定批次 1（F001–F006 generator + F007 隔离 evaluator）修复全部 9 项 P0/P1（B-01, B-02, B-03, B-04, B-05, B-06, B-21, B-24, B-25）。P2 组合与 agent release bump 暂缓；不改 tests/evaluator/backend-review 历史归档；本地提交不 push。"
+    "planning": "【BL-BACKEND-FIX-SECURITY-DATA planning->building，2026-12-07，0/7】按用户裁决将批次 2（BL-BACKEND-FIX-PERF-INDEX，7 项 P1）与批次 3（BL-BACKEND-FIX-AGENT-RELIABILITY，9 项 P1）入库 backlog.json，并锁定批次 1（F001–F006 generator + F007 隔离 evaluator）修复全部 9 项 P0/P1（B-01, B-02, B-03, B-04, B-05, B-06, B-21, B-24, B-25）。P2 组合与 agent release bump 暂缓；不改 tests/evaluator/backend-review 历史归档；本地提交不 push。",
+    "building": "【BL-BACKEND-FIX-SECURITY-DATA building->verifying，2026-12-07，6/7】完成 F001-F005 全部 9 项 P0/P1 修复与 20261207000000_unique_name_only_project 部分唯一索引迁移，全量 L1 通过（lint 0 警告，verify 通过，vitest 121 passed / 73 skipped = 1586 passed，无 AUTH_SECRET build 退出 0）；未修改 AGENT_FEATURE_VERSION(9) 与 agent-releases(1.6.0)，未推远端。移交 F007 隔离 Evaluator 进行真库迁移演练与 9 项端到端回归验收。"
   },
   "features": [],
   "pending_gate": null,
