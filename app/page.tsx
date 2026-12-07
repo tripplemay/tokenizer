@@ -666,10 +666,17 @@ function SourcesGridSkeleton() {
 
 function SubscriptionCardSkeleton() {
   return (
-    <Card extra="p-6">
-      <div className="mb-4 h-5 w-40 rounded bg-gray-100 dark:bg-white/10" />
-      <div className="h-32 animate-pulse rounded-xl bg-gray-100 dark:bg-white/5" />
-    </Card>
+    <div className="flex h-[58px] items-center justify-between gap-3 rounded-[20px] border border-gray-200 bg-white px-5 dark:border-white/10 dark:bg-navy-800">
+      <div className="flex items-center gap-2.5">
+        <div className="h-8 w-8 animate-pulse rounded-full bg-gray-100 dark:bg-white/10" />
+        <div className="h-4 w-20 animate-pulse rounded bg-gray-100 dark:bg-white/10" />
+      </div>
+      <div className="flex items-center gap-2">
+        <div className="h-6 w-20 animate-pulse rounded-full bg-gray-100 dark:bg-white/10" />
+        <div className="h-6 w-20 animate-pulse rounded-full bg-gray-100 dark:bg-white/10" />
+      </div>
+      <div className="h-4 w-16 animate-pulse rounded bg-gray-100 dark:bg-white/10" />
+    </div>
   );
 }
 

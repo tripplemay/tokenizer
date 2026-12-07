@@ -430,6 +430,17 @@
   },
   "subscription": {
     "title": "订阅状态",
+    "summary": {
+      "title": "编程配额",
+      "expand": "展开详情",
+      "collapse": "收起",
+      "providers": {
+        "codex-chatgpt": "Codex",
+        "antigravity": "Antigravity",
+        "grok-build": "Grok",
+        "cursor": "Cursor"
+      }
+    },
     "codex": {
       "title": "Codex / ChatGPT",
       "accountLabel": "账号：{account}",

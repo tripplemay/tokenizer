@@ -430,6 +430,17 @@
   },
   "subscription": {
     "title": "Subscription status",
+    "summary": {
+      "title": "Coding quotas",
+      "expand": "Show details",
+      "collapse": "Collapse",
+      "providers": {
+        "codex-chatgpt": "Codex",
+        "antigravity": "Antigravity",
+        "grok-build": "Grok",
+        "cursor": "Cursor"
+      }
+    },
     "codex": {
       "title": "Codex / ChatGPT",
       "accountLabel": "Account: {account}",

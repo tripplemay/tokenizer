@@ -78,3 +78,78 @@ export function formatQuotaTimestamp(timestamp: number, locale: string, timeZone
     timeZoneName: "short"
   }).format(timestamp);
 }
+
+export type QuotaProviderId = "codex-chatgpt" | "antigravity" | "grok-build" | "cursor";
+export type QuotaSummaryTone = "healthy" | "warning" | "danger" | "pending" | "unknown";
+
+export type ProviderQuotaSummary = {
+  provider: QuotaProviderId;
+  remaining: number | null;
+  tone: QuotaSummaryTone;
+  accountCount: number;
+};
+
+const PROVIDER_RATE_WINDOW_KEYS: Record<QuotaProviderId, ReadonlySet<string> | null> = {
+  "codex-chatgpt": new Set([
+    "rate_limit_primary",
+    "rate_limit_secondary",
+    "code_review_rate_limit_primary",
+    "code_review_rate_limit_secondary"
+  ]),
+  antigravity: null,
+  "grok-build": new Set(["credits_pool", "on_demand"]),
+  cursor: new Set(["plan_included", "plan_auto", "plan_api", "on_demand"])
+};
+
+/**
+ * Summarize the primary account's bottleneck (minimum fresh) remaining quota
+ * percentage for compact summary bars without leaking stale or invalid values.
+ */
+export function summarizeProviderQuota(
+  provider: QuotaProviderId,
+  accounts: QuotaLatestProvider[],
+  now: number
+): ProviderQuotaSummary {
+  const primary = accounts[0];
+  if (!primary) {
+    return { provider, remaining: null, tone: "unknown", accountCount: 0 };
+  }
+
+  const allowedKeys = PROVIDER_RATE_WINDOW_KEYS[provider];
+  const rateWindows = allowedKeys
+    ? primary.windows.filter((w) => allowedKeys.has(w.windowKey))
+    : primary.windows;
+
+  if (rateWindows.length === 0) {
+    const { pendingRefresh } = getQuotaFreshness({ capturedAt: primary.capturedAt }, now);
+    return {
+      provider,
+      remaining: null,
+      tone: pendingRefresh ? "pending" : "unknown",
+      accountCount: accounts.length
+    };
+  }
+
+  const freshRemainings: number[] = [];
+  let sawPending = false;
+  for (const w of rateWindows) {
+    const { pendingRefresh } = getQuotaFreshness(w, now);
+    if (pendingRefresh) sawPending = true;
+    const rem = getQuotaRemaining(w.utilization, pendingRefresh);
+    if (rem != null) freshRemainings.push(rem);
+  }
+
+  if (freshRemainings.length > 0) {
+    const remaining = Math.min(...freshRemainings);
+    const tone: QuotaSummaryTone =
+      remaining <= 10 ? "danger" : remaining <= 30 ? "warning" : "healthy";
+    return { provider, remaining, tone, accountCount: accounts.length };
+  }
+
+  return {
+    provider,
+    remaining: null,
+    tone: sawPending ? "pending" : "unknown",
+    accountCount: accounts.length
+  };
+}

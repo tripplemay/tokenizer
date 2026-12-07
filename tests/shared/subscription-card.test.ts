@@ -2,7 +2,7 @@ import * as React from "react";
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { orderQuotaAccounts } from "@/shared/quota-presentation";
+import { orderQuotaAccounts, summarizeProviderQuota } from "@/shared/quota-presentation";
 import type { QuotaLatestProvider } from "@/server/quota";
 import { createTranslator } from "next-intl";
 
@@ -536,5 +536,227 @@ describe("SubscriptionCard Antigravity & multi-provider rendering", () => {
     expect(fourUpHtml).toContain("Google Antigravity");
     expect(fourUpHtml).toContain("Grok Build / xAI");
     expect(fourUpHtml).toContain('data-provider="cursor"');
+    expect(fourUpHtml).toContain('aria-expanded="false"');
+    expect(fourUpHtml).toContain('data-quota-panel="true"');
+    expect(fourUpHtml).toContain('data-summary-provider="codex-chatgpt"');
+    expect(fourUpHtml).toContain('data-summary-provider="antigravity"');
+    expect(fourUpHtml).toContain('data-summary-provider="grok-build"');
+    expect(fourUpHtml).toContain('data-summary-provider="cursor"');
+  });
+});
+
+describe("SubscriptionCard collapsible summary & summarizeProviderQuota", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.doUnmock("react");
+    vi.resetModules();
+  });
+
+  it("summarizes bottleneck remaining percentage and tones across windows and accounts", () => {
+    const now = Date.parse("2026-12-07T00:05:00.000Z");
+    const freshAt = "2026-12-07T00:04:00.000Z";
+    const staleAt = "2026-12-06T23:00:00.000Z";
+
+    // Danger (<=10%) wins over healthy (95%) within the primary account.
+    const codexDanger: QuotaLatestProvider = {
+      accountKey: "acct-1",
+      capturedAt: freshAt,
+      capturedBy: null,
+      windows: [
+        { windowKey: "plan", capturedAt: freshAt, utilization: null, usedRaw: null, limitRaw: null, unit: "label", resetsAt: null, rawJson: { label: "Pro" } },
+        { windowKey: "rate_limit_primary", capturedAt: freshAt, utilization: 0.05, usedRaw: null, limitRaw: null, unit: "percent", resetsAt: null, rawJson: null },
+        { windowKey: "rate_limit_secondary", capturedAt: freshAt, utilization: 0.9, usedRaw: null, limitRaw: null, unit: "percent", resetsAt: null, rawJson: null }
+      ]
+    };
+    const codexSecondary: QuotaLatestProvider = {
+      accountKey: "acct-2",
+      capturedAt: staleAt,
+      capturedBy: null,
+      windows: [
+        { windowKey: "rate_limit_primary", capturedAt: staleAt, utilization: 0.5, usedRaw: null, limitRaw: null, unit: "percent", resetsAt: null, rawJson: null }
+      ]
+    };
+    expect(summarizeProviderQuota("codex-chatgpt", [codexDanger, codexSecondary], now)).toEqual({
+      provider: "codex-chatgpt",
+      remaining: 10,
+      tone: "danger",
+      accountCount: 2
+    });
+
+    // Mixed stale (would be 1%) + fresh (75%) -> ignores stale and reports 75% healthy.
+    const mixed: QuotaLatestProvider = {
+      accountKey: "acct-mix",
+      capturedAt: freshAt,
+      capturedBy: null,
+      windows: [
+        { windowKey: "rate_limit_primary", capturedAt: staleAt, utilization: 0.99, usedRaw: null, limitRaw: null, unit: "percent", resetsAt: null, rawJson: null },
+        { windowKey: "rate_limit_secondary", capturedAt: freshAt, utilization: 0.25, usedRaw: null, limitRaw: null, unit: "percent", resetsAt: null, rawJson: null }
+      ]
+    };
+    expect(summarizeProviderQuota("codex-chatgpt", [mixed], now)).toEqual({
+      provider: "codex-chatgpt",
+      remaining: 75,
+      tone: "healthy",
+      accountCount: 1
+    });
+
+    // Warning boundary (<=30%, >10%).
+    const warningCursor: QuotaLatestProvider = {
+      accountKey: "acct-cur",
+      capturedAt: freshAt,
+      capturedBy: null,
+      windows: [
+        { windowKey: "plan_included", capturedAt: freshAt, utilization: 0.7, usedRaw: null, limitRaw: null, unit: "percent", resetsAt: null, rawJson: null }
+      ]
+    };
+    expect(summarizeProviderQuota("cursor", [warningCursor], now)).toEqual({
+      provider: "cursor",
+      remaining: 30,
+      tone: "warning",
+      accountCount: 1
+    });
+
+    // All windows expired or reset -> pending.
+    const expiredGrok: QuotaLatestProvider = {
+      accountKey: "acct-grok",
+      capturedAt: staleAt,
+      capturedBy: null,
+      windows: [
+        { windowKey: "credits_pool", capturedAt: freshAt, utilization: 0.2, usedRaw: null, limitRaw: null, unit: "percent", resetsAt: "2026-12-07T00:05:00.000Z", rawJson: null }
+      ]
+    };
+    expect(summarizeProviderQuota("grok-build", [expiredGrok], now)).toEqual({
+      provider: "grok-build",
+      remaining: null,
+      tone: "pending",
+      accountCount: 1
+    });
+
+    // Fresh snapshot with invalid utilization -> unknown (not pending).
+    const invalidAntigravity: QuotaLatestProvider = {
+      accountKey: "acct-agy",
+      capturedAt: freshAt,
+      capturedBy: null,
+      windows: [
+        { windowKey: "gemini-5h", capturedAt: freshAt, utilization: Number.NaN, usedRaw: null, limitRaw: null, unit: "percent", resetsAt: null, rawJson: null }
+      ]
+    };
+    expect(summarizeProviderQuota("antigravity", [invalidAntigravity], now)).toEqual({
+      provider: "antigravity",
+      remaining: null,
+      tone: "unknown",
+      accountCount: 1
+    });
+  });
+
+  it("renders collapsed by default in SSR with severity accents, +N multi-account badge, and no stale leak", async () => {
+    const enMessages = JSON.parse(readFileSync("messages/en.json", "utf8"));
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-07T00:05:00.000Z"));
+    mocks.getLocale.mockResolvedValue("en");
+    mocks.getUserTimezone.mockResolvedValue("UTC");
+    mocks.getTranslations.mockResolvedValue(createTranslator({ locale: "en", messages: enMessages, onError: (e) => { throw e; } }));
+
+    const primaryCodex: QuotaLatestProvider = {
+      accountKey: "acct-1",
+      capturedAt: "2026-12-07T00:04:00.000Z",
+      capturedBy: null,
+      windows: [
+        { windowKey: "rate_limit_primary", capturedAt: "2026-12-07T00:04:00.000Z", utilization: 0.92, usedRaw: null, limitRaw: null, unit: "percent", resetsAt: null, rawJson: null }
+      ]
+    };
+    const secondaryCodex = account("acct-2", "2026-12-06T20:00:00.000Z");
+    const staleCursor: QuotaLatestProvider = {
+      accountKey: "acct-cursor",
+      capturedAt: "2026-12-06T20:00:00.000Z",
+      capturedBy: null,
+      windows: [
+        { windowKey: "plan_included", capturedAt: "2026-12-06T20:00:00.000Z", utilization: 0.1, usedRaw: null, limitRaw: null, unit: "percent", resetsAt: null, rawJson: null }
+      ]
+    };
+
+    mocks.getQuotaLatest.mockResolvedValue({
+      byProvider: {},
+      accountsByProvider: {
+        "codex-chatgpt": [primaryCodex, secondaryCodex],
+        cursor: [staleCursor]
+      }
+    });
+
+    const html = await render();
+    expect(html).toContain("Coding quotas");
+    expect(html).toContain("Show details");
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).toMatch(/<div[^>]*hidden=""[^>]*class="hidden"[^>]*data-quota-panel="true"/);
+    expect(html).toContain('data-summary-provider="codex-chatgpt" data-summary-tone="danger"');
+    expect(html).toContain(">8%<");
+    expect(html).toContain(">+1<");
+    expect(html).toContain("border-red-200");
+    expect(html).toContain('data-summary-provider="cursor" data-summary-tone="pending"');
+    expect(html).toContain("Awaiting refresh");
+    // Stale 90% remaining from cursor must not leak into summary bar or detail panel.
+    expect(html).not.toContain("90%");
+    // Outer wrapper does not add <details> or <Card> shadow-3xl.
+    expect(html.match(/<details\b/g)).toHaveLength(1);
+    expect(html.match(/shadow-3xl/g)).toHaveLength(2);
+  });
+
+  it("toggles expanded state on click and preserves expanded state across summary prop updates", async () => {
+    vi.resetModules();
+    let expandedState = false;
+    vi.doMock("react", async () => {
+      const actual = await vi.importActual<typeof import("react")>("react");
+      return {
+        ...actual,
+        useId: () => ":quota-panel:",
+        useState: <T,>(initial: T) => {
+          const val = (expandedState as unknown) as T;
+          const setter = (next: T | ((prev: T) => T)) => {
+            expandedState =
+              typeof next === "function"
+                ? ((next as (prev: T) => T)(val) as unknown as boolean)
+                : (next as unknown as boolean);
+          };
+          return [typeof val === "boolean" ? val : initial, setter] as const;
+        }
+      };
+    });
+
+    const { SubscriptionCollapsible } = await import("../../app/_components/subscription-collapsible");
+    const renderTree = (remaining: number) =>
+      SubscriptionCollapsible({
+        title: "Coding quotas",
+        expandLabel: "Show details",
+        collapseLabel: "Collapse",
+        pendingRefreshLabel: "Awaiting refresh",
+        summaries: [{ provider: "codex-chatgpt", label: "Codex", remaining, tone: "healthy", accountCount: 1 }],
+        children: React.createElement("div", null, "Cards body")
+      });
+
+    // Initial mount: collapsed.
+    const initialEl = renderTree(75) as React.ReactElement<{ children: React.ReactElement[] }>;
+    const initialChildren = React.Children.toArray(initialEl.props.children) as React.ReactElement[];
+    const initialBtn = initialChildren[0] as React.ReactElement<{ "aria-expanded": boolean; onClick: () => void }>;
+    const initialPanel = initialChildren[1] as React.ReactElement<{ hidden: boolean; className: string }>;
+    expect(initialBtn.props["aria-expanded"]).toBe(false);
+    expect(initialPanel.props.hidden).toBe(true);
+    expect(initialPanel.props.className).toBe("hidden");
+
+    // User clicks to expand.
+    initialBtn.props.onClick();
+    expect(expandedState).toBe(true);
+
+    // AutoRefresh updates summaries prop without unmounting -> stays expanded.
+    const refreshedEl = renderTree(72) as React.ReactElement<{ children: React.ReactElement[] }>;
+    const refreshedChildren = React.Children.toArray(refreshedEl.props.children) as React.ReactElement[];
+    const refreshedBtn = refreshedChildren[0] as React.ReactElement<{ "aria-expanded": boolean; onClick: () => void }>;
+    const refreshedPanel = refreshedChildren[1] as React.ReactElement<{ hidden: boolean; className: string }>;
+    expect(refreshedBtn.props["aria-expanded"]).toBe(true);
+    expect(refreshedPanel.props.hidden).toBe(false);
+    expect(refreshedPanel.props.className).toBe("mt-4");
+
+    // Clicking again collapses it back.
+    refreshedBtn.props.onClick();
+    expect(expandedState).toBe(false);
   });
 });

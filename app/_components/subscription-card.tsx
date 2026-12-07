@@ -4,7 +4,8 @@ import Card from "@/components/card";
 import { getQuotaLatest, type QuotaLatestProvider, type QuotaLatestWindow } from "@/server/quota";
 import { getUserTimezone } from "@/server/timezone";
 import { formatUsd } from "@/shared/format";
-import { formatQuotaTimestamp, getQuotaFreshness, getQuotaRemaining, getQuotaWindowDuration, orderQuotaAccounts } from "@/shared/quota-presentation";
+import { formatQuotaTimestamp, getQuotaFreshness, getQuotaRemaining, getQuotaWindowDuration, orderQuotaAccounts, summarizeProviderQuota } from "@/shared/quota-presentation";
+import { SubscriptionCollapsible, type SubscriptionSummaryItem } from "./subscription-collapsible";
 
 export async function SubscriptionCard({ userId }: { userId: string }) {
   const t = await getTranslations();
@@ -34,26 +35,50 @@ export async function SubscriptionCard({ userId }: { userId: string }) {
   );
 
   const cards: React.ReactNode[] = [];
+  const summaries: SubscriptionSummaryItem[] = [];
   if (codexAccounts.length > 0) {
     cards.push(<CodexSubscriptionCard key="codex-chatgpt" accounts={codexAccounts} t={t} tz={tz} locale={locale} now={now} />);
+    summaries.push({
+      ...summarizeProviderQuota("codex-chatgpt", codexAccounts, now),
+      label: t("subscription.summary.providers.codex-chatgpt")
+    });
   }
   if (antigravityAccounts.length > 0) {
     cards.push(<AntigravitySubscriptionCard key="antigravity" accounts={antigravityAccounts} t={t} tz={tz} locale={locale} now={now} />);
+    summaries.push({
+      ...summarizeProviderQuota("antigravity", antigravityAccounts, now),
+      label: t("subscription.summary.providers.antigravity")
+    });
   }
   if (grokAccounts.length > 0) {
     cards.push(<GrokSubscriptionCard key="grok-build" accounts={grokAccounts} t={t} tz={tz} locale={locale} now={now} />);
+    summaries.push({
+      ...summarizeProviderQuota("grok-build", grokAccounts, now),
+      label: t("subscription.summary.providers.grok-build")
+    });
   }
   if (cursorAccounts.length > 0) {
     cards.push(<CursorSubscriptionCard key="cursor" accounts={cursorAccounts} t={t} tz={tz} locale={locale} now={now} />);
+    summaries.push({
+      ...summarizeProviderQuota("cursor", cursorAccounts, now),
+      label: t("subscription.summary.providers.cursor")
+    });
   }
 
   if (cards.length === 0) {
     return <EmptyStateCard t={t} />;
   }
-  if (cards.length === 1) {
-    return <>{cards[0]}</>;
-  }
-  return <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">{cards}</div>;
+  return (
+    <SubscriptionCollapsible
+      title={t("subscription.summary.title")}
+      expandLabel={t("subscription.summary.expand")}
+      collapseLabel={t("subscription.summary.collapse")}
+      pendingRefreshLabel={t("subscription.codex.pendingRefresh")}
+      summaries={summaries}
+    >
+      {cards.length === 1 ? cards[0] : <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">{cards}</div>}
+    </SubscriptionCollapsible>
+  );
 }
 
 type Translator = (key: string, values?: Record<string, string | number>) => string;
@@ -357,23 +382,28 @@ function CursorAccountSnapshot({ account, t, tz, locale, now }: { account: Quota
 
 function EmptyStateCard({ t }: { t: Translator }) {
   return (
-    <Card extra="p-6">
-      <div className="mb-3 flex items-center gap-2">
-        <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-brand-500/10 text-brand-500">
-          <MdBolt className="h-5 w-5" />
-        </span>
-        <h3 className="text-lg font-bold text-navy-700 dark:text-white">{t("subscription.title")}</h3>
+    <Card extra="px-5 py-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="inline-flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-brand-500/10 text-brand-500">
+            <MdBolt className="h-4 w-4" />
+          </span>
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+            <h3 className="text-sm font-bold text-navy-700 dark:text-white">{t("subscription.title")}</h3>
+            <p className="text-xs text-gray-600 dark:text-gray-400">
+              {t("subscription.empty.title")} · {t("subscription.empty.hint")}
+            </p>
+          </div>
+        </div>
+        <a
+          href="https://github.com/openai/codex"
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex flex-shrink-0 items-center gap-1 text-xs font-medium text-brand-500 hover:underline"
+        >
+          {t("subscription.empty.installLink")} →
+        </a>
       </div>
-      <p className="text-sm text-gray-600 dark:text-gray-400">{t("subscription.empty.title")}</p>
-      <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{t("subscription.empty.hint")}</p>
-      <a
-        href="https://github.com/openai/codex"
-        target="_blank"
-        rel="noreferrer"
-        className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-brand-500 hover:underline"
-      >
-        {t("subscription.empty.installLink")} →
-      </a>
     </Card>
   );
 }
