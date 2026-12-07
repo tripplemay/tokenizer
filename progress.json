@@ -1,12 +1,12 @@
 {
-  "status": "building",
+  "status": "verifying",
   "user_goal": "修复 BL-BACKEND-REVIEW 批次 2 全部 7 项 P1 性能与并发缺陷（B-13..B-18, B-22）并协同闭环 BL-COST-PERF 全部 4 项性能缺陷（F-07, F-08, F-29, F-14）。",
   "total_features": 8,
-  "completed_features": 0,
+  "completed_features": 7,
   "fix_rounds": 0,
   "current_sprint": "BL-BACKEND-FIX-PERF-INDEX",
   "dashboard_url": null,
-  "last_updated": "2026-12-07T09:58:00Z",
+  "last_updated": "2026-12-07T06:51:00Z",
   "reference_docs": [
     "docs/test-reports/backend-code-review-2026-12-07.md",
     "docs/test-reports/frontend-code-review-2026-08-10.md",
@@ -20,9 +20,10 @@
   },
   "role_assignments": null,
   "evaluator_feedback": null,
-  "generator_handoff": null,
+  "generator_handoff": "已完成 F001–F007 并保留在本地 main（未 push）：(1) F001 schema 与 17 条单语句 CONCURRENTLY 迁移及表达式统计；(2) F002 /events 游标上界寻址与排除 rawJson、loadPhaseUsage ::timestamp 外层标量界与零宽短路；(3) F003 summaries.ts GROUPING SETS 单扫与详情页 404 前置、/api/projects take:500；(4) F004 1h/15m 自适应两阶段无外排预聚合、getHomepageDailyBundle、React.cache 去重与 agent-version tag 缓存；(5) F005 6 次全抖动 Serializable 重试、mode-intents 重试与 503 Retry-After 映射；(6) F006 /harness 与 /devices 有界分页、共享时钟、PendingGatesBadge 退避同步、timezone compare-and-update、AutoRefresh 冷却与 60s/30s 节拍及 4 个 ApexChart memo 化；(7) F007 L1 全量通过：lint 0 warning/error、verify 0 错误、npm test 126 files (1623 tests) passed / 74 probe files skipped、next build 成功。",
   "session_notes": {
-    "planning": "【BL-BACKEND-FIX-PERF-INDEX planning->building，2026-12-07，0/8】用户确认将 BL-BACKEND-FIX-PERF-INDEX（B-13..B-18, B-22）与 BL-COST-PERF 全部 4 项（F-07, F-08, F-29, F-14）及耦合 B-63/B-64 合并规划并将两项从 backlog.json 出池；分析统计页 AutoRefresh 调至 60s、控制面保持 30s；采用快车道（F001–F007 generator + F008 隔离 evaluator），产物留本机不 push。"
+    "planning": "【BL-BACKEND-FIX-PERF-INDEX planning->building，2026-12-07，0/8】用户确认将 BL-BACKEND-FIX-PERF-INDEX（B-13..B-18, B-22）与 BL-COST-PERF 全部 4 项（F-07, F-08, F-29, F-14）及耦合 B-63/B-64 合并规划并将两项从 backlog.json 出池；分析统计页 AutoRefresh 调至 60s、控制面保持 30s；采用快车道（F001–F007 generator + F008 隔离 evaluator），产物留本机不 push。",
+    "building": "【BL-BACKEND-FIX-PERF-INDEX building->verifying，2026-12-07，7/8】F001..F007 全部完成并通过全量 L1（lint/verify/126 passed tests/next build），不可变基线（agent-feature-version=9、agent-releases=1.6.0、backend-review 探针）未改动，移交独立隔离 Evaluator 执行 F008。"
   },
   "features": [],
   "pending_gate": null,

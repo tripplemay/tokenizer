@@ -95,14 +95,21 @@ async function computeAgentUpdateSummary(userId: string): Promise<AgentUpdateSum
 // unstable_cache) for tests and callers needing immediate uncached reads.
 export const getAgentUpdateSummary = cache(computeAgentUpdateSummary);
 
-const getAgentUpdateSummaryCached = unstable_cache(
-  computeAgentUpdateSummary,
-  ["agent-update-summary"],
-  { revalidate: 30, tags: [AGENT_UPDATE_CACHE_TAG] }
-);
+let getAgentUpdateSummaryCached: ((userId: string) => Promise<AgentUpdateSummary>) | null = null;
+
+function resolveCachedSummaryFn(): (userId: string) => Promise<AgentUpdateSummary> {
+  if (!getAgentUpdateSummaryCached) {
+    getAgentUpdateSummaryCached = unstable_cache(
+      computeAgentUpdateSummary,
+      ["agent-update-summary"],
+      { revalidate: 30, tags: [AGENT_UPDATE_CACHE_TAG] }
+    );
+  }
+  return getAgentUpdateSummaryCached;
+}
 
 /** Short-TTL cached summary for RootLayout; invalidated via AGENT_UPDATE_CACHE_TAG. */
-export const getCachedAgentUpdateSummary = cache((userId: string) => getAgentUpdateSummaryCached(userId));
+export const getCachedAgentUpdateSummary = cache((userId: string) => resolveCachedSummaryFn()(userId));
 
 export function revalidateAgentUpdateCache(): void {
   try {
