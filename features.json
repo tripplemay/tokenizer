@@ -31,7 +31,7 @@
       "title": "全量 L1 门禁验证、CSS 产物核验与移交（building -> verifying）",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "npm run lint（0 warning/error）、npm run verify、env -u BACKEND_REVIEW_DB_URL -u EVAL_PERF_INDEX_DB_URL npm test 与无 AUTH_SECRET 的 npm run build 全部退出 0；.next/static/css/ 冗余 Tailwind 消除且 /favicon.ico 路由生成；全部不变量与既有探针未改动；progress.json 切至 verifying。"
     },
     {

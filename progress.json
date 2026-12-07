@@ -1,12 +1,12 @@
 {
-  "status": "building",
+  "status": "verifying",
   "user_goal": "根治页面切换卡顿、卡片骨架屏等待过久、ApexCharts 偶发 NaN 报错风暴、网络切换缺少错误边界及 favicon 404 问题（BL-WEB-PERF-STABILITY）。",
   "total_features": 5,
-  "completed_features": 3,
+  "completed_features": 4,
   "fix_rounds": 0,
   "current_sprint": "BL-WEB-PERF-STABILITY",
   "dashboard_url": null,
-  "last_updated": "2026-12-07T09:19:30Z",
+  "last_updated": "2026-12-07T09:22:00Z",
   "reference_docs": [
     "docs/specs/BL-WEB-PERF-STABILITY-spec.md",
     "docs/specs/BL-HOMEPAGE-REALTIME-SYNC-spec.md"
@@ -19,9 +19,10 @@
   },
   "role_assignments": null,
   "evaluator_feedback": null,
-  "generator_handoff": null,
+  "generator_handoff": "已完成 F001–F004：(1) F001 纯 SSR SVG Sparkline、SafeApexChart（关闭内置 resize 监听、视口 200px 延迟、connected 像素宽高、resizeTimer 清理与非有限数清洗）、useChartType hydrated 门控与 AnimatedNumber 首帧直出（5214dac，tests/shared/sparkline.test.ts 3 passed + safe-apex-chart.test.ts 6 passed）；(2) F002 生产 PrismaClient Symbol.for 单例、timezone 缓存、deviceNames 与 devices 解耦使日常心跳零重扫、120s 硬 TTL、单次 GROUPING SETS getHomepageOverviewBundle 与 `/` `/devices` 并行预热（1050647，tests/server/perf-cache-optimization.test.ts 4 passed）；(3) F003 NavigationProgress、SidebarLinks 即时高亮与移动端收起、4 路由 loading.tsx、PendingGatesBadge [isHarnessPage] 收窄、next.config.mjs X-Accel-Buffering: no、Nginx keepalive 与非缓冲、消除重复 Tailwind 与外链 Google Fonts（CSS 从 165.5KB 降至 82.8KB）、双语 app/error.tsx & app/global-error.tsx、AutoRefresh 离线防护与合法 app/favicon.ico（a36d567，tests/shared/web-perf-resilience.test.ts 5 passed + auto-refresh/pending-gates-badge）；(4) F004 全量 L1 门禁通过：npm run lint 0/0、npm run verify 0 err、env -u BACKEND_REVIEW_DB_URL -u EVAL_PERF_INDEX_DB_URL npm test 136 passed | 75 skipped (1685 passed | 221 skipped)、env -u AUTH_SECRET npm run build PASS 且 .next/server/app/favicon.ico 已生成，全部不变量零改动。",
   "session_notes": {
-    "planning": "【BL-WEB-PERF-STABILITY planning->building，2026-12-07，0/5】完成全仓源码、构建 chunk、ApexCharts 源码、Nginx 配置与线上响应链路根因定位，用户已确认实施 5 模块优化方案（零 DB 迁移、严格保留 F007 与实时同步不变量）。"
+    "planning": "【BL-WEB-PERF-STABILITY planning->building，2026-12-07，0/5】完成全仓源码、构建 chunk、ApexCharts 源码、Nginx 配置与线上响应链路根因定位，用户已确认实施 5 模块优化方案（零 DB 迁移、严格保留 F007 与实时同步不变量）。",
+    "building": "【BL-WEB-PERF-STABILITY building->verifying，2026-12-07，4/5】F001–F004 全部完成并通过全量 L1（CSS 体积减半至 82.8KB，136/136 文件 1685 tests 全绿），移交独立隔离 Evaluator 执行 F005 审计与独立验证。"
   },
   "features": [],
   "pending_gate": null,
