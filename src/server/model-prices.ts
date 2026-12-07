@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { unstable_cache } from "next/cache";
 import { prisma } from "./db";
 import { MODEL_PRICES, type ModelPriceRow } from "@/shared/model-pricing";
@@ -46,7 +47,9 @@ export async function loadEffectivePrices(): Promise<Record<string, ModelPriceRo
 // Cached accessor for the render path. 30s TTL matches the summary caches; a
 // price approval calls revalidateTag(MODEL_PRICES_CACHE_TAG) to refresh the
 // overlay and every dashboard immediately (see app/api/admin/pricing/review).
-export const getEffectivePrices = unstable_cache(loadEffectivePrices, ["effective-model-prices"], {
+const getEffectivePricesCached = unstable_cache(loadEffectivePrices, ["effective-model-prices"], {
   revalidate: 30,
   tags: [MODEL_PRICES_CACHE_TAG]
 });
+
+export const getEffectivePrices = cache(() => getEffectivePricesCached());

@@ -3,6 +3,7 @@ import { NextRequest } from "next/server";
 import { authenticateDeviceToken, forbidden, unauthorized } from "@/server/auth";
 import { prisma } from "@/server/db";
 import { updateUserTimezoneIfValid } from "@/server/timezone";
+import { revalidateAgentUpdateCache } from "@/server/agent-version";
 import { sanitizeDeviceForIngest } from "@/shared/input-sanitization";
 import { DeviceInput } from "@/shared/usage";
 import { harnessDiagnosticsFromSnapshot, parseHarnessSyncSnapshot } from "@/shared/harness-health";
@@ -106,6 +107,7 @@ export async function POST(request: NextRequest) {
     (featureVersion !== undefined && featureVersion !== null);
   let heartbeat: {
     accepted: boolean;
+    versionChanged: boolean;
     agentReleaseVersion: string | null;
     agentFeatureVersion: number | null;
   };
@@ -142,6 +144,10 @@ export async function POST(request: NextRequest) {
           agentReleaseVersion: "agentReleaseVersion" in diag ? releaseVersion ?? null : undefined,
           agentFeatureVersion: "agentFeatureVersion" in diag ? featureVersion ?? null : undefined
         });
+        const versionChanged =
+          accepted &&
+          (("agentReleaseVersion" in diag && (releaseVersion ?? null) !== current.agentReleaseVersion) ||
+            ("agentFeatureVersion" in diag && (featureVersion ?? null) !== current.agentFeatureVersion));
         const data: Prisma.DeviceUpdateInput = {
           name: device.name,
           hostname: device.hostname ?? null,
@@ -173,6 +179,7 @@ export async function POST(request: NextRequest) {
 
         return {
           accepted,
+          versionChanged,
           agentReleaseVersion:
             accepted && "agentReleaseVersion" in diag ? releaseVersion ?? null : current.agentReleaseVersion,
           agentFeatureVersion:
@@ -187,6 +194,7 @@ export async function POST(request: NextRequest) {
     throw error;
   }
 
+  if (heartbeat.versionChanged) revalidateAgentUpdateCache();
   await updateUserTimezoneIfValid(token.userId, body.timezone);
 
   return Response.json({

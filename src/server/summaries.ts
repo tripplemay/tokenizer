@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { unstable_cache } from "next/cache";
 import { Prisma } from "@prisma/client";
 import { prisma } from "./db";
@@ -866,19 +867,30 @@ export async function getDailyForModel(
   const { unit, format } = sqlBucket(granularity);
   const from = new Date(fromMs);
   const to = new Date(toMs);
-  const rows = await prisma.$queryRaw<DailyForModelRow[]>`
+  const bucketExpr = utcBucketExpr(timezone);
+  const rows = await prisma.$queryRaw<DailyForModelRow[]>(Prisma.sql`
+    WITH buckets AS (
+      SELECT
+        ${bucketExpr} AS "bucket",
+        SUM("totalTokens")::bigint AS "totalTokens",
+        SUM("inputTokens")::bigint AS "inputTokens",
+        SUM("outputTokens")::bigint AS "outputTokens",
+        SUM("cachedInputTokens")::bigint AS "cachedInputTokens",
+        SUM(GREATEST("inputTokens" - "cachedInputTokens", 0) + "outputTokens")::bigint AS "billableTokens"
+      FROM "UsageEvent"
+      WHERE "occurredAt" >= ${from} AND "occurredAt" < ${to} AND "userId" = ${tenantId} AND model = ${model}
+      GROUP BY 1
+    )
     SELECT
-      to_char(date_trunc(${unit}, ("occurredAt" AT TIME ZONE 'UTC') AT TIME ZONE ${timezone}), ${format}) AS bucket,
+      to_char(date_trunc(${unit}, ("bucket" AT TIME ZONE 'UTC') AT TIME ZONE ${timezone}), ${format}) AS bucket,
       SUM("totalTokens")::bigint AS "totalTokens",
       SUM("inputTokens")::bigint AS "inputTokens",
       SUM("outputTokens")::bigint AS "outputTokens",
       SUM("cachedInputTokens")::bigint AS "cachedInputTokens",
-      SUM(GREATEST("inputTokens" - "cachedInputTokens", 0) + "outputTokens")::bigint AS "billableTokens"
-    FROM "UsageEvent"
-    WHERE "occurredAt" >= ${from} AND "occurredAt" < ${to} AND "userId" = ${tenantId} AND model = ${model}
+      SUM("billableTokens")::bigint AS "billableTokens"
+    FROM buckets
     GROUP BY 1
-    ORDER BY 1 ASC
-  `;
+  `);
   const byBucket = new Map(rows.map((row) => [row.bucket, row]));
   return {
     granularity,
@@ -913,19 +925,30 @@ export async function getDailyForDevice(
 ) {
   const days = daysForRange(range);
   const since = new Date(Date.now() - days * DAY_MS);
-  const rows = await prisma.$queryRaw<DailyForDeviceRow[]>`
+  const bucketExpr = utcBucketExpr(timezone);
+  const rows = await prisma.$queryRaw<DailyForDeviceRow[]>(Prisma.sql`
+    WITH buckets AS (
+      SELECT
+        ${bucketExpr} AS "bucket",
+        SUM("totalTokens")::bigint AS "totalTokens",
+        SUM("inputTokens")::bigint AS "inputTokens",
+        SUM("outputTokens")::bigint AS "outputTokens",
+        SUM("cachedInputTokens")::bigint AS "cachedInputTokens",
+        SUM(GREATEST("inputTokens" - "cachedInputTokens", 0) + "outputTokens")::bigint AS "billableTokens"
+      FROM "UsageEvent"
+      WHERE "occurredAt" >= ${since} AND "deviceId" = ${deviceId} AND "userId" = ${tenantId}
+      GROUP BY 1
+    )
     SELECT
-      date_trunc('day', ("occurredAt" AT TIME ZONE 'UTC') AT TIME ZONE ${timezone})::date AS date,
+      date_trunc('day', ("bucket" AT TIME ZONE 'UTC') AT TIME ZONE ${timezone})::date AS date,
       SUM("totalTokens")::bigint AS "totalTokens",
       SUM("inputTokens")::bigint AS "inputTokens",
       SUM("outputTokens")::bigint AS "outputTokens",
       SUM("cachedInputTokens")::bigint AS "cachedInputTokens",
-      SUM(GREATEST("inputTokens" - "cachedInputTokens", 0) + "outputTokens")::bigint AS "billableTokens"
-    FROM "UsageEvent"
-    WHERE "occurredAt" >= ${since} AND "deviceId" = ${deviceId} AND "userId" = ${tenantId}
+      SUM("billableTokens")::bigint AS "billableTokens"
+    FROM buckets
     GROUP BY 1
-    ORDER BY 1 ASC
-  `;
+  `);
   const byDate = new Map<string, DailyForDeviceRow>();
   for (const row of rows) byDate.set(bucketDateToIso(row.date), row);
   // Zero-fill missing days so the chart x-axis always reaches today_local,
@@ -962,20 +985,32 @@ async function getDailyByDeviceImpl(
 ) {
   const days = daysForRange(range);
   const since = new Date(Date.now() - days * DAY_MS);
-  const rows = await prisma.$queryRaw<DailyByDeviceRow[]>`
+  const bucketExpr = utcBucketExpr(timezone);
+  const rows = await prisma.$queryRaw<DailyByDeviceRow[]>(Prisma.sql`
+    WITH buckets AS (
+      SELECT
+        ${bucketExpr} AS "bucket",
+        "deviceId",
+        model,
+        SUM("inputTokens")::bigint AS input,
+        SUM("cachedInputTokens")::bigint AS cached,
+        SUM("cacheWriteTokens")::bigint AS cwrite,
+        SUM("outputTokens")::bigint AS output
+      FROM "UsageEvent"
+      WHERE "occurredAt" >= ${since} AND "userId" = ${tenantId}
+      GROUP BY 1, 2, 3
+    )
     SELECT
-      date_trunc('day', ("occurredAt" AT TIME ZONE 'UTC') AT TIME ZONE ${timezone})::date AS date,
+      date_trunc('day', ("bucket" AT TIME ZONE 'UTC') AT TIME ZONE ${timezone})::date AS date,
       "deviceId",
       model,
-      SUM("inputTokens")::bigint AS input,
-      SUM("cachedInputTokens")::bigint AS cached,
-      SUM("cacheWriteTokens")::bigint AS cwrite,
-      SUM("outputTokens")::bigint AS output
-    FROM "UsageEvent"
-    WHERE "occurredAt" >= ${since} AND "userId" = ${tenantId}
+      SUM(input)::bigint AS input,
+      SUM(cached)::bigint AS cached,
+      SUM(cwrite)::bigint AS cwrite,
+      SUM(output)::bigint AS output
+    FROM buckets
     GROUP BY 1, 2, 3
-    ORDER BY 1 ASC
-  `;
+  `);
 
   const prices = await getEffectivePrices();
   const deviceIds = new Set<string>();
@@ -1236,6 +1271,37 @@ function daysForRange(range: RangeOption): number {
   return 180;
 }
 
+/**
+ * Checks whether `timezone` stays on whole-hour UTC offsets in both winter and
+ * summer. Whole-hour zones can pre-aggregate by UTC hour (`date_trunc('hour')`),
+ * while half/45-minute zones (`Asia/Kolkata`, `Asia/Kathmandu`, etc.) use
+ * 15-minute UTC bins (`date_bin`) so local midnight boundaries remain exact.
+ */
+export function isWholeHourTimezone(timezone: string): boolean {
+  try {
+    const fmt = new Intl.DateTimeFormat("en-US", {
+      timeZone: timezone,
+      hour12: false,
+      hour: "2-digit",
+      minute: "2-digit"
+    });
+    for (const sample of [Date.UTC(2026, 0, 15, 12, 0, 0), Date.UTC(2026, 6, 15, 12, 0, 0)]) {
+      const parts = fmt.formatToParts(new Date(sample));
+      const minute = Number(parts.find((p) => p.type === "minute")?.value);
+      if (minute !== 0) return false;
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function utcBucketExpr(timezone: string): Prisma.Sql {
+  return isWholeHourTimezone(timezone)
+    ? Prisma.sql`date_trunc('hour', "occurredAt")`
+    : Prisma.sql`date_bin('15 minutes', "occurredAt", TIMESTAMP '2000-01-01 00:00:00')`;
+}
+
 // yyyy-mm-dd for the calendar day at `now` in `timezone`. Charts must end on
 // the user's local "today" even when no event has been recorded yet today, so
 // the daily aggregators reach for this to bound the rendered range.
@@ -1268,20 +1334,31 @@ async function getDailySummaryImpl(
 ) {
   const days = daysForRange(range);
   const since = new Date(Date.now() - days * DAY_MS);
+  const bucketExpr = utcBucketExpr(timezone);
 
-  const rows = await prisma.$queryRaw<DailySummaryRow[]>`
+  const rows = await prisma.$queryRaw<DailySummaryRow[]>(Prisma.sql`
+    WITH buckets AS (
+      SELECT
+        ${bucketExpr} AS "bucket",
+        SUM("totalTokens")::bigint AS "totalTokens",
+        SUM("inputTokens")::bigint AS "inputTokens",
+        SUM("outputTokens")::bigint AS "outputTokens",
+        SUM("cachedInputTokens")::bigint AS "cachedInputTokens",
+        SUM(GREATEST("inputTokens" - "cachedInputTokens", 0) + "outputTokens")::bigint AS "billableTokens"
+      FROM "UsageEvent"
+      WHERE "occurredAt" >= ${since} AND "userId" = ${tenantId}
+      GROUP BY 1
+    )
     SELECT
-      date_trunc('day', ("occurredAt" AT TIME ZONE 'UTC') AT TIME ZONE ${timezone})::date AS date,
+      date_trunc('day', ("bucket" AT TIME ZONE 'UTC') AT TIME ZONE ${timezone})::date AS date,
       SUM("totalTokens")::bigint AS "totalTokens",
       SUM("inputTokens")::bigint AS "inputTokens",
       SUM("outputTokens")::bigint AS "outputTokens",
       SUM("cachedInputTokens")::bigint AS "cachedInputTokens",
-      SUM(GREATEST("inputTokens" - "cachedInputTokens", 0) + "outputTokens")::bigint AS "billableTokens"
-    FROM "UsageEvent"
-    WHERE "occurredAt" >= ${since} AND "userId" = ${tenantId}
+      SUM("billableTokens")::bigint AS "billableTokens"
+    FROM buckets
     GROUP BY 1
-    ORDER BY 1 ASC
-  `;
+  `);
 
   const byDate = new Map<string, DailySummaryRow>();
   for (const row of rows) byDate.set(bucketDateToIso(row.date), row);
@@ -1319,20 +1396,31 @@ async function getDailyCostImpl(
 ) {
   const days = daysForRange(range);
   const since = new Date(Date.now() - days * DAY_MS);
+  const bucketExpr = utcBucketExpr(timezone);
 
-  const rows = await prisma.$queryRaw<DailyCostByModelRow[]>`
+  const rows = await prisma.$queryRaw<DailyCostByModelRow[]>(Prisma.sql`
+    WITH buckets AS (
+      SELECT
+        ${bucketExpr} AS "bucket",
+        model,
+        SUM("inputTokens")::bigint AS input,
+        SUM("cachedInputTokens")::bigint AS cached,
+        SUM("cacheWriteTokens")::bigint AS cwrite,
+        SUM("outputTokens")::bigint AS output
+      FROM "UsageEvent"
+      WHERE "occurredAt" >= ${since} AND "userId" = ${tenantId}
+      GROUP BY 1, 2
+    )
     SELECT
-      date_trunc('day', ("occurredAt" AT TIME ZONE 'UTC') AT TIME ZONE ${timezone})::date AS date,
+      date_trunc('day', ("bucket" AT TIME ZONE 'UTC') AT TIME ZONE ${timezone})::date AS date,
       model,
-      SUM("inputTokens")::bigint AS input,
-      SUM("cachedInputTokens")::bigint AS cached,
-      SUM("cacheWriteTokens")::bigint AS cwrite,
-      SUM("outputTokens")::bigint AS output
-    FROM "UsageEvent"
-    WHERE "occurredAt" >= ${since} AND "userId" = ${tenantId}
+      SUM(input)::bigint AS input,
+      SUM(cached)::bigint AS cached,
+      SUM(cwrite)::bigint AS cwrite,
+      SUM(output)::bigint AS output
+    FROM buckets
     GROUP BY 1, 2
-    ORDER BY 1 ASC
-  `;
+  `);
 
   const prices = await getEffectivePrices();
   const costByDate = new Map<string, number>();
@@ -1369,17 +1457,25 @@ async function getDailyBySourceImpl(
 ) {
   const days = daysForRange(range);
   const since = new Date(Date.now() - days * DAY_MS);
+  const bucketExpr = utcBucketExpr(timezone);
 
-  const rows = await prisma.$queryRaw<DailyBySourceRow[]>`
+  const rows = await prisma.$queryRaw<DailyBySourceRow[]>(Prisma.sql`
+    WITH buckets AS (
+      SELECT
+        ${bucketExpr} AS "bucket",
+        source,
+        SUM("inputTokens")::bigint AS input
+      FROM "UsageEvent"
+      WHERE "occurredAt" >= ${since} AND "userId" = ${tenantId}
+      GROUP BY 1, 2
+    )
     SELECT
-      date_trunc('day', ("occurredAt" AT TIME ZONE 'UTC') AT TIME ZONE ${timezone})::date AS date,
+      date_trunc('day', ("bucket" AT TIME ZONE 'UTC') AT TIME ZONE ${timezone})::date AS date,
       source,
-      SUM("inputTokens")::bigint AS input
-    FROM "UsageEvent"
-    WHERE "occurredAt" >= ${since} AND "userId" = ${tenantId}
+      SUM(input)::bigint AS input
+    FROM buckets
     GROUP BY 1, 2
-    ORDER BY 1 ASC
-  `;
+  `);
 
   const sources = new Set<string>();
   const byDateSource = new Map<string, number>();
@@ -1397,6 +1493,167 @@ async function getDailyBySourceImpl(
       name: source,
       data: sortedDates.map((date) => byDateSource.get(`${date}|${source}`) ?? 0)
     }))
+  };
+}
+
+type HomepageDailyBundleRow = {
+  date: Date | string;
+  source: string;
+  model: string | null;
+  totalTokens: bigint | number | null;
+  inputTokens: bigint | number | null;
+  outputTokens: bigint | number | null;
+  cachedInputTokens: bigint | number | null;
+  cacheWriteTokens: bigint | number | null;
+  billableTokens: bigint | number | null;
+};
+
+/**
+ * Single-pass daily rollup powering all homepage charts (dailySummary,
+ * dailyCost, dailyBySource) so cold loads scan UsageEvent once instead of 6x.
+ */
+async function getHomepageDailyBundleImpl(
+  tenantId: string,
+  range: RangeOption = "all",
+  timezone: string = "Asia/Shanghai",
+) {
+  const days = daysForRange(range);
+  const since = new Date(Date.now() - days * DAY_MS);
+  const bucketExpr = utcBucketExpr(timezone);
+
+  const [rows, prices] = await Promise.all([
+    prisma.$queryRaw<HomepageDailyBundleRow[]>(Prisma.sql`
+      WITH buckets AS (
+        SELECT
+          ${bucketExpr} AS "bucket",
+          source,
+          model,
+          SUM("totalTokens")::bigint AS "totalTokens",
+          SUM("inputTokens")::bigint AS "inputTokens",
+          SUM("outputTokens")::bigint AS "outputTokens",
+          SUM("cachedInputTokens")::bigint AS "cachedInputTokens",
+          SUM("cacheWriteTokens")::bigint AS "cacheWriteTokens",
+          SUM(GREATEST("inputTokens" - "cachedInputTokens", 0) + "outputTokens")::bigint AS "billableTokens"
+        FROM "UsageEvent"
+        WHERE "occurredAt" >= ${since} AND "userId" = ${tenantId}
+        GROUP BY 1, 2, 3
+      )
+      SELECT
+        date_trunc('day', ("bucket" AT TIME ZONE 'UTC') AT TIME ZONE ${timezone})::date AS date,
+        source,
+        model,
+        SUM("totalTokens")::bigint AS "totalTokens",
+        SUM("inputTokens")::bigint AS "inputTokens",
+        SUM("outputTokens")::bigint AS "outputTokens",
+        SUM("cachedInputTokens")::bigint AS "cachedInputTokens",
+        SUM("cacheWriteTokens")::bigint AS "cacheWriteTokens",
+        SUM("billableTokens")::bigint AS "billableTokens"
+      FROM buckets
+      GROUP BY 1, 2, 3
+    `),
+    getEffectivePrices()
+  ]);
+
+  const summaryByDate = new Map<string, {
+    totalTokens: number;
+    inputTokens: number;
+    outputTokens: number;
+    cachedInputTokens: number;
+    billableTokens: number;
+  }>();
+  const modelTokensByDate = new Map<string, {
+    date: string;
+    model: string | null;
+    inputTokens: number;
+    cachedInputTokens: number;
+    cacheWriteTokens: number;
+    outputTokens: number;
+  }>();
+  const sources = new Set<string>();
+  const sourceInputByDate = new Map<string, number>();
+
+  for (const row of rows) {
+    const date = bucketDateToIso(row.date);
+    const t = bigintToNumber(row.totalTokens);
+    const i = bigintToNumber(row.inputTokens);
+    const o = bigintToNumber(row.outputTokens);
+    const c = bigintToNumber(row.cachedInputTokens);
+    const w = bigintToNumber(row.cacheWriteTokens);
+    const b = bigintToNumber(row.billableTokens);
+
+    const sumPrev = summaryByDate.get(date) ?? {
+      totalTokens: 0,
+      inputTokens: 0,
+      outputTokens: 0,
+      cachedInputTokens: 0,
+      billableTokens: 0
+    };
+    sumPrev.totalTokens += t;
+    sumPrev.inputTokens += i;
+    sumPrev.outputTokens += o;
+    sumPrev.cachedInputTokens += c;
+    sumPrev.billableTokens += b;
+    summaryByDate.set(date, sumPrev);
+
+    const modelKey = `${date}\u0000${row.model ?? "__null__"}`;
+    const modelPrev = modelTokensByDate.get(modelKey) ?? {
+      date,
+      model: row.model,
+      inputTokens: 0,
+      cachedInputTokens: 0,
+      cacheWriteTokens: 0,
+      outputTokens: 0
+    };
+    modelPrev.inputTokens += i;
+    modelPrev.cachedInputTokens += c;
+    modelPrev.cacheWriteTokens += w;
+    modelPrev.outputTokens += o;
+    modelTokensByDate.set(modelKey, modelPrev);
+
+    sources.add(row.source);
+    const srcKey = `${date}|${row.source}`;
+    sourceInputByDate.set(srcKey, (sourceInputByDate.get(srcKey) ?? 0) + i);
+  }
+
+  const costByDate = new Map<string, number>();
+  for (const entry of modelTokensByDate.values()) {
+    const cost = estimateCost(entry.model, {
+      inputTokens: entry.inputTokens,
+      cachedInputTokens: entry.cachedInputTokens,
+      cacheWriteTokens: entry.cacheWriteTokens,
+      outputTokens: entry.outputTokens
+    }, prices);
+    if (cost == null) continue;
+    costByDate.set(entry.date, (costByDate.get(entry.date) ?? 0) + cost);
+  }
+
+  const sortedDates = localDateRange(timezone, days);
+  const sortedSources = Array.from(sources).sort();
+
+  return {
+    dailySummary: sortedDates.map((date) => {
+      const row = summaryByDate.get(date);
+      return {
+        date,
+        totalTokens: row?.totalTokens ?? 0,
+        inputTokens: row?.inputTokens ?? 0,
+        outputTokens: row?.outputTokens ?? 0,
+        cachedInputTokens: row?.cachedInputTokens ?? 0,
+        billableTokens: row?.billableTokens ?? 0
+      };
+    }),
+    dailyCost: sortedDates.map((date) => ({
+      date,
+      cost: costByDate.get(date) ?? 0
+    })),
+    dailyBySource: {
+      dates: sortedDates,
+      sources: sortedSources,
+      series: sortedSources.map((source) => ({
+        name: source,
+        data: sortedDates.map((date) => sourceInputByDate.get(`${date}|${source}`) ?? 0)
+      }))
+    }
   };
 }
 
@@ -1519,11 +1776,74 @@ function instrument<T extends (...args: never[]) => Promise<unknown>>(name: stri
   }) as T;
 }
 
-export const getSummary = unstable_cache(instrument("getSummary", getSummaryImpl), ["getSummary"], { revalidate: CACHE_REVALIDATE_SECONDS, tags: [MODEL_PRICES_CACHE_TAG] });
-export const getDeviceSummary = unstable_cache(instrument("getDeviceSummary", getDeviceSummaryImpl), ["getDeviceSummary"], { revalidate: CACHE_REVALIDATE_SECONDS, tags: [MODEL_PRICES_CACHE_TAG] });
-export const getProjectSummary = unstable_cache(instrument("getProjectSummary", getProjectSummaryImpl), ["getProjectSummary"], { revalidate: CACHE_REVALIDATE_SECONDS, tags: [MODEL_PRICES_CACHE_TAG] });
-export const getDailySummary = unstable_cache(instrument("getDailySummary", getDailySummaryImpl), ["getDailySummary"], { revalidate: CACHE_REVALIDATE_SECONDS, tags: [MODEL_PRICES_CACHE_TAG] });
-export const getDailyCost = unstable_cache(instrument("getDailyCost", getDailyCostImpl), ["getDailyCost"], { revalidate: CACHE_REVALIDATE_SECONDS, tags: [MODEL_PRICES_CACHE_TAG] });
-export const getDailyBySource = unstable_cache(instrument("getDailyBySource", getDailyBySourceImpl), ["getDailyBySource"], { revalidate: CACHE_REVALIDATE_SECONDS, tags: [MODEL_PRICES_CACHE_TAG] });
-export const getDailyByDevice = unstable_cache(instrument("getDailyByDevice", getDailyByDeviceImpl), ["getDailyByDevice"], { revalidate: CACHE_REVALIDATE_SECONDS, tags: [MODEL_PRICES_CACHE_TAG] });
-export const getBreakdown = unstable_cache(instrument("getBreakdown", getBreakdownImpl), ["getBreakdown"], { revalidate: CACHE_REVALIDATE_SECONDS, tags: [MODEL_PRICES_CACHE_TAG] });
+const getSummaryCached = unstable_cache(instrument("getSummary", getSummaryImpl), ["getSummary"], { revalidate: CACHE_REVALIDATE_SECONDS, tags: [MODEL_PRICES_CACHE_TAG] });
+const getDeviceSummaryCached = unstable_cache(instrument("getDeviceSummary", getDeviceSummaryImpl), ["getDeviceSummary"], { revalidate: CACHE_REVALIDATE_SECONDS, tags: [MODEL_PRICES_CACHE_TAG] });
+const getProjectSummaryCached = unstable_cache(instrument("getProjectSummary", getProjectSummaryImpl), ["getProjectSummary"], { revalidate: CACHE_REVALIDATE_SECONDS, tags: [MODEL_PRICES_CACHE_TAG] });
+const getDailySummaryCached = unstable_cache(instrument("getDailySummary", getDailySummaryImpl), ["getDailySummary"], { revalidate: CACHE_REVALIDATE_SECONDS, tags: [MODEL_PRICES_CACHE_TAG] });
+const getDailyCostCached = unstable_cache(instrument("getDailyCost", getDailyCostImpl), ["getDailyCost"], { revalidate: CACHE_REVALIDATE_SECONDS, tags: [MODEL_PRICES_CACHE_TAG] });
+const getDailyBySourceCached = unstable_cache(instrument("getDailyBySource", getDailyBySourceImpl), ["getDailyBySource"], { revalidate: CACHE_REVALIDATE_SECONDS, tags: [MODEL_PRICES_CACHE_TAG] });
+const getDailyByDeviceCached = unstable_cache(instrument("getDailyByDevice", getDailyByDeviceImpl), ["getDailyByDevice"], { revalidate: CACHE_REVALIDATE_SECONDS, tags: [MODEL_PRICES_CACHE_TAG] });
+const getBreakdownCached = unstable_cache(instrument("getBreakdown", getBreakdownImpl), ["getBreakdown"], { revalidate: CACHE_REVALIDATE_SECONDS, tags: [MODEL_PRICES_CACHE_TAG] });
+const getHomepageDailyBundleCached = unstable_cache(instrument("getHomepageDailyBundle", getHomepageDailyBundleImpl), ["getHomepageDailyBundle"], { revalidate: CACHE_REVALIDATE_SECONDS, tags: [MODEL_PRICES_CACHE_TAG] });
+
+// Normalize default arguments BEFORE React.cache() and unstable_cache so
+// concurrent Suspense siblings and API callers with omitted defaults share one
+// in-flight request Promise and one unstable_cache key (B-64).
+const getSummaryDeduped = cache((tenantId: string, range: RangeOption) => getSummaryCached(tenantId, range));
+export function getSummary(tenantId: string, range: RangeOption = "all") {
+  return getSummaryDeduped(tenantId, range);
+}
+
+const getDeviceSummaryDeduped = cache((tenantId: string, range: RangeOption) => getDeviceSummaryCached(tenantId, range));
+export function getDeviceSummary(tenantId: string, range: RangeOption = "all") {
+  return getDeviceSummaryDeduped(tenantId, range);
+}
+
+const getProjectSummaryDeduped = cache((tenantId: string, range: RangeOption, filter: ProjectFilter) =>
+  getProjectSummaryCached(tenantId, range, filter)
+);
+export function getProjectSummary(tenantId: string, range: RangeOption = "all", filter: ProjectFilter = "all") {
+  return getProjectSummaryDeduped(tenantId, range, filter);
+}
+
+const getDailySummaryDeduped = cache((tenantId: string, range: RangeOption, timezone: string) =>
+  getDailySummaryCached(tenantId, range, timezone)
+);
+export function getDailySummary(tenantId: string, range: RangeOption = "all", timezone: string = "Asia/Shanghai") {
+  return getDailySummaryDeduped(tenantId, range, timezone);
+}
+
+const getDailyCostDeduped = cache((tenantId: string, range: RangeOption, timezone: string) =>
+  getDailyCostCached(tenantId, range, timezone)
+);
+export function getDailyCost(tenantId: string, range: RangeOption = "all", timezone: string = "Asia/Shanghai") {
+  return getDailyCostDeduped(tenantId, range, timezone);
+}
+
+const getDailyBySourceDeduped = cache((tenantId: string, range: RangeOption, timezone: string) =>
+  getDailyBySourceCached(tenantId, range, timezone)
+);
+export function getDailyBySource(tenantId: string, range: RangeOption = "all", timezone: string = "Asia/Shanghai") {
+  return getDailyBySourceDeduped(tenantId, range, timezone);
+}
+
+const getDailyByDeviceDeduped = cache((tenantId: string, range: RangeOption, timezone: string) =>
+  getDailyByDeviceCached(tenantId, range, timezone)
+);
+export function getDailyByDevice(tenantId: string, range: RangeOption = "all", timezone: string = "Asia/Shanghai") {
+  return getDailyByDeviceDeduped(tenantId, range, timezone);
+}
+
+const getBreakdownDeduped = cache((tenantId: string, field: "source" | "model", range: RangeOption) =>
+  getBreakdownCached(tenantId, field, range)
+);
+export function getBreakdown(tenantId: string, field: "source" | "model", range: RangeOption = "all") {
+  return getBreakdownDeduped(tenantId, field, range);
+}
+
+const getHomepageDailyBundleDeduped = cache((tenantId: string, range: RangeOption, timezone: string) =>
+  getHomepageDailyBundleCached(tenantId, range, timezone)
+);
+export function getHomepageDailyBundle(tenantId: string, range: RangeOption = "all", timezone: string = "Asia/Shanghai") {
+  return getHomepageDailyBundleDeduped(tenantId, range, timezone);
+}

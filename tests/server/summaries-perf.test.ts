@@ -24,11 +24,17 @@ vi.mock("next/cache", () => ({
 
 import {
   getBreakdown,
+  getDailyBySource,
+  getDailyCost,
+  getDailyForModel,
+  getDailySummary,
   getDeviceDetail,
   getDeviceSummary,
+  getHomepageDailyBundle,
   getModelDetail,
   getProjectDetail,
-  getSummary
+  getSummary,
+  isWholeHourTimezone
 } from "../../src/server/summaries";
 
 const PRICES = {
@@ -319,5 +325,84 @@ describe("summaries.ts F003 single-pass query budgets and parity", () => {
     expect(detail.fallback.out).toHaveLength(1);
     expect(detail.fallback.out[0].model).toBe("claude-opus-4-8");
     expect(mocks.prisma.usageEvent.findMany.mock.calls[0][0].select.rawJson).toBeUndefined();
+  });
+
+  it("classifies whole-hour vs fractional-hour timezones accurately for UTC pre-bucketing", () => {
+    expect(isWholeHourTimezone("UTC")).toBe(true);
+    expect(isWholeHourTimezone("Asia/Shanghai")).toBe(true);
+    expect(isWholeHourTimezone("Asia/Bangkok")).toBe(true);
+    expect(isWholeHourTimezone("America/Los_Angeles")).toBe(true);
+    expect(isWholeHourTimezone("Europe/London")).toBe(true);
+    expect(isWholeHourTimezone("Asia/Kolkata")).toBe(false);
+    expect(isWholeHourTimezone("Asia/Kathmandu")).toBe(false);
+    expect(isWholeHourTimezone("Australia/Adelaide")).toBe(false);
+    expect(isWholeHourTimezone("Pacific/Chatham")).toBe(false);
+    expect(isWholeHourTimezone("Invalid/Timezone")).toBe(false);
+  });
+
+  it("uses two-stage UTC pre-bucketing without ORDER BY across daily queries and 15m bins for :30/:45 zones", async () => {
+    await getDailySummary("u1", "7d", "Asia/Shanghai");
+    await getDailyCost("u1", "7d", "Asia/Kolkata");
+    await getDailyBySource("u1", "7d", "Asia/Kathmandu");
+    await getDailyForModel("u1", "gpt-5.6-sol", 1_700_000_000_000, 1_700_600_000_000, "America/Los_Angeles");
+
+    const texts = mocks.prisma.$queryRaw.mock.calls.map((call) => (call[0] as { text: string }).text);
+    expect(texts).toHaveLength(4);
+    expect(texts[0]).toContain("date_trunc('hour'");
+    expect(texts[1]).toContain("date_bin('15 minutes'");
+    expect(texts[2]).toContain("date_bin('15 minutes'");
+    expect(texts[3]).toContain("date_trunc('hour'");
+    for (const sqlText of texts) {
+      expect(sqlText.toUpperCase()).not.toContain("ORDER BY");
+    }
+  });
+
+  it("merges homepage dailySummary, dailyCost, and dailyBySource into one single-pass query", async () => {
+    const today = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Shanghai",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit"
+    }).format(new Date());
+
+    mocks.prisma.$queryRaw.mockResolvedValueOnce([
+      {
+        date: today,
+        source: "codex",
+        model: "gpt-5.6-sol",
+        totalTokens: 1_000_000n,
+        inputTokens: 800_000n,
+        outputTokens: 200_000n,
+        cachedInputTokens: 0n,
+        cacheWriteTokens: 0n,
+        billableTokens: 1_000_000n
+      },
+      {
+        date: today,
+        source: "claude-code",
+        model: "gpt-5.6-sol",
+        totalTokens: 500_000n,
+        inputTokens: 400_000n,
+        outputTokens: 100_000n,
+        cachedInputTokens: 0n,
+        cacheWriteTokens: 0n,
+        billableTokens: 500_000n
+      }
+    ]);
+
+    const bundle = await getHomepageDailyBundle("u1", "7d", "Asia/Shanghai");
+    expect(mocks.prisma.$queryRaw).toHaveBeenCalledTimes(1);
+    expect(bundle.dailySummary).toHaveLength(7);
+    expect(bundle.dailySummary.at(-1)).toMatchObject({
+      date: today,
+      totalTokens: 1_500_000,
+      inputTokens: 1_200_000,
+      outputTokens: 300_000,
+      billableTokens: 1_500_000
+    });
+    expect(bundle.dailyCost.at(-1)?.cost).toBeCloseTo(2.4 + 2.4, 6);
+    expect(bundle.dailyBySource.sources).toEqual(["claude-code", "codex"]);
+    expect(bundle.dailyBySource.series[0].data.at(-1)).toBe(400_000);
+    expect(bundle.dailyBySource.series[1].data.at(-1)).toBe(800_000);
   });
 });

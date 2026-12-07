@@ -9,7 +9,7 @@ import { getLocale, getMessages } from "next-intl/server";
 import { AdminShell } from "./admin-shell";
 import { AuthProvider } from "./session-provider";
 import { getRequestSession } from "@/server/auth-session";
-import { getAgentUpdateSummary, INSTALL_COMMANDS } from "@/server/agent-version";
+import { getCachedAgentUpdateSummary, INSTALL_COMMANDS } from "@/server/agent-version";
 import { latestAgentReleaseHighlights } from "@/shared/agent-release-version";
 import { shouldRenderUpgradeBanner, UpgradeBanner } from "./_components/upgrade-banner";
 
@@ -23,7 +23,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const messages = await getMessages();
   const session = await getRequestSession();
   const updateSummary = session?.user?.id
-    ? await getAgentUpdateSummary(session.user.id)
+    ? await getCachedAgentUpdateSummary(session.user.id)
     : null;
   const banner = updateSummary && shouldRenderUpgradeBanner(updateSummary.outdatedCount, updateSummary.unknownCount)
     ? (

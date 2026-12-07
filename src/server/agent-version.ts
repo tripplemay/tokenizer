@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { revalidateTag, unstable_cache } from "next/cache";
 import { MIN_AGENT_FEATURE_VERSION } from "@/shared/agent-feature-version";
 import { agentReleaseStanding, LATEST_AGENT_RELEASE } from "@/shared/agent-release-version";
 import { prisma } from "./db";
@@ -70,10 +71,9 @@ export type AgentUpdateSummary = {
   latestRelease: string;
 };
 
-// React 19 cache() — multiple calls per render dedup. Not unstable_cache
-// because we want a device's just-completed upgrade to reflect on the
-// next render (no stale 30s window).
-export const getAgentUpdateSummary = cache(async (userId: string): Promise<AgentUpdateSummary> => {
+export const AGENT_UPDATE_CACHE_TAG = "agent-update-summary";
+
+async function computeAgentUpdateSummary(userId: string): Promise<AgentUpdateSummary> {
   const devices = await prisma.device.findMany({
     where: { userId },
     select: { agentFeatureVersion: true, agentReleaseVersion: true },
@@ -89,7 +89,28 @@ export const getAgentUpdateSummary = cache(async (userId: string): Promise<Agent
     if (status.kind === "unknown") unknownCount += 1;
   }
   return { outdatedCount, unknownCount, latestRelease: LATEST_AGENT_RELEASE.version };
-});
+}
+
+// React 19 cache() — multiple calls per render dedup. Kept direct (without
+// unstable_cache) for tests and callers needing immediate uncached reads.
+export const getAgentUpdateSummary = cache(computeAgentUpdateSummary);
+
+const getAgentUpdateSummaryCached = unstable_cache(
+  computeAgentUpdateSummary,
+  ["agent-update-summary"],
+  { revalidate: 30, tags: [AGENT_UPDATE_CACHE_TAG] }
+);
+
+/** Short-TTL cached summary for RootLayout; invalidated via AGENT_UPDATE_CACHE_TAG. */
+export const getCachedAgentUpdateSummary = cache((userId: string) => getAgentUpdateSummaryCached(userId));
+
+export function revalidateAgentUpdateCache(): void {
+  try {
+    revalidateTag(AGENT_UPDATE_CACHE_TAG);
+  } catch {
+    // No-op outside Next.js request/cache context (e.g. unit tests).
+  }
+}
 
 // Compatibility export for callers that only need the count. New UI should
 // prefer getAgentUpdateSummary() so it can explain the exact target release.

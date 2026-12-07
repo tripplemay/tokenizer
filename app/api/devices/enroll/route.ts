@@ -5,6 +5,7 @@ import { DeviceInput } from "@/shared/usage";
 import { generateToken, hashToken, tokenPrefix } from "@/server/tokens";
 import { retrySerializableTransaction } from "@/server/serializable-transaction";
 import { isValidDeviceName } from "@/shared/input-sanitization";
+import { revalidateAgentUpdateCache } from "@/server/agent-version";
 
 export const dynamic = "force-dynamic";
 
@@ -100,5 +101,6 @@ export async function POST(request: NextRequest) {
     return Response.json({ error: "device is already registered to another user" }, { status: 403 });
   }
 
+  revalidateAgentUpdateCache();
   return Response.json({ device: { id: result.device.id, name: result.device.name }, deviceToken: result.deviceToken });
 }

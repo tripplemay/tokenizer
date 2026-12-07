@@ -5,10 +5,8 @@ import { getUserTimezone } from "@/server/timezone";
 import { MdInput, MdOutput, MdCached, MdSpeed, MdSave, MdDevices, MdInsights, MdArrowUpward, MdArrowDownward, MdRemove, MdBolt, MdPaid } from "react-icons/md";
 import {
   getBreakdown,
-  getDailyCost,
-  getDailyBySource,
-  getDailySummary,
   getDeviceSummary,
+  getHomepageDailyBundle,
   getProjectSummary,
   getSummary
 } from "@/server/summaries";
@@ -277,10 +275,8 @@ async function HeroSection({
     wowNoBaseline: string;
   };
 }) {
-  // Sparklines reuse the daily series (cached, near-free). Cache-hit
-  // sparkline is computed inline from the same dailySummary rather than
-  // adding another query.
-  const [dailySummary, dailyCost] = await Promise.all([getDailySummary(tenantId, range, tz), getDailyCost(tenantId, range, tz)]);
+  // Sparklines reuse the single-pass homepage daily bundle (cached, deduped across Suspense).
+  const { dailySummary, dailyCost } = await getHomepageDailyBundle(tenantId, range, tz);
   const computeSpark = dailySummary.map((d) => d.billableTokens);
   const costSpark = dailyCost.map((d) => d.cost);
   const cacheSpark = dailySummary.map((d) => (d.inputTokens > 0 ? Math.min(100, (d.cachedInputTokens / d.inputTokens) * 100) : 0));
@@ -341,7 +337,7 @@ async function HeroSection({
 }
 
 async function DailyUsageSection({ tenantId, range, tz }: { tenantId: string; range: RangeOption; tz: string }) {
-  const [t, daily] = await Promise.all([getTranslations(), getDailySummary(tenantId, range, tz)]);
+  const [t, { dailySummary: daily }] = await Promise.all([getTranslations(), getHomepageDailyBundle(tenantId, range, tz)]);
   return (
     <Card extra="p-6">
       <div className="mb-4">
@@ -356,7 +352,10 @@ async function DailyUsageSection({ tenantId, range, tz }: { tenantId: string; ra
 }
 
 async function DailyCostAndSourceSection({ tenantId, range, tz }: { tenantId: string; range: RangeOption; tz: string }) {
-  const [t, dailyCost, dailySource] = await Promise.all([getTranslations(), getDailyCost(tenantId, range, tz), getDailyBySource(tenantId, range, tz)]);
+  const [t, { dailyCost, dailyBySource: dailySource }] = await Promise.all([
+    getTranslations(),
+    getHomepageDailyBundle(tenantId, range, tz)
+  ]);
   return (
     <div className="grid grid-cols-12 gap-5">
       <Card extra="col-span-12 lg:col-span-6 p-6">
@@ -504,10 +503,10 @@ async function ProjectsAndDevicesSection({
 }
 
 async function SourcesGridSection({ tenantId, range, summaryBillable, tz }: { tenantId: string; range: RangeOption; summaryBillable: number; tz: string }) {
-  const [t, sources, dailyBySource] = await Promise.all([
+  const [t, sources, { dailyBySource }] = await Promise.all([
     getTranslations(),
     getBreakdown(tenantId, "source", range),
-    getDailyBySource(tenantId, range, tz)
+    getHomepageDailyBundle(tenantId, range, tz)
   ]);
   if (sources.length === 0) return null;
   return (

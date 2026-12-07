@@ -25,6 +25,7 @@ import {
 import { normalizeHarnessRepoKey } from "@/shared/harness-mode-intent";
 import { retrySerializableTransaction } from "@/server/serializable-transaction";
 import { notifyPendingGate } from "@/server/harness-gate-notify";
+import { revalidateAgentUpdateCache } from "@/server/agent-version";
 
 export const dynamic = "force-dynamic";
 
@@ -494,7 +495,7 @@ export async function POST(request: NextRequest) {
     select: { id: true }
   });
 
-  let result: { projectId: string };
+  let result: { projectId: string; devicePromoted: boolean };
   try {
     result = await retrySerializableTransaction(() =>
       prisma.$transaction(
@@ -549,6 +550,7 @@ export async function POST(request: NextRequest) {
         // identity in the same serializable transaction before any control
         // plane write. Otherwise a legacy identity-less report could still
         // enter the capability-8 compatibility path immediately afterwards.
+        let devicePromoted = false;
         if (reporterPromotesDevice(currentDevice, report.agent)) {
           await tx.device.updateMany({
             where: { id: token.deviceId, userId: token.userId },
@@ -557,6 +559,7 @@ export async function POST(request: NextRequest) {
               agentFeatureVersion: report.agent.featureVersion
             }
           });
+          devicePromoted = true;
         }
 
         await reconcileHarnessProjectIdentity(tx, {
@@ -933,7 +936,7 @@ export async function POST(request: NextRequest) {
           }
         }
 
-        return { projectId: project.id };
+        return { projectId: project.id, devicePromoted };
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }
       )
@@ -942,6 +945,8 @@ export async function POST(request: NextRequest) {
     if (error instanceof HarnessApiInputError) return harnessInputErrorResponse(error);
     throw error;
   }
+
+  if (result.devicePromoted) revalidateAgentUpdateCache();
 
   // 通知在事务外（BL-GATE-INBOX F002）：notifyPendingGate 内部 fail-open 永不 throw，
   // claim 列保证并发上报恰一次；此 await 只在真的要发信时增加毫秒级延迟

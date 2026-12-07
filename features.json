@@ -31,7 +31,7 @@
       "title": "修复 B-14, B-64 & F-07(服务端)：日图两阶段无外排聚合、首页单扫合并、React.cache 去重与 agent-version 缓存",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "全部 6 条时间分桶 SQL 改用 isWholeHourTimezone(tz) 自适应 1h/15m 两阶段预聚合（Stage 1 内计算逐行 billableTokens，去冗余 ORDER BY）；新增 getHomepageDailyBundle 单扫合并首页 3 张日图；所有摘要导出与 getEffectivePrices 套用 React.cache() 与默认参数归一；app/layout.tsx 改用带 tag 失效的 getCachedAgentUpdateSummary（保留纯 getAgentUpdateSummary）；单测全绿。"
     },
     {

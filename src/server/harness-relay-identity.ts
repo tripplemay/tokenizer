@@ -10,6 +10,7 @@ import {
   HARNESS_RELAY_AGENT_RELEASE_VERSION_HEADER
 } from "@/shared/harness-relay-identity";
 import { compareAgentReleaseVersion, normalizeAgentReleaseVersion } from "@/shared/agent-release-version";
+import { revalidateAgentUpdateCache } from "@/server/agent-version";
 import { HarnessApiInputError } from "./harness-mode-intent-api";
 
 const FEATURE_VERSION_PATTERN = /^(?:0|[1-9]\d{0,6})$/;
@@ -161,6 +162,7 @@ export async function withHarnessRelayIdentity<T>(
         const identityRequired = storedFeatureRequiresIdentity(current.agentFeatureVersion);
         if (identityRequired && !identity) staleRelayIdentity();
 
+        let persistedIdentity = false;
         if (identity) {
           if (!identityIsAtLeast(current, identity)) staleRelayIdentity();
           if (identityNeedsPersisting(current, identity)) {
@@ -171,14 +173,19 @@ export async function withHarnessRelayIdentity<T>(
                 agentFeatureVersion: identity.featureVersion
               }
             });
+            persistedIdentity = true;
           }
         }
 
         // The relay's expiration and marker timestamps must be taken after
         // locks and any serializable retry, not when the HTTP request began.
-        return operation({ tx, now: new Date() });
+        const outcome = await operation({ tx, now: new Date() });
+        return { outcome, persistedIdentity };
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable }
     )
-  );
+  ).then((result) => {
+    if (result.persistedIdentity) revalidateAgentUpdateCache();
+    return result.outcome;
+  });
 }
