@@ -112,8 +112,8 @@ module.exports = {
         '99p': '99%',
       },
       fontFamily: {
-        poppins: ['Poppins', 'sans-serif'],
-        dm: ['DM Sans', 'sans-serif'],
+        poppins: ['system-ui', '-apple-system', 'BlinkMacSystemFont', 'SF Pro Display', 'Segoe UI', 'Roboto', 'sans-serif'],
+        dm: ['system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
         // System-ui stack with -letter-spacing for hero numbers; no external
         // font fetched so this stays free at the bundle level.
         display: ['system-ui', '-apple-system', 'BlinkMacSystemFont', 'SF Pro Display', 'Segoe UI', 'Roboto', 'sans-serif'],

@@ -23,7 +23,7 @@
       "title": "导航即时反馈、流式头优化、CSS/字体瘦身、错误边界与 favicon.ico",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "新增顶部 NavigationProgress、Links 点击即时高亮与移动端抽屉自动关闭（保留 prefetch={false}）及 /、/events、/devices、/harness 四套 loading.tsx；PendingGatesBadge 依赖收窄至 [isHarnessPage]；next.config.mjs 响应头加 X-Accel-Buffering: no，deploy/nginx/tokenizer.conf 关闭 location / 缓冲并修复 keepalive；去除重复 Tailwind 与 3 条外链 Google Fonts 及无用 CSS；新增双语 app/error.tsx 与 app/global-error.tsx；AutoRefresh 跳过离线刷新并在 online 恢复；新增合法 app/favicon.ico；tests/shared/web-perf-resilience.test.ts 与 verify 全绿。"
     },
     {

@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   cleanup: undefined as undefined | (() => void),
+  trackDeps: false,
+  prevDeps: undefined as unknown[] | undefined,
   pathname: "/",
   pendingState: null as number | null,
   setPending: vi.fn((value: number | null) => {
@@ -20,7 +22,17 @@ vi.mock("react", async () => {
       if (mocks.pendingState === null && initial !== null) mocks.pendingState = initial;
       return [mocks.pendingState, mocks.setPending] as const;
     },
-    useEffect: (effect: () => void | (() => void)) => {
+    useEffect: (effect: () => void | (() => void), deps?: unknown[]) => {
+      if (
+        mocks.trackDeps &&
+        deps &&
+        mocks.prevDeps &&
+        deps.length === mocks.prevDeps.length &&
+        deps.every((d, i) => Object.is(d, mocks.prevDeps![i]))
+      ) {
+        return;
+      }
+      mocks.prevDeps = deps;
       mocks.cleanup?.();
       const cleanup = effect();
       mocks.cleanup = typeof cleanup === "function" ? cleanup : undefined;
@@ -49,6 +61,8 @@ describe("pending gates badge", () => {
     vi.useFakeTimers();
     vi.clearAllMocks();
     mocks.cleanup = undefined;
+    mocks.trackDeps = false;
+    mocks.prevDeps = undefined;
     mocks.pathname = "/";
     mocks.pendingState = null;
     mocks.windowListeners.clear();
@@ -174,5 +188,32 @@ describe("pending gates badge", () => {
     Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" });
     for (const listener of mocks.docListeners.get("visibilitychange") ?? []) listener();
     expect(capturedSignal?.aborted).toBe(true);
+  });
+
+  it("does not re-fetch pending-count across non-harness menu navigations", async () => {
+    mocks.trackDeps = true;
+    mocks.fetch.mockResolvedValue({ ok: true, json: async () => ({ pending: 1 }) });
+
+    mocks.pathname = "/";
+    PendingGatesBadge();
+    await flushMicrotasks();
+    expect(mocks.fetch).toHaveBeenCalledTimes(1);
+
+    // Navigating across /, /events, /devices keeps [isHarnessPage=false] stable -> 0 extra fetches
+    mocks.pathname = "/events";
+    PendingGatesBadge();
+    await flushMicrotasks();
+    expect(mocks.fetch).toHaveBeenCalledTimes(1);
+
+    mocks.pathname = "/devices";
+    PendingGatesBadge();
+    await flushMicrotasks();
+    expect(mocks.fetch).toHaveBeenCalledTimes(1);
+
+    // Entering /harness flips isHarnessPage -> true and stops polling
+    mocks.pathname = "/harness";
+    PendingGatesBadge();
+    await flushMicrotasks();
+    expect(mocks.fetch).toHaveBeenCalledTimes(1);
   });
 });

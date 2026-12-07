@@ -47,15 +47,6 @@ export const dynamic = "force-dynamic";
 
 const HOVER_LIFT = "transition duration-200 hover:-translate-y-0.5 hover:shadow-lg";
 
-type BreakdownRow = {
-  name: string;
-  billableTokens: number;
-  totalTokens: number;
-  cost: number;
-  events: number;
-  avgBillablePerEvent: number;
-};
-
 function parseRange(raw: unknown): RangeOption {
   if (raw === "7d" || raw === "30d") return raw;
   return "all";
@@ -79,8 +70,6 @@ type DeviceRow = HomepageOverviewShape["devices"][number];
 type SourceRow = HomepageOverviewShape["sources"][number];
 type ModelRow = HomepageOverviewShape["models"][number];
 
-const _unusedBreakdownRef: BreakdownRow | null = null;
-void _unusedBreakdownRef;
 // ---- Page entry ----------------------------------------------------------
 export default async function HomePage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
   const params = await searchParams;

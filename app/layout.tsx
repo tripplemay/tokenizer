@@ -1,7 +1,5 @@
 import "./globals.css";
 import "@/styles/App.css";
-import "@/styles/Contact.css";
-import "@/styles/MiniCalendar.css";
 import "@/styles/index.css";
 import type { Metadata } from "next";
 import { NextIntlClientProvider } from "next-intl";

@@ -937,5 +937,13 @@
       "copied": "Copied"
     },
     "dashboardLink": "Open dashboard"
+  },
+  "errorBoundary": {
+    "title": "Unable to load this page",
+    "networkHint": "A network change or connection interruption occurred while loading data. Please try again.",
+    "genericHint": "An unexpected error occurred while rendering this view. You can retry or reload the page.",
+    "retry": "Retry",
+    "reload": "Reload page",
+    "backHome": "Back to Overview"
   }
 }

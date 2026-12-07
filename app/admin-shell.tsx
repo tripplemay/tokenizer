@@ -1,13 +1,14 @@
 "use client";
 
+import React, { Suspense, useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
 import routes from "@/routes";
 import { getActiveRoute, isWindowAvailable } from "@/utils/navigation";
 import Navbar from "@/components/navbar";
 import Sidebar from "@/components/sidebar";
 import Footer from "@/components/footer/Footer";
 import { TimezoneReporter } from "./_components/timezone-reporter";
+import { NavigationProgress } from "./_components/navigation-progress";
 
 export function AdminShell({
   banner,
@@ -22,13 +23,29 @@ export function AdminShell({
   const pathname = usePathname();
   if (isWindowAvailable()) document.documentElement.dir = "ltr";
 
+  useEffect(() => {
+    setOpen(false);
+  }, [pathname]);
+
   // Login routes render full-bleed with their own brand shell — bypass
   // the admin sidebar/navbar so unauthenticated users don't see nav
   // links they can't use.
-  if (pathname?.startsWith("/login")) return <>{children}</>;
+  if (pathname?.startsWith("/login")) {
+    return (
+      <>
+        <Suspense fallback={null}>
+          <NavigationProgress />
+        </Suspense>
+        {children}
+      </>
+    );
+  }
 
   return (
     <div className="flex h-full w-full bg-background-100 dark:bg-background-900">
+      <Suspense fallback={null}>
+        <NavigationProgress />
+      </Suspense>
       <Sidebar routes={routes} open={open} setOpen={setOpen} variant="admin" />
       <div className="h-full w-full font-dm dark:bg-navy-900">
         <main className="mx-2.5 flex-none transition-all dark:bg-navy-900 md:pr-2 xl:ml-[323px]">

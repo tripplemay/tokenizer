@@ -82,6 +82,7 @@ describe("AutoRefresh", () => {
     vi.unstubAllGlobals();
     Reflect.deleteProperty(globalThis, "document");
     Reflect.deleteProperty(globalThis, "window");
+    Reflect.deleteProperty(globalThis, "navigator");
   });
 
   it("does not enqueue another refresh while the previous transition is pending", () => {
@@ -243,5 +244,39 @@ describe("AutoRefresh", () => {
       listener({ persisted: true });
     }
     expect(mocks.refresh).toHaveBeenCalledTimes(2);
+  });
+
+  it("skips polling/refresh while offline and recovers when online event fires", async () => {
+    Object.defineProperty(globalThis, "navigator", {
+      configurable: true,
+      value: { onLine: false }
+    });
+    mocks.fetch.mockResolvedValue({
+      ok: true,
+      json: async () => ({ version: "boot:2:0:0:0:0" })
+    });
+
+    AutoRefresh({
+      intervalMs: 1_000,
+      versionUrl: "/api/dashboard/version",
+      initialVersion: "boot:1:0:0:0:0",
+      versionPollMs: 500
+    });
+    await flushMicrotasks();
+    vi.advanceTimersByTime(5_000);
+    await flushMicrotasks();
+    expect(mocks.fetch).not.toHaveBeenCalled();
+    expect(mocks.refresh).not.toHaveBeenCalled();
+
+    Object.defineProperty(globalThis, "navigator", {
+      configurable: true,
+      value: { onLine: true }
+    });
+    for (const listener of mocks.windowListeners.get("online") ?? []) {
+      listener();
+    }
+    await flushMicrotasks();
+    expect(mocks.fetch).toHaveBeenCalledTimes(1);
+    expect(mocks.refresh).toHaveBeenCalledTimes(1);
   });
 });

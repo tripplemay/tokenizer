@@ -1,5 +1,6 @@
 /* eslint-disable */
 
+import React from 'react';
 import { HiX } from 'react-icons/hi';
 import Links from './components/Links';
 
@@ -13,12 +14,14 @@ function SidebarHorizon(props: { routes: IRoute[]; [x: string]: any }) {
         open ? 'translate-x-0' : '-translate-x-96 xl:translate-x-0'
       }`}
     >
-      <span
-        className="absolute right-4 top-4 block cursor-pointer xl:hidden"
+      <button
+        type="button"
+        aria-label="Close sidebar"
+        className="absolute right-4 top-4 block cursor-pointer rounded p-1 xl:hidden"
         onClick={() => setOpen(false)}
       >
         <HiX />
-      </span>
+      </button>
 
       <div className={`mx-[56px] mt-[50px] flex items-center`}>
         <div className="ml-1 mt-1 h-2.5 font-poppins text-[26px] font-bold uppercase text-navy-700 dark:text-white">
@@ -29,7 +32,7 @@ function SidebarHorizon(props: { routes: IRoute[]; [x: string]: any }) {
       {/* Nav item */}
 
       <ul className="mb-auto pt-1">
-        <Links routes={routes} />
+        <Links routes={routes} onNavigate={() => setOpen(false)} />
       </ul>
 
       {/* Nav item end */}

@@ -79,11 +79,13 @@ export function AutoRefresh({
       }
     };
 
+    const isOffline = () => typeof navigator !== "undefined" && navigator.onLine === false;
+
     const refresh = () => {
       stopFallbackTimer();
       stopVersionTimer();
       abortVersionProbe();
-      if (document.visibilityState !== "visible" || refreshing) return;
+      if (document.visibilityState !== "visible" || refreshing || isOffline()) return;
       stateRef.current.lastRefreshAt = Date.now();
       startTransition(() => router.refresh());
     };
@@ -111,6 +113,7 @@ export function AutoRefresh({
       stopVersionTimer();
       if (!active || !versionUrl || refreshing) return;
       if (document.visibilityState !== "visible") return;
+      if (isOffline()) return;
       if (typeof fetch !== "function") return;
 
       abortVersionProbe();
@@ -179,9 +182,20 @@ export function AutoRefresh({
       }
     };
 
+    const onOnline = () => {
+      if (!active || document.visibilityState !== "visible") return;
+      consecutiveFailures = 0;
+      if (versionUrl) {
+        void checkVersion();
+      } else {
+        refresh();
+      }
+    };
+
     document.addEventListener("visibilitychange", onVisibilityChange);
     if (typeof window !== "undefined") {
       window.addEventListener("pageshow", onPageShow as EventListener);
+      window.addEventListener("online", onOnline);
     }
 
     if (document.visibilityState === "visible") {
@@ -201,6 +215,7 @@ export function AutoRefresh({
       document.removeEventListener("visibilitychange", onVisibilityChange);
       if (typeof window !== "undefined") {
         window.removeEventListener("pageshow", onPageShow as EventListener);
+        window.removeEventListener("online", onOnline);
       }
       stopFallbackTimer();
       stopVersionTimer();

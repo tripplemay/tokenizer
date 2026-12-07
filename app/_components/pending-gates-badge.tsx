@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import React, { useEffect, useState } from "react";
 
 /** 与 /harness 页 AutoRefresh 同拍（BL-GATE-INBOX F001，测试断言此常量） */
 export const PENDING_GATES_POLL_MS = 30_000;
@@ -34,6 +34,7 @@ export function PendingGatesSync({ count }: { count: number }) {
 
 export function PendingGatesBadge() {
   const pathname = usePathname();
+  const isHarnessPage = pathname === "/harness";
   const [pending, setPending] = useState<number | null>(null);
 
   useEffect(() => {
@@ -46,7 +47,7 @@ export function PendingGatesBadge() {
     window.addEventListener(PENDING_GATES_SYNC_EVENT, onSync);
 
     // `/harness` 页已通过 SSR + AutoRefresh 同步精确 pendingCount，跳过重复轮询。
-    if (pathname === "/harness") {
+    if (isHarnessPage) {
       return () => {
         window.removeEventListener(PENDING_GATES_SYNC_EVENT, onSync);
       };
@@ -141,7 +142,7 @@ export function PendingGatesBadge() {
       clearTimer();
       abortInFlight();
     };
-  }, [pathname]);
+  }, [isHarnessPage]);
 
   if (!shouldRenderPendingBadge(pending)) return null;
   return (

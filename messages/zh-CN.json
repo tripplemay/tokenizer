@@ -937,5 +937,13 @@
       "copied": "已复制"
     },
     "dashboardLink": "打开进度看板"
+  },
+  "errorBoundary": {
+    "title": "页面暂时无法加载",
+    "networkHint": "检测到网络连接发生波动或请求中断，请重试加载当前页面。",
+    "genericHint": "渲染此页面时遇到临时错误，你可以尝试重新加载。",
+    "retry": "重试",
+    "reload": "刷新页面",
+    "backHome": "返回首页"
   }
 }
