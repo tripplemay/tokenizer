@@ -1,28 +1,8 @@
 [
   {
-    "id": "BL-BUDGET",
-    "title": "预算与告警：user/project/model 三级月度 cap + 75%/90% banner",
-    "description": "Budget 表（scopeKey 非空默认串防 NULL 唯一索引失效；用户时区自然月经 wallClockToUtc 推导，存储查询全 UTC）；聚合层复用 costForWhere 同源口径，未定价模型计 0 并附 unpricedTokens 提示；CRUD API + /budgets 管理页 + 全站 banner + overview 成本卡变色。只告警不熔断（观测面不是网关，产品边界入 spec）。零协议改动。详细方案：batch-plans/BL-BUDGET.md。执行序：近期 #6。",
-    "decisions": [
-      "用户 2026-08-09 确认三阶段路线图；阈值固定 75/90 不做自定义。"
-    ],
-    "confirmed_at": "2026-08-09T04:21:08Z",
-    "priority": "high"
-  },
-  {
     "id": "BL-DEVICE-DECOUPLE",
     "title": "Device 表 harness 三列拆 HarnessDeviceSync（两域最强耦合点解耦）",
     "description": "lastHarnessSyncAt/harnessSyncStatus/harnessDiagnostics 拆新表（deviceId 主键 1:1），migration 单事务：CREATE + INSERT...SELECT 平移 + DROP COLUMN ×3；heartbeat 写入点与全部读取点切换（已 grep 全量核对）；getDeviceSummary 输出形状冻结（三键名不变）。⚠️ 破坏性删列：F001-F003 必须一次 push；F004 evaluator 迁移演练报告。必须先于 BL-LIVE-SESSION。详细方案：batch-plans/BL-DEVICE-DECOUPLE.md。执行序：中期 #7。",
-    "decisions": [
-      "用户 2026-08-09 确认三阶段路线图。"
-    ],
-    "confirmed_at": "2026-08-09T04:21:08Z",
-    "priority": "medium"
-  },
-  {
-    "id": "BL-AGENT-SUPPLY-CHAIN",
-    "title": "agent 供应链加固：agent/v* 锁版发布 + SHA 校验 + --purge 卸载 + 轮换 SOP + Windows CI 修复",
-    "description": "发布账本加 commit 锚点 + GET /api/agent/releases + 两步发布法（tag 指向发布 commit、锚点回填 commit，防自引用）；install.sh/ps1 锁版 + rev-parse 校验 + manifest 不可达回退 WARN；uninstall --purge 全清（Windows EBUSY 容忍）；凭据轮换先文档化不 API 化（API 化剥离到 BL-CRED-ROTATE-API）；顺带修 Windows install-agent-lifecycle CI 既有失败（skipIf win32）。排在所有 bump fv 的批次之前。详细方案：batch-plans/BL-AGENT-SUPPLY-CHAIN.md。执行序：中期 #8。",
     "decisions": [
       "用户 2026-08-09 确认三阶段路线图。"
     ],
@@ -176,17 +156,7 @@
     "decisions": [
       "2026-08-10 critic 判 P3 潜在、不阻断 apply；Coordinator 裁决不为不可达路径再派第五轮"
     ],
-    "confirmed_at": "2026-08-10T18:35:00Z",
+    "confirmed_at": "2026-10-10T18:35:00Z",
     "priority": "low"
-  },
-  {
-    "id": "BL-BACKEND-FIX-AGENT-RELIABILITY",
-    "title": "Agent 端 P1 可靠性与解析修复：队列防丢、流式 JSONL、git 缓存/锁与解析器一致性（B-07..B-12, B-19, B-20, B-23）",
-    "description": "来源 docs/test-reports/backend-code-review-2026-12-07.md（批次 3，聚焦 9 项 P1；配套 Agent P2 B-47..B-57 暂缓待按需再议）：B-07 runOnce/collect/sync 队列竞态防丢、B-19 writeQueue O(N^2) 改 ack sidecar/定期压缩、B-20 JSONL 解析器流式寻址替代整文件驻留、B-08 git.ts 缓存作用域化与超时、B-09 applyHarnessDecisions 文件锁与 git commit 失败回滚、B-10 readRegistry 修复 tool-integrations/1/subagent/a2a 识别、B-11 Codex 跨文件 highWater 持久化、B-12 Aider 截断碰撞与增量游标、B-23 顶层 new ProxyAgent() 异常保护。零数据库迁移；发版时一并评估将 AGENT_FEATURE_VERSION / MIN_AGENT_FEATURE_VERSION 从 9 升至 10 并切新 Agent Release（连同批次 1 的 B-01 修复一起推送给常驻 daemon）。",
-    "decisions": [
-      "用户 2026-12-07 裁决将批次 1/2/3 列入排期，先集中解决 P0 与 P1 问题；本批排第 3 位。"
-    ],
-    "confirmed_at": "2026-12-07T07:00:00Z",
-    "priority": "high"
   }
 ]

@@ -140,7 +140,8 @@
           "Hardened queue locking and O(N) ack compaction, per-run Git cache with timeouts, proxy URL validation/fallback, atomic Git rollback and single-flight Harness sync, and strict tool-integrations/1 dispatch registry resolution.",
           "Switched JSONL parsers to 64 KB chunked tail streaming, persisted cross-file Codex highWater marks, and made Aider incremental/truncation handling content-addressed."
         ]
-      }
+      },
+      "commit": "6afe6f8d33d6f745ce81f9076e5a34bcbe9a5792"
     }
   ]
 }
