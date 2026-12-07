@@ -28,6 +28,7 @@ export const CACHE_TAGS = {
   quotaAll: () => "quota:*",
   agentUpdate: (userId: string) => `agent-update:${userId}`,
   agentUpdateAll: () => "agent-update:*",
+  budgets: (userId: string) => `budgets:${userId}`,
   modelPrices: () => "model-prices",
   timezone: (userId: string) => `timezone:${userId}`
 } as const;
@@ -108,6 +109,10 @@ export function invalidateUserAgentUpdateCache(userId?: string): void {
 
 export function invalidateModelPricesCache(): void {
   invalidateFreshCacheTags([CACHE_TAGS.modelPrices()]);
+}
+
+export function invalidateUserBudgetsCache(userId: string): void {
+  invalidateFreshCacheTags([CACHE_TAGS.budgets(userId)]);
 }
 
 /**

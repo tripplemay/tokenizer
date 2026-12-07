@@ -158,7 +158,7 @@ export function estimateCost(
   prices: Record<string, ModelPriceRow> = MODEL_PRICES
 ): number | null {
   const key = normalizeModelKey(model);
-  if (!key) return null;
+  if (!key || !Object.hasOwn(prices, key)) return null;
   const price = prices[key];
   if (!price) return null;
   const fresh = Math.max(0, t.inputTokens - t.cachedInputTokens - t.cacheWriteTokens);
@@ -178,7 +178,7 @@ export function getModelPrice(
   prices: Record<string, ModelPriceRow> = MODEL_PRICES
 ): ModelPriceRow | null {
   const key = normalizeModelKey(model);
-  if (!key) return null;
+  if (!key || !Object.hasOwn(prices, key)) return null;
   return prices[key] ?? null;
 }
 
@@ -200,7 +200,7 @@ export function decomposeCost(
   prices: Record<string, ModelPriceRow> = MODEL_PRICES
 ): CostBreakdown | null {
   const key = normalizeModelKey(model);
-  if (!key) return null;
+  if (!key || !Object.hasOwn(prices, key)) return null;
   const price = prices[key];
   if (!price) return null;
   const fresh = Math.max(0, t.inputTokens - t.cachedInputTokens - t.cacheWriteTokens);

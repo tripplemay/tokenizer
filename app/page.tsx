@@ -5,6 +5,8 @@ import { requireSession } from "@/server/auth-session";
 import { getUserTimezone } from "@/server/timezone";
 import { getDashboardVersion } from "@/server/fresh-cache";
 import { getQuotaLatest } from "@/server/quota";
+import { getBudgetStatuses } from "@/server/budgets";
+import type { BudgetLevel } from "@/shared/budget";
 import { MdInput, MdOutput, MdCached, MdSpeed, MdSave, MdDevices, MdInsights, MdArrowUpward, MdArrowDownward, MdRemove, MdBolt, MdPaid } from "react-icons/md";
 import {
   getHomepageDailyBundle,
@@ -297,10 +299,27 @@ async function HeroSection({
   };
 }) {
   // Sparklines reuse the single-pass homepage daily bundle (cached, deduped across Suspense).
-  const { dailySummary, dailyCost } = await getHomepageDailyBundle(tenantId, range, tz);
+  const [{ dailySummary, dailyCost }, budgetStatuses, t] = await Promise.all([
+    getHomepageDailyBundle(tenantId, range, tz),
+    getBudgetStatuses(tenantId),
+    getTranslations()
+  ]);
   const computeSpark = dailySummary.map((d) => d.billableTokens);
   const costSpark = dailyCost.map((d) => d.cost);
   const cacheSpark = dailySummary.map((d) => (d.inputTokens > 0 ? Math.min(100, (d.cachedInputTokens / d.inputTokens) * 100) : 0));
+
+  const userBudget = budgetStatuses.find((b) => b.scopeType === "user" && b.enabled) ?? null;
+  const costBudget = userBudget
+    ? {
+        level: userBudget.level,
+        badgeText: t(`budgets.level.${userBudget.level}`),
+        summaryText: t("home.hero.budgetSummary", {
+          spent: formatUsd(userBudget.spentUsd),
+          cap: formatUsd(userBudget.monthlyCapUsd),
+          percent: Math.round(userBudget.ratio * 100)
+        })
+      }
+    : null;
 
   const computeWow = summary.priorCompute != null ? formatWowDelta(summary.billableTokens, summary.priorCompute) : null;
   const costWow = summary.priorCost != null ? formatWowDelta(summary.totalCost, summary.priorCost) : null;
@@ -322,6 +341,7 @@ async function HeroSection({
         wowSuffix={labels.wowSuffix}
         wowFlat={labels.wowFlat}
         wowNoBaseline={labels.wowNoBaseline}
+        budget={costBudget}
       />
       <HeroCard
         className="col-span-12 lg:col-span-4"
@@ -337,6 +357,7 @@ async function HeroSection({
         wowSuffix={labels.wowSuffix}
         wowFlat={labels.wowFlat}
         wowNoBaseline={labels.wowNoBaseline}
+        budget={costBudget}
       />
       <HeroCard
         className="col-span-12 lg:col-span-4"
@@ -352,6 +373,7 @@ async function HeroSection({
         wowSuffix={labels.wowSuffix}
         wowFlat={labels.wowFlat}
         wowNoBaseline={labels.wowNoBaseline}
+        budget={costBudget}
       />
     </div>
   );
@@ -714,7 +736,8 @@ function HeroCard({
   showWow,
   wowSuffix,
   wowFlat,
-  wowNoBaseline
+  wowNoBaseline,
+  budget
 }: {
   className?: string;
   icon: React.ReactNode;
@@ -729,14 +752,42 @@ function HeroCard({
   wowSuffix: string;
   wowFlat: string;
   wowNoBaseline: string;
+  budget?: { level: BudgetLevel; summaryText: string; badgeText: string } | null;
 }) {
+  const budgetBorderClass =
+    budget?.level === "over"
+      ? "border-2 border-red-600 ring-2 ring-red-500/20 dark:border-red-500"
+      : budget?.level === "crit"
+        ? "border-2 border-red-400 dark:border-red-500/70"
+        : budget?.level === "warn"
+          ? "border-2 border-amber-400 dark:border-amber-500/70"
+          : "";
+  const budgetBadgeClass =
+    budget?.level === "over"
+      ? "bg-rose-100 text-rose-800 dark:bg-rose-500/25 dark:text-rose-200"
+      : budget?.level === "crit"
+        ? "bg-red-100 text-red-700 dark:bg-red-500/25 dark:text-red-200"
+        : budget?.level === "warn"
+          ? "bg-amber-100 text-amber-800 dark:bg-amber-500/25 dark:text-amber-200"
+          : "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300";
+
   return (
     <div className={className}>
-      <Card extra={`p-6 ${HOVER_LIFT}`}>
+      <Card extra={`p-6 ${HOVER_LIFT} ${budgetBorderClass}`}>
         <div className="flex items-start gap-3">
           <span className="rounded-full bg-brand-500/10 p-2 text-brand-500">{icon}</span>
           <div className="flex-1 min-w-0">
-            <div className="text-xs font-medium text-gray-500">{label}</div>
+            <div className="flex items-center justify-between gap-2">
+              <div className="truncate text-xs font-medium text-gray-500">{label}</div>
+              {budget ? (
+                <Link
+                  href="/budgets"
+                  className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold ${budgetBadgeClass}`}
+                >
+                  {budget.badgeText}
+                </Link>
+              ) : null}
+            </div>
             <div className="mt-1 truncate font-display text-4xl font-bold tracking-tight text-navy-700 dark:text-white">
               <AnimatedNumber value={value} kind={valueKind} />
             </div>
@@ -747,6 +798,11 @@ function HeroCard({
               </div>
             ) : null}
             <div className="mt-1 truncate text-xs text-gray-500">{hint}</div>
+            {budget ? (
+              <div className="mt-1 truncate text-xs font-medium text-navy-700 dark:text-gray-200">
+                {budget.summaryText}
+              </div>
+            ) : null}
           </div>
         </div>
         {spark.length > 0 ? (

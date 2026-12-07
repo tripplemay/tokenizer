@@ -6,7 +6,8 @@
     "overview": "Overview",
     "events": "Events",
     "devices": "Devices",
-    "harness": "Harness"
+    "harness": "Harness",
+    "budgets": "Budgets"
   },
   "home": {
     "title": "Coding Token Usage",
@@ -26,7 +27,8 @@
       "wowNoBaseline": "no baseline",
       "rangeLabel7d": "Last 7 days",
       "rangeLabel30d": "Last 30 days",
-      "rangeLabelAll": "All time"
+      "rangeLabelAll": "All time",
+      "budgetSummary": "Monthly cap: {spent} / {cap} · {percent}%"
     },
     "range": {
       "sevenDay": "7d",
@@ -960,5 +962,56 @@
     "retry": "Retry",
     "reload": "Reload page",
     "backHome": "Back to Overview"
+  },
+  "budgets": {
+    "title": "Monthly Cost Budgets",
+    "subtitle": "Alert-only tracking by natural month in timezone {tz} (thresholds at 75% and 90%). Never blocks collection or sync.",
+    "emptyTitle": "No budgets configured",
+    "emptyBody": "Create a global, project, or model monthly spend target above to track estimated cost alerts.",
+    "estimatedSpend": "Estimated spend: {spent} / {cap}",
+    "unpricedWarning": "{tokens} tokens without list pricing are excluded from estimated spend.",
+    "form": {
+      "title": "Add or update monthly cap",
+      "hint": "Caps apply per user, project, or normalized model using published list pricing. Existing scopes are updated in place.",
+      "scopeType": "Scope",
+      "projectTarget": "Project",
+      "noProjects": "No projects yet",
+      "modelTarget": "Model",
+      "monthlyCap": "Monthly cap (USD)",
+      "save": "Save"
+    },
+    "scope": {
+      "user": "Account",
+      "project": "Project",
+      "model": "Model",
+      "userGlobal": "All usage (global)"
+    },
+    "level": {
+      "ok": "On track",
+      "warn": "Warning (75%+)",
+      "crit": "Critical (90%+)",
+      "over": "Over budget"
+    },
+    "actions": {
+      "edit": "Edit cap",
+      "save": "Save",
+      "cancel": "Cancel",
+      "enable": "Enable",
+      "disable": "Disable",
+      "delete": "Delete"
+    },
+    "errors": {
+      "invalidCap": "Enter a positive USD cap up to $1,000,000.",
+      "missingTarget": "Choose or enter a target for this budget scope.",
+      "saveFailed": "Could not save budget. Check your input and try again.",
+      "deleteFailed": "Could not delete budget."
+    }
+  },
+  "budgetBanner": {
+    "globalScope": "All usage",
+    "headline": "Monthly budget alert ({scope}): {spent} / {cap} ({percent}%)",
+    "moreCount": "(+{count} more active alerts)",
+    "estimatedNote": "Alert only based on estimated list-price spend; collection and sync remain unaffected.",
+    "manage": "Manage budgets"
   }
 }

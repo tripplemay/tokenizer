@@ -6,7 +6,8 @@
     "overview": "总览",
     "events": "事件",
     "devices": "设备",
-    "harness": "编排"
+    "harness": "编排",
+    "budgets": "预算"
   },
   "home": {
     "title": "编程 Token 用量",
@@ -26,7 +27,8 @@
       "wowNoBaseline": "无对照",
       "rangeLabel7d": "近 7 天",
       "rangeLabel30d": "近 30 天",
-      "rangeLabelAll": "全部时间"
+      "rangeLabelAll": "全部时间",
+      "budgetSummary": "本月预算：{spent} / {cap} · {percent}%"
     },
     "range": {
       "sevenDay": "近 7 天",
@@ -960,5 +962,56 @@
     "retry": "重试",
     "reload": "刷新页面",
     "backHome": "返回首页"
+  },
+  "budgets": {
+    "title": "月度成本预算",
+    "subtitle": "按当前时区 {tz} 自然月统计估算成本，仅在达到 75% / 90% 时告警，绝不拦截采集或同步。",
+    "emptyTitle": "尚未设置月度预算",
+    "emptyBody": "可在上方添加全局、项目或模型级别的月度成本上限，用于观测告警。",
+    "estimatedSpend": "估算花费：{spent} / {cap}",
+    "unpricedWarning": "有 {tokens} token 暂无公开定价，未计入估算花费。",
+    "form": {
+      "title": "新增或更新月度上限",
+      "hint": "按公开定价估算花费，同一作用域重复提交将直接更新上限。",
+      "scopeType": "作用域",
+      "projectTarget": "项目",
+      "noProjects": "暂无项目",
+      "modelTarget": "模型",
+      "monthlyCap": "月度上限 (USD)",
+      "save": "保存"
+    },
+    "scope": {
+      "user": "全局",
+      "project": "项目",
+      "model": "模型",
+      "userGlobal": "全部用量（全局）"
+    },
+    "level": {
+      "ok": "正常",
+      "warn": "预警 (75%+)",
+      "crit": "高危 (90%+)",
+      "over": "已超支"
+    },
+    "actions": {
+      "edit": "修改上限",
+      "save": "保存",
+      "cancel": "取消",
+      "enable": "启用",
+      "disable": "停用",
+      "delete": "删除"
+    },
+    "errors": {
+      "invalidCap": "请输入大于 0 且不超过 $1,000,000 的月度上限。",
+      "missingTarget": "请先选择或输入预算目标。",
+      "saveFailed": "保存预算失败，请检查输入后重试。",
+      "deleteFailed": "删除预算失败。"
+    }
+  },
+  "budgetBanner": {
+    "globalScope": "全局用量",
+    "headline": "月度预算告警（{scope}）：{spent} / {cap}（{percent}%）",
+    "moreCount": "（另有 {count} 项超阈预算）",
+    "estimatedNote": "按公开定价估算，仅作观测提醒，不中断任何采集或上报链路。",
+    "manage": "管理预算"
   }
 }
