@@ -190,16 +190,19 @@ async function loadPhaseUsage(
   const linkPredicate = link.projectId
     ? Prisma.sql`usage."projectId" = ${link.projectId}`
     : Prisma.sql`usage."repoKey" = ${link.repoKey}`;
+  const minStart = new Date(Math.min(...intervals.map((iv) => iv.start.getTime())));
+  const maxEnd = new Date(Math.max(...intervals.map((iv) => iv.end.getTime())));
   const intervalValues = Prisma.join(
     intervals.map(
       (interval, index) =>
-        Prisma.sql`(${index}::integer, ${interval.start}::timestamptz, ${interval.end}::timestamptz)`
+        Prisma.sql`(${index}::integer, ${interval.start}::timestamp, ${interval.end}::timestamp)`
     )
   );
 
   // One range join replaces N interval-specific groupBy calls. The [start,end)
   // boundary is unchanged: events exactly on a transition belong to the next
-  // interval, and events exactly on the final end are excluded.
+  // interval, and events exactly on the final end are excluded. Scalar
+  // occurredAt bounds let PostgreSQL use an index range scan on hot projects.
   const rows = await prisma.$queryRaw<PhaseUsageQueryRow[]>(Prisma.sql`
     WITH intervals("intervalIdx", "startAt", "endAt") AS (
       VALUES ${intervalValues}
@@ -217,6 +220,8 @@ async function loadPhaseUsage(
      AND usage."occurredAt" < intervals."endAt"
     WHERE usage."userId" = ${userId}
       AND ${linkPredicate}
+      AND usage."occurredAt" >= ${minStart}::timestamp
+      AND usage."occurredAt" < ${maxEnd}::timestamp
     GROUP BY intervals."intervalIdx", usage."model"
     ORDER BY intervals."intervalIdx" ASC
   `);
@@ -245,20 +250,7 @@ async function loadPhaseUsage(
 
 const REWORK_PHASES = new Set(["fixing", "reverifying"]);
 
-async function getBatchCostImpl(
-  userId: string,
-  link: { projectId: string | null; repoKey: string | null },
-  transitions: TransitionLike[],
-  nowMs: number
-): Promise<BatchCost | null> {
-  const intervals = buildPhaseIntervals(transitions, new Date(nowMs));
-  if (intervals.length === 0) return null;
-  // 关联键回退链：projectId 优先；null 时按 repoKey；两者皆空不发起任何查询
-  if (!link.projectId && !link.repoKey) return null;
-
-  const prices = await getEffectivePrices();
-  const usageByInterval = await loadPhaseUsage(userId, link, intervals);
-  const phases = intervals.map((interval, index) => phaseCost(interval, usageByInterval.get(index) ?? [], prices));
+function assembleBatchCost(phases: PhaseCostRow[]): BatchCost {
   const rework = phases.filter((p) => REWORK_PHASES.has(p.phase));
   return {
     batch: phases.at(-1)?.batch ?? null,
@@ -272,6 +264,28 @@ async function getBatchCostImpl(
     windowStartIso: phases[0].startIso,
     windowEndIso: phases.at(-1)!.endIso
   };
+}
+
+async function getBatchCostImpl(
+  userId: string,
+  link: { projectId: string | null; repoKey: string | null },
+  transitions: TransitionLike[],
+  nowMs: number
+): Promise<BatchCost | null> {
+  const intervals = buildPhaseIntervals(transitions, new Date(nowMs));
+  if (intervals.length === 0) return null;
+  // 关联键回退链：projectId 优先；null 时按 repoKey；两者皆空不发起任何查询
+  if (!link.projectId && !link.repoKey) return null;
+
+  // Short-circuit zero-width batches (e.g. done-only) without hitting the DB.
+  if (!intervals.some((interval) => interval.end.getTime() > interval.start.getTime())) {
+    return assembleBatchCost(intervals.map((interval) => phaseCost(interval, [], {})));
+  }
+
+  const prices = await getEffectivePrices();
+  const usageByInterval = await loadPhaseUsage(userId, link, intervals);
+  const phases = intervals.map((interval, index) => phaseCost(interval, usageByInterval.get(index) ?? [], prices));
+  return assembleBatchCost(phases);
 }
 
 /**

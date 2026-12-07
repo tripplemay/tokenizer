@@ -15,7 +15,7 @@
       "title": "修复 B-17 & B-16：/events 游标上界寻址与 loadPhaseUsage 标量边界及零宽短路",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "eventsCursorWhere 新增 occurredAt <= cursor.occurredAt 顶层界；app/events/page.tsx 显式 select 排除 rawJson；loadPhaseUsage 外层追加 minStart/maxEnd ::timestamp 标量界（VALUES 对齐 ::timestamp），且 getBatchCostImpl 在全零宽区间（如 done-only）零 DB 查询短路返回；单测全绿。"
     },
     {

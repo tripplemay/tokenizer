@@ -28,11 +28,13 @@ export function decodeEventsCursor(raw: unknown): EventsCursor | null {
   return { occurredAt, id };
 }
 
-/** 严格早于游标：occurredAt < c，同毫秒时 id < cid（与 orderBy desc,desc 对应） */
+/** 严格早于游标：顶层 occurredAt <= c 供复合索引 O(log N) 寻址，同毫秒时 id < cid */
 export function eventsCursorWhere(cursor: EventsCursor): {
+  occurredAt: { lte: Date };
   OR: Array<Record<string, unknown>>;
 } {
   return {
+    occurredAt: { lte: cursor.occurredAt },
     OR: [
       { occurredAt: { lt: cursor.occurredAt } },
       { occurredAt: cursor.occurredAt, id: { lt: cursor.id } }

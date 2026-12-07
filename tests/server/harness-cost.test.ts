@@ -288,7 +288,55 @@ describe("getBatchCost", () => {
     await getBatchCost("user-1", { projectId: null, repoKey: "github.com/a/b" }, TRANSITIONS, NOW.getTime());
     const query = mocks.prisma.$queryRaw.mock.calls[0][0] as { text: string; values: unknown[] };
     expect(query.text).toContain('usage."repoKey" =');
+    expect(query.text).toContain('usage."occurredAt" >=');
+    expect(query.text).toContain('usage."occurredAt" <');
     expect(query.values).toContain("github.com/a/b");
+  });
+
+  it("adds scalar occurredAt minStart/maxEnd bounds to loadPhaseUsage", async () => {
+    await getBatchCost("user-1", { projectId: "p1", repoKey: null }, TRANSITIONS, NOW.getTime());
+    const query = mocks.prisma.$queryRaw.mock.calls[0][0] as { text: string; values: unknown[] };
+    expect(query.text).toContain('usage."occurredAt" >=');
+    expect(query.text).toContain('usage."occurredAt" <');
+    expect(query.text).toContain("::timestamp");
+    expect(query.values).toEqual(
+      expect.arrayContaining([
+        new Date("2026-08-10T10:00:00.000Z"),
+        NOW
+      ])
+    );
+  });
+
+  it("short-circuits zero-width done-only transitions without touching the database", async () => {
+    const doneOnly = [t({ fromStatus: null, toStatus: "done", observedAt: "2026-08-10T10:00:00.000Z" })];
+    const result = await getBatchCost("user-1", { projectId: "p1", repoKey: null }, doneOnly, NOW.getTime());
+    expect(result).toEqual({
+      batch: "BL-X",
+      totalCostUsd: 0,
+      totalComputeTokens: 0,
+      phases: [
+        {
+          phase: "done",
+          batch: "BL-X",
+          fixRounds: 0,
+          startIso: "2026-08-10T10:00:00.000Z",
+          endIso: "2026-08-10T10:00:00.000Z",
+          openEnded: false,
+          durationMs: 0,
+          computeTokens: 0,
+          costUsd: 0,
+          unpricedComputeTokens: 0
+        }
+      ],
+      reworkCostUsd: 0,
+      reworkComputeTokens: 0,
+      hasUnpricedUsage: false,
+      unpricedComputeTokens: 0,
+      windowStartIso: "2026-08-10T10:00:00.000Z",
+      windowEndIso: "2026-08-10T10:00:00.000Z"
+    });
+    expect(mocks.getEffectivePrices).not.toHaveBeenCalled();
+    expect(mocks.prisma.$queryRaw).not.toHaveBeenCalled();
   });
 
   it("returns null without touching the database when both link keys are null", async () => {

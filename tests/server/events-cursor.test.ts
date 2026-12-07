@@ -41,9 +41,10 @@ describe("events cursor codec", () => {
 });
 
 describe("eventsCursorWhere", () => {
-  it("filters strictly-older rows with an id tiebreak inside the same millisecond", () => {
+  it("filters strictly-older rows with an upper bound and id tiebreak inside the same millisecond", () => {
     const where = eventsCursorWhere({ occurredAt: AT, id: ID });
     expect(where).toEqual({
+      occurredAt: { lte: AT },
       OR: [
         { occurredAt: { lt: AT } },
         { occurredAt: AT, id: { lt: ID } }
@@ -58,11 +59,12 @@ describe("eventsCursorWhere", () => {
       { occurredAt: new Date(AT.getTime() - 1), id: "clx0aaaaaaaaaaaaaaaaaaaaa" }
     ];
     const cursor = { occurredAt: AT, id: ID };
-    const { OR } = eventsCursorWhere(cursor);
+    const { occurredAt, OR } = eventsCursorWhere(cursor);
     const matches = rows.filter(
       (row) =>
-        row.occurredAt.getTime() < (OR[0].occurredAt as { lt: Date }).lt.getTime() ||
-        (row.occurredAt.getTime() === cursor.occurredAt.getTime() && row.id < cursor.id)
+        row.occurredAt.getTime() <= occurredAt.lte.getTime() &&
+        (row.occurredAt.getTime() < (OR[0].occurredAt as { lt: Date }).lt.getTime() ||
+          (row.occurredAt.getTime() === cursor.occurredAt.getTime() && row.id < cursor.id))
     );
     expect(matches).toEqual([rows[2]]);
   });

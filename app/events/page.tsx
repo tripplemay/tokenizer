@@ -41,7 +41,24 @@ export default async function EventsPage({
       // 多取 1 条探测是否还有更旧页；同毫秒簇内以 id 双键排序保证游标稳定
       take: EVENTS_PAGE_SIZE + 1,
       orderBy: [{ occurredAt: "desc" }, { id: "desc" }],
-      include: { project: true, device: true }
+      select: {
+        id: true,
+        occurredAt: true,
+        deviceId: true,
+        source: true,
+        model: true,
+        serviceTier: true,
+        fallbackFromModel: true,
+        fallbackToModel: true,
+        totalTokens: true,
+        inputTokens: true,
+        outputTokens: true,
+        cacheWriteTokens: true,
+        cachedInputTokens: true,
+        reasoningOutputTokens: true,
+        project: { select: { name: true } },
+        device: { select: { name: true } }
+      }
     })
   ]);
   const hasOlder = page.length > EVENTS_PAGE_SIZE;
