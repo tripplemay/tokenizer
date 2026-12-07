@@ -7,7 +7,7 @@
       "title": "实现零 SWR 写穿失效进程内缓存层 src/server/fresh-cache.ts",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "globalThis[Symbol.for(\"@tokenizer/fresh-cache-store\")] 单例共享 entries/inFlight/epochs/bootId；严格 Hard TTL 过期同步重算无 SWR；invalidateFreshCacheTags 支持同 tag 无限次连续递增生效；Single-Flight 并发合并且写竞态禁止旧结果回写污染；getDashboardVersion O(1) 零 DB 产出；tests/server/fresh-cache.test.ts 与 verify 全绿。"
     },
     {
