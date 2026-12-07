@@ -31,7 +31,7 @@
       "title": "全量 L1 门禁验证与状态移交（building -> verifying）",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "npm run lint（0 warning/error）、npm run verify、env -u BACKEND_REVIEW_DB_URL -u EVAL_PERF_INDEX_DB_URL npm test 与无 AUTH_SECRET 的 npm run build 全部退出 0；AGENT_FEATURE_VERSION=9、LATEST_AGENT_RELEASE=1.6.0、harness-cost.ts 与 backend-review/*.probe.test.ts 均未改动；progress.json 切至 verifying。"
     },
     {

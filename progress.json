@@ -1,12 +1,12 @@
 {
-  "status": "building",
+  "status": "verifying",
   "user_goal": "根治生产环境首页信息卡同步不及时与需多次刷新才能追上最新事件的问题（BL-HOMEPAGE-REALTIME-SYNC）。",
   "total_features": 5,
-  "completed_features": 0,
+  "completed_features": 4,
   "fix_rounds": 0,
   "current_sprint": "BL-HOMEPAGE-REALTIME-SYNC",
   "dashboard_url": null,
-  "last_updated": "2026-12-07T07:55:00Z",
+  "last_updated": "2026-12-07T08:19:30Z",
   "reference_docs": [
     "docs/specs/BL-HOMEPAGE-REALTIME-SYNC-spec.md",
     "docs/specs/BL-HOMEPAGE-FRESHNESS-spec.md"
@@ -19,9 +19,10 @@
   },
   "role_assignments": null,
   "evaluator_feedback": null,
-  "generator_handoff": null,
+  "generator_handoff": "已完成 F001–F004：(1) F001 globalThis 单例零 SWR 写穿失效缓存 src/server/fresh-cache.ts + 7 单测（5e54788）；(2) F002 summaries.ts/quota.ts/model-prices.ts/agent-version.ts 全量切换至 withFreshCache + 9 处写入端同步失效 + wiring 4 单测（3b8cb21）；(3) F003 GET /api/dashboard/version（0 DB 查询 + no-store）、AutoRefresh 3s 切回冷却 + 15s 版本探针 + pageshow bfcache、ClientRelativeTime 共享时钟与秒级悬浮、数据质量卡 formatDateTimeSeconds、prefetch=false 与 9 单测（a9a29e8）；(4) F004 L1 全量通过：lint 0/0、verify 0 err、npm test 131 passed | 75 skipped (1653 passed | 221 skipped)、next build 17.3s，不变量零改动。",
   "session_notes": {
-    "planning": "【BL-HOMEPAGE-REALTIME-SYNC planning->building，2026-12-07，0/5】定位首页滞后 5 层根因（含 Next.js 15.5.18 unstable_cache 无上限 SWR 与 FileSystemCache.revalidateTag 二次失效静默跳过缺陷）。用户选定方案 A（零 SWR 写穿失效进程内缓存 + 15s 零 DB 版本探针 + 3s 切回冷却 + 相对时间共享时钟与秒级对齐），并授权独立验收 PASS 后直接推送远端与部署生产。"
+    "planning": "【BL-HOMEPAGE-REALTIME-SYNC planning->building，2026-12-07，0/5】定位首页滞后 5 层根因（含 Next.js 15.5.18 unstable_cache 无上限 SWR 与 FileSystemCache.revalidateTag 二次失效静默跳过缺陷）。用户选定方案 A（零 SWR 写穿失效进程内缓存 + 15s 零 DB 版本探针 + 3s 切回冷却 + 相对时间共享时钟与秒级对齐），并授权独立验收 PASS 后直接推送远端与部署生产。",
+    "building": "【BL-HOMEPAGE-REALTIME-SYNC building->verifying，2026-12-07，4/5】F001–F004 全部完成并通过全量 L1，移交独立隔离 Evaluator 执行 F005 审计与多轮写穿实证。"
   },
   "features": [],
   "pending_gate": null,
