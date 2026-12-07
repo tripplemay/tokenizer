@@ -40,6 +40,7 @@ export function RangeSelector({
           <Link
             key={opt.value}
             href={buildHref(opt.value)}
+            prefetch={false}
             className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
               active
                 ? "bg-white text-navy-700 shadow-sm dark:bg-navy-700 dark:text-white"

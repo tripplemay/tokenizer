@@ -6,10 +6,12 @@ import Card from "@/components/card";
 import { getDailyByDevice, getDeviceSummary } from "@/server/summaries";
 import { requireSession } from "@/server/auth-session";
 import { getUserTimezone } from "@/server/timezone";
+import { getDashboardVersion } from "@/server/fresh-cache";
 import type { RangeOption } from "@/server/summaries";
 import { formatFullNumber, formatRelativeTime, formatTokens, formatUsd } from "@/shared/format";
 import { deviceStatusBadge } from "@/shared/device-status";
 import { AutoRefresh } from "../_components/auto-refresh";
+import { ClientRelativeTime } from "../_components/client-relative-time";
 import { deviceAgentUpdateStatus, INSTALL_COMMANDS } from "@/server/agent-version";
 import { DailyDeviceCostChart } from "./daily-device-cost-chart";
 import { AddDeviceSection } from "../_components/add-device-section";
@@ -93,13 +95,19 @@ export default async function DevicesPage({ searchParams }: { searchParams: Prom
   const page = parsePage(params.page);
   const session = await requireSession();
   const tenantId = session.user.id;
+  const dashboardVersion = getDashboardVersion(tenantId);
   const tz = await getUserTimezone(tenantId);
   const t = await getTranslations();
 
   return (
     <div className="space-y-5">
-      {/* Keep device status/metrics live without a manual reload (60s aligned with agent sync). */}
-      <AutoRefresh intervalMs={60_000} />
+      {/* Keep device status/metrics live without a manual reload (60s fallback + 15s version probe). */}
+      <AutoRefresh
+        intervalMs={60_000}
+        versionUrl="/api/dashboard/version"
+        initialVersion={dashboardVersion}
+        versionPollMs={15_000}
+      />
       <PageBanner
         title={t("devices.title")}
         subtitle={<p className="mt-1 text-sm text-gray-600 dark:text-gray-400">{t("devices.subtitle")}</p>}
@@ -254,7 +262,9 @@ async function DevicesTableSection({
                       errorLabel={t("devices.diag.lastError")}
                     />
                   </td>
-                  <td className="py-2.5 pr-4 text-right whitespace-nowrap text-gray-500">{formatRelativeTime(device.lastSeenAt, tRelative, tz)}</td>
+                  <td className="py-2.5 pr-4 text-right whitespace-nowrap text-gray-500">
+                    <ClientRelativeTime iso={device.lastSeenAt} initialText={formatRelativeTime(device.lastSeenAt, tRelative, tz)} tz={tz} />
+                  </td>
                 </tr>
               );
             })}

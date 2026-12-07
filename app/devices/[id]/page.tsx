@@ -6,6 +6,7 @@ import Widget from "@/components/widget/Widget";
 import { getDailyForDevice, getDeviceDetail } from "@/server/summaries";
 import { requireSession } from "@/server/auth-session";
 import { getUserTimezone } from "@/server/timezone";
+import { getDashboardVersion } from "@/server/fresh-cache";
 import type { RangeOption } from "@/server/summaries";
 import { formatDateTimeSeconds, formatFullNumber, formatPercent, formatRelativeTime, formatTokens, formatUsd } from "@/shared/format";
 import { deviceStatusBadge } from "@/shared/device-status";
@@ -82,6 +83,7 @@ export default async function DeviceDetailPage({ params, searchParams }: { param
   const range = parseRange(sp.range);
   const session = await requireSession();
   const tenantId = session.user.id;
+  const dashboardVersion = getDashboardVersion(tenantId);
   const tz = await getUserTimezone(tenantId);
   const t = await getTranslations();
   const detail = await getDeviceDetail(tenantId, id, range);
@@ -122,8 +124,13 @@ export default async function DeviceDetailPage({ params, searchParams }: { param
 
   return (
     <div className="space-y-5">
-      {/* Keep device status/metrics live without a manual reload (60s aligned with agent sync). */}
-      <AutoRefresh intervalMs={60_000} />
+      {/* Keep device status/metrics live without a manual reload (60s fallback + 15s version probe). */}
+      <AutoRefresh
+        intervalMs={60_000}
+        versionUrl="/api/dashboard/version"
+        initialVersion={dashboardVersion}
+        versionPollMs={15_000}
+      />
       <PageBanner
         overline={
           <Link href="/devices" className="inline-flex items-center gap-1 text-xs font-medium text-brand-500 hover:underline">

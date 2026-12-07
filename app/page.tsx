@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { getTranslations } from "next-intl/server";
 import { requireSession } from "@/server/auth-session";
 import { getUserTimezone } from "@/server/timezone";
+import { getDashboardVersion } from "@/server/fresh-cache";
 import { MdInput, MdOutput, MdCached, MdSpeed, MdSave, MdDevices, MdInsights, MdArrowUpward, MdArrowDownward, MdRemove, MdBolt, MdPaid } from "react-icons/md";
 import {
   getBreakdown,
@@ -12,7 +13,7 @@ import {
 } from "@/server/summaries";
 import type { ProjectFilter, RangeOption } from "@/server/summaries";
 import {
-  formatDateTime,
+  formatDateTimeSeconds,
   formatFullNumber,
   formatPercent,
   formatRelativeTime,
@@ -38,6 +39,7 @@ import { OnboardingCard } from "./_components/onboarding-card";
 import { PageBanner } from "./_components/page-banner";
 import { SubscriptionCard } from "./_components/subscription-card";
 import { AutoRefresh } from "./_components/auto-refresh";
+import { ClientRelativeTime } from "./_components/client-relative-time";
 import { ClientStatusBadge } from "./_components/client-status-badge";
 
 const AUTO_REFRESH_INTERVAL_MS = 60_000;
@@ -79,6 +81,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
 
   const session = await requireSession();
   const tenantId = session.user.id;
+  const dashboardVersion = getDashboardVersion(tenantId);
   const tz = await getUserTimezone(tenantId);
   const t = await getTranslations();
   const summary = await getSummary(tenantId, range);
@@ -90,6 +93,12 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   if (summary.eventCount === 0) {
     return (
       <div className="space-y-6">
+        <AutoRefresh
+          intervalMs={AUTO_REFRESH_INTERVAL_MS}
+          versionUrl="/api/dashboard/version"
+          initialVersion={dashboardVersion}
+          versionPollMs={15_000}
+        />
         <OnboardingCard />
       </div>
     );
@@ -101,7 +110,12 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   return (
     <div className="space-y-6">
       {/* Keep KPI cards, charts and device status live without a manual reload. */}
-      <AutoRefresh intervalMs={AUTO_REFRESH_INTERVAL_MS} />
+      <AutoRefresh
+        intervalMs={AUTO_REFRESH_INTERVAL_MS}
+        versionUrl="/api/dashboard/version"
+        initialVersion={dashboardVersion}
+        versionPollMs={15_000}
+      />
       <PageBanner
         title={t("home.title")}
         note={<p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{t("timezone.note", { tz })}</p>}
@@ -126,7 +140,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
         <ScaleCard
           className="col-span-6 lg:col-span-3"
           label={t("home.scale.lastEvent")}
-          value={formatRelativeTime(summary.lastEventAt, tRelative, tz)}
+          value={<ClientRelativeTime iso={summary.lastEventAt} initialText={formatRelativeTime(summary.lastEventAt, tRelative, tz)} tz={tz} />}
           valueClass="text-base"
         />
       </div>
@@ -237,7 +251,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           <QualityMetric
             className="col-span-12 sm:col-span-6 lg:col-span-6 xl:col-span-2"
             label={t("home.dataQuality.lastEvent")}
-            value={formatDateTime(summary.lastEventAt, tz)}
+            value={formatDateTimeSeconds(summary.lastEventAt, tz)}
             helper={t("home.dataQuality.lastEventHelper")}
             valueClass="text-base"
           />
@@ -447,7 +461,9 @@ async function ProjectsAndDevicesSection({
                     <ShareBar value={project.billableTokens} total={summaryBillable} />
                   </td>
                   <td className="pr-4 text-right">{formatFullNumber(project.events)}</td>
-                  <td className="whitespace-nowrap text-right text-gray-500">{formatRelativeTime(project.lastActiveAt, tRelative, tz)}</td>
+                  <td className="whitespace-nowrap text-right text-gray-500">
+                    <ClientRelativeTime iso={project.lastActiveAt} initialText={formatRelativeTime(project.lastActiveAt, tRelative, tz)} tz={tz} />
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -490,7 +506,12 @@ async function ProjectsAndDevicesSection({
                         <span className="font-medium text-gray-700 dark:text-gray-300">{formatUsd(device.cost)}</span>
                       </>
                     ) : null}
-                    <span className="ml-auto whitespace-nowrap text-gray-500">{formatRelativeTime(device.lastSeenAt, tRelative, tz)}</span>
+                    <ClientRelativeTime
+                      iso={device.lastSeenAt}
+                      initialText={formatRelativeTime(device.lastSeenAt, tRelative, tz)}
+                      tz={tz}
+                      className="ml-auto whitespace-nowrap text-gray-500"
+                    />
                   </div>
                 </div>
               </a>
@@ -660,7 +681,7 @@ function HeroRowSkeleton() {
 
 // ---- Presentational ------------------------------------------------------
 
-function ScaleCard({ className = "", label, value, valueClass = "text-xl" }: { className?: string; label: string; value: string; valueClass?: string }) {
+function ScaleCard({ className = "", label, value, valueClass = "text-xl" }: { className?: string; label: string; value: React.ReactNode; valueClass?: string }) {
   return (
     <div className={`${className} rounded-2xl border border-gray-200 bg-white px-4 py-3 ${HOVER_LIFT} dark:border-white/10 dark:bg-navy-800`}>
       <div className="text-xs font-medium text-gray-500">{label}</div>

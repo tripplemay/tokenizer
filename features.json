@@ -23,7 +23,7 @@
       "title": "新增零 DB 版本探针、升级 AutoRefresh、ClientRelativeTime 与秒级时间对齐",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "新增 GET /api/dashboard/version（auth 401/200、no-store、0 DB 查询）；AutoRefresh 解耦 visibilityCooldownMs=3000ms、支持 versionUrl(15s 探针 + 退避 + 挂载校对 initialVersion) 与 pageshow(persisted) 刷新；新增 ClientRelativeTime 复用共享时钟并带秒级 title，数据质量卡改用 formatDateTimeSeconds，RangeSelector/GitFilterToggle 设 prefetch={false}；首页与 /devices 接线并有单测全绿。"
     },
     {
