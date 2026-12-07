@@ -7,7 +7,7 @@
       "title": "纯 SSR SVG Sparkline、SafeApexChart 防 NaN 风暴容器与水合零闪烁修复",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "Sparkline 改为零 react-apexcharts 的纯 inline SVG（NaN/Infinity 安全清洗，保留 color hex 与 0/1/多点分支）；SafeApexChart 关闭内置 resize 监听、使用 IntersectionObserver(200px) 视口延迟加载、仅在 isConnected 且 >=16px 时传像素宽高并清理 resizeTimer 与安全 destroy()；BarChart/LineChart 保持既有导出契约并透传 ready={hydrated}；AnimatedNumber 首帧直接渲染 value；tests/shared/sparkline.test.ts 与 tests/shared/safe-apex-chart.test.ts 及 verify 全绿。"
     },
     {

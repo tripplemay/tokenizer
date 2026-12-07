@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { formatTokens, formatUsd } from "@/shared/format";
 
 type FormatKind = "tokens" | "usd" | "percent";
@@ -11,11 +11,9 @@ function formatValue(n: number, kind: FormatKind): string {
   return `${n.toFixed(1)}%`;
 }
 
-// Counts from previous → value when the prop changes (and from 0 on first
-// mount) with cubic-out easing over ~700ms. Server components pass a
-// `kind` string instead of a formatter function because functions aren't
-// serialisable across the server/client boundary. Skips animation when
-// the user prefers reduced motion.
+// Renders the authoritative `value` immediately on SSR / first paint (zero
+// "$0.00" flash), then eases smoothly whenever `value` changes later. Skips
+// animation when the user prefers reduced motion.
 export function AnimatedNumber({
   value,
   kind,
@@ -25,12 +23,16 @@ export function AnimatedNumber({
   kind: FormatKind;
   durationMs?: number;
 }) {
-  const [shown, setShown] = useState(0);
-  const previousValueRef = useRef<number | null>(null);
+  const [shown, setShown] = useState(value);
+  const previousValueRef = useRef<number>(value);
 
   useEffect(() => {
     const prev = previousValueRef.current;
     previousValueRef.current = value;
+    if (prev === value) {
+      setShown(value);
+      return;
+    }
     if (typeof window === "undefined") {
       setShown(value);
       return;
@@ -40,7 +42,7 @@ export function AnimatedNumber({
       setShown(value);
       return;
     }
-    const startValue = prev ?? 0;
+    const startValue = prev;
     const start = performance.now();
     let raf = 0;
     const tick = (now: number) => {

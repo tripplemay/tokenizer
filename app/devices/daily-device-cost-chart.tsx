@@ -43,7 +43,7 @@ function sameSeriesProps(
 
 export const DailyDeviceCostChart = memo(
   function DailyDeviceCostChart({ dates, series }: { dates: string[]; series: SeriesItem[] }) {
-    const [chartType, setChartType] = useChartType("daily-device-cost");
+    const [chartType, setChartType, chartTypeReady] = useChartType("daily-device-cost");
     // Per-device cost composes a daily total, so bar mode stacks. Line mode draws
     // one independent line per device (a stacked line reads as ambiguous bands).
     const visuals = chartTypeVisuals(chartType, { stacked: true });
@@ -125,9 +125,9 @@ export const DailyDeviceCostChart = memo(
         </div>
         <div className="min-h-0 flex-1">
           {chartType === "bar" ? (
-            <BarChart chartData={series} chartOptions={options} />
+            <BarChart chartData={series} chartOptions={options} ready={chartTypeReady} />
           ) : (
-            <LineChart chartData={series} chartOptions={options} />
+            <LineChart chartData={series} chartOptions={options} ready={chartTypeReady} />
           )}
         </div>
       </div>

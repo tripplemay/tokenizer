@@ -24,7 +24,7 @@ function sameCostRows(prev: DailyCostRow[], next: DailyCostRow[]): boolean {
 
 export const DailyCostChart = memo(
   function DailyCostChart({ data }: { data: DailyCostRow[] }) {
-    const [chartType, setChartType] = useChartType("daily-cost");
+    const [chartType, setChartType, chartTypeReady] = useChartType("daily-cost");
     const visuals = chartTypeVisuals(chartType);
 
     const series = useMemo(
@@ -95,9 +95,9 @@ export const DailyCostChart = memo(
         </div>
         <div className="min-h-0 flex-1">
           {chartType === "bar" ? (
-            <BarChart chartData={series} chartOptions={options} />
+            <BarChart chartData={series} chartOptions={options} ready={chartTypeReady} />
           ) : (
-            <LineChart chartData={series} chartOptions={options} />
+            <LineChart chartData={series} chartOptions={options} ready={chartTypeReady} />
           )}
         </div>
       </div>

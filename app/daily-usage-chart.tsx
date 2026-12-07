@@ -63,7 +63,7 @@ export const DailyUsageChart = memo(
     const t = useTranslations("chart");
     const inputLabel = t("input");
     const outputLabel = t("output");
-    const [chartType, setChartType] = useChartType("daily-usage");
+    const [chartType, setChartType, chartTypeReady] = useChartType("daily-usage");
     const visuals = chartTypeVisuals(chartType);
 
     const series = useMemo(() => {
@@ -163,9 +163,9 @@ export const DailyUsageChart = memo(
         </div>
         <div className="min-h-0 flex-1">
           {chartType === "bar" ? (
-            <BarChart chartData={series} chartOptions={options} />
+            <BarChart chartData={series} chartOptions={options} ready={chartTypeReady} />
           ) : (
-            <LineChart chartData={series} chartOptions={options} />
+            <LineChart chartData={series} chartOptions={options} ready={chartTypeReady} />
           )}
         </div>
       </div>

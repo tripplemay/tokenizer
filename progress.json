@@ -2,11 +2,11 @@
   "status": "building",
   "user_goal": "根治页面切换卡顿、卡片骨架屏等待过久、ApexCharts 偶发 NaN 报错风暴、网络切换缺少错误边界及 favicon 404 问题（BL-WEB-PERF-STABILITY）。",
   "total_features": 5,
-  "completed_features": 0,
+  "completed_features": 1,
   "fix_rounds": 0,
   "current_sprint": "BL-WEB-PERF-STABILITY",
   "dashboard_url": null,
-  "last_updated": "2026-12-07T09:10:00Z",
+  "last_updated": "2026-12-07T09:13:00Z",
   "reference_docs": [
     "docs/specs/BL-WEB-PERF-STABILITY-spec.md",
     "docs/specs/BL-HOMEPAGE-REALTIME-SYNC-spec.md"

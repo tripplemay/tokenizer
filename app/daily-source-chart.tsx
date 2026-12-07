@@ -53,7 +53,7 @@ function sameSeriesProps(
 
 export const DailySourceChart = memo(
   function DailySourceChart({ dates, series }: { dates: string[]; series: SeriesItem[] }) {
-    const [chartType, setChartType] = useChartType("daily-source");
+    const [chartType, setChartType, chartTypeReady] = useChartType("daily-source");
     // Sources are shown at their true magnitude, never stacked — see the note
     // below — so bar mode draws grouped (side-by-side) columns.
     const visuals = chartTypeVisuals(chartType, { stacked: false });
@@ -142,9 +142,9 @@ export const DailySourceChart = memo(
         </div>
         <div className="min-h-0 flex-1">
           {chartType === "bar" ? (
-            <BarChart chartData={orderedSeries} chartOptions={options} />
+            <BarChart chartData={orderedSeries} chartOptions={options} ready={chartTypeReady} />
           ) : (
-            <LineChart chartData={orderedSeries} chartOptions={options} />
+            <LineChart chartData={orderedSeries} chartOptions={options} ready={chartTypeReady} />
           )}
         </div>
       </div>

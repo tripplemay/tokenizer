@@ -1,22 +1,11 @@
-'use client';
-import dynamic from 'next/dynamic';
-// import Chart from 'react-apexcharts';
-const Chart = dynamic(() => import('react-apexcharts'), {
-  ssr: false,
-});
+"use client";
 
-const BarChart = (props: any) => {
-  const { chartData, chartOptions } = props;
+import React from "react";
+import { SafeApexChart } from "./SafeApexChart";
 
-  return (
-    <Chart
-      options={chartOptions}
-      type="bar"
-      width="100%"
-      height="100%"
-      series={chartData}
-    />
-  );
+const BarChart = (props: { chartData: unknown; chartOptions?: Record<string, unknown>; ready?: boolean }) => {
+  const { chartData, chartOptions, ready = true } = props;
+  return <SafeApexChart type="bar" chartData={chartData} chartOptions={chartOptions} ready={ready} />;
 };
 
 export default BarChart;
