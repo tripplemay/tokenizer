@@ -383,4 +383,132 @@ describe("server subscription equivalent monthly service & API (F002)", () => {
     expect(body.byProvider).toEqual({});
     expect(mocks.requireSession).toHaveBeenCalledTimes(1);
   });
+
+  it("runs Query 2 for single-snapshot rate_limit_secondary to unlock 7d window over 5h fallback, and skips Query 2 when cycles start at <= 0.5%", async () => {
+    // Case A: single post-reset secondary snapshot (u = 0.25) + active 5h primary (0 -> 0.50)
+    let sawPriorCheck = false;
+    mocks.queryRaw.mockImplementation(async (sql: unknown) => {
+      const text = Array.isArray(sql)
+        ? sql.join(" ")
+        : Array.isArray((sql as { strings?: string[] })?.strings)
+          ? (sql as { strings: string[] }).strings.join(" ")
+          : "";
+      if (text.includes("WITH windowed AS")) {
+        expect(text).toContain('LEAD(q."resetsAt")');
+        expect(text).toContain('"resetsAt" IS DISTINCT FROM next_resets');
+        return [
+          {
+            provider: "codex-chatgpt",
+            accountKey: "acct-1",
+            windowKey: "rate_limit_secondary",
+            utilization: "0.2500",
+            resetsAt: new Date("2026-12-10T00:00:00.000Z"),
+            capturedAt: new Date("2026-12-06T00:00:00.000Z"),
+            capturedBy: "dev-1",
+            rawJson: { limit_window_seconds: 604_800 }
+          },
+          {
+            provider: "codex-chatgpt",
+            accountKey: "acct-1",
+            windowKey: "rate_limit_primary",
+            utilization: "0.0000",
+            resetsAt: new Date("2026-12-07T15:00:00.000Z"),
+            capturedAt: new Date("2026-12-07T10:05:00.000Z"),
+            capturedBy: "dev-1",
+            rawJson: { limit_window_seconds: 18_000 }
+          },
+          {
+            provider: "codex-chatgpt",
+            accountKey: "acct-1",
+            windowKey: "rate_limit_primary",
+            utilization: "0.5000",
+            resetsAt: new Date("2026-12-07T15:00:00.000Z"),
+            capturedAt: new Date("2026-12-07T14:00:00.000Z"),
+            capturedBy: "dev-1",
+            rawJson: { limit_window_seconds: 18_000 }
+          }
+        ];
+      }
+      if (text.includes('AS "hasPrior"')) {
+        sawPriorCheck = true;
+        return [{ provider: "codex-chatgpt", hasPrior: true }];
+      }
+      if (text.includes('INNER JOIN "UsageEvent"')) {
+        return [
+          {
+            intervalId: "codex-chatgpt:default:rate_limit_secondary:0:0",
+            source: "codex",
+            model: "gpt-5.4",
+            inputTokens: 0n,
+            cachedInputTokens: 0n,
+            cacheWriteTokens: 0n,
+            outputTokens: 5_000_000n
+          }
+        ];
+      }
+      throw new Error(`Unexpected SQL: ${text}`);
+    });
+
+    const unlocked = await computeSubscriptionEquivalentMonthly("user-unlock", NOW_MS);
+    expect(sawPriorCheck).toBe(true);
+    expect(mocks.queryRaw).toHaveBeenCalledTimes(3);
+    expect(unlocked.byProvider["codex-chatgpt"]?.windowKey).toBe("rate_limit_secondary");
+    expect(unlocked.byProvider["codex-chatgpt"]?.usedShortWindowFallback).toBe(false);
+    expect(unlocked.byProvider["codex-chatgpt"]?.status).toBe("ok");
+
+    // Case B: cycle starts at u = 0.004 <= 0.005 -> skips Query 2 completely (only 2 queryRaw calls)
+    vi.clearAllMocks();
+    mocks.queryRaw.mockImplementation(async (sql: unknown) => {
+      const text = Array.isArray(sql)
+        ? sql.join(" ")
+        : Array.isArray((sql as { strings?: string[] })?.strings)
+          ? (sql as { strings: string[] }).strings.join(" ")
+          : "";
+      if (text.includes("WITH windowed AS")) {
+        return [
+          {
+            provider: "codex-chatgpt",
+            accountKey: "acct-1",
+            windowKey: "rate_limit_secondary",
+            utilization: "0.0040",
+            resetsAt: new Date("2026-12-10T00:00:00.000Z"),
+            capturedAt: new Date("2026-12-05T00:00:00.000Z"),
+            capturedBy: "dev-1",
+            rawJson: { limit_window_seconds: 604_800 }
+          },
+          {
+            provider: "codex-chatgpt",
+            accountKey: "acct-1",
+            windowKey: "rate_limit_secondary",
+            utilization: "0.5040",
+            resetsAt: new Date("2026-12-10T00:00:00.000Z"),
+            capturedAt: new Date("2026-12-07T00:00:00.000Z"),
+            capturedBy: "dev-1",
+            rawJson: { limit_window_seconds: 604_800 }
+          }
+        ];
+      }
+      if (text.includes('AS "hasPrior"')) {
+        throw new Error("Query 2 should not run when all cycles start at <= 0.005");
+      }
+      if (text.includes('INNER JOIN "UsageEvent"')) {
+        return [
+          {
+            intervalId: "codex-chatgpt:default:rate_limit_secondary:0:0",
+            source: "codex",
+            model: "gpt-5.4",
+            inputTokens: 0n,
+            cachedInputTokens: 0n,
+            cacheWriteTokens: 0n,
+            outputTokens: 5_000_000n
+          }
+        ];
+      }
+      throw new Error(`Unexpected SQL: ${text}`);
+    });
+
+    const zeroStart = await computeSubscriptionEquivalentMonthly("user-zero-start", NOW_MS);
+    expect(mocks.queryRaw).toHaveBeenCalledTimes(2);
+    expect(zeroStart.byProvider["codex-chatgpt"]?.status).toBe("ok");
+  });
 });

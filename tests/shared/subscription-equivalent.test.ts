@@ -8,6 +8,7 @@ import {
   EQUIVALENT_MONTH_SECONDS,
   extractGrokProductUtilization,
   extractQuotaWindowSeconds,
+  findEarliestPriorCheckWindowStartMs,
   formatEquivalentMonthlyUsd,
   getAntigravityWindowOrderForPool,
   resolveCurrentPlanCutoff,
@@ -733,11 +734,86 @@ describe("subscription-equivalent pure estimation kernel (F001)", () => {
         currentPlanLabel: null
       })
     });
-    expect(totals).toEqual({
+      expect(totals).toEqual({
       totalEquivalentMonthlyUsd: 1000,
       includedProviderCount: 1,
       activeProviderCount: 2,
       hasPartialEstimate: true
     });
+  });
+
+  it("findEarliestPriorCheckWindowStartMs skips zero-anchor cycles and detects single-snapshot secondary windowStart", () => {
+    const zeroOnly = new Map<string, QuotaHistoryPoint[]>([
+      [
+        "rate_limit_secondary",
+        [
+          point({
+            resetsAt: "2026-12-10T00:00:00.000Z",
+            capturedAt: "2026-12-05T00:00:00.000Z",
+            utilization: 0.004
+          }),
+          point({
+            resetsAt: "2026-12-10T00:00:00.000Z",
+            capturedAt: "2026-12-07T00:00:00.000Z",
+            utilization: 0.4
+          })
+        ]
+      ]
+    ]);
+    expect(
+      findEarliestPriorCheckWindowStartMs({
+        pointsByWindow: zeroOnly,
+        candidateWindowKeys: ["rate_limit_secondary", "rate_limit_primary"],
+        lookbackStartMs: LOOKBACK_START_MS,
+        planCutoffMs: null,
+        nowMs: NOW_MS,
+        minObservedCapturedAtMs: Date.parse("2026-12-05T00:00:00.000Z")
+      })
+    ).toBeNull();
+
+    const singleSecondaryWithPrimary = new Map<string, QuotaHistoryPoint[]>([
+      [
+        "rate_limit_secondary",
+        [
+          point({
+            windowKey: "rate_limit_secondary",
+            resetsAt: "2026-12-10T00:00:00.000Z",
+            capturedAt: "2026-12-06T00:00:00.000Z",
+            utilization: 0.25,
+            rawJson: { limit_window_seconds: 604_800 }
+          })
+        ]
+      ],
+      [
+        "rate_limit_primary",
+        [
+          point({
+            windowKey: "rate_limit_primary",
+            resetsAt: "2026-12-07T15:00:00.000Z",
+            capturedAt: "2026-12-07T10:05:00.000Z",
+            utilization: 0,
+            rawJson: { limit_window_seconds: 18_000 }
+          }),
+          point({
+            windowKey: "rate_limit_primary",
+            resetsAt: "2026-12-07T15:00:00.000Z",
+            capturedAt: "2026-12-07T14:00:00.000Z",
+            utilization: 0.5,
+            rawJson: { limit_window_seconds: 18_000 }
+          })
+        ]
+      ]
+    ]);
+
+    expect(
+      findEarliestPriorCheckWindowStartMs({
+        pointsByWindow: singleSecondaryWithPrimary,
+        candidateWindowKeys: ["rate_limit_secondary", "rate_limit_primary"],
+        lookbackStartMs: LOOKBACK_START_MS,
+        planCutoffMs: null,
+        nowMs: NOW_MS,
+        minObservedCapturedAtMs: Date.parse("2026-12-06T00:00:00.000Z")
+      })
+    ).toBe(Date.parse("2026-12-03T00:00:00.000Z"));
   });
 });

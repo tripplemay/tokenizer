@@ -11,6 +11,7 @@ import {
   EQUIVALENT_PROVIDER_ORDER,
   EQUIVALENT_PROVIDER_SPECS,
   EQUIVALENT_SNAPSHOT_BUFFER_DAYS,
+  findEarliestPriorCheckWindowStartMs,
   getAntigravityWindowOrderForPool,
   resolveCurrentPlanCutoff,
   selectPoolCandidateIntervals,
@@ -226,6 +227,7 @@ export async function computeSubscriptionEquivalentMonthly(
         q."rawJson",
         LAG(q."utilization") OVER w AS prev_util,
         LAG(q."resetsAt") OVER w AS prev_resets,
+        LEAD(q."resetsAt") OVER w AS next_resets,
         LAG(q."rawJson"->>'label') OVER w AS prev_label,
         LAG((q."rawJson"->'products')::text) OVER w AS prev_products,
         ROW_NUMBER() OVER (PARTITION BY q."provider", q."accountKey", q."windowKey" ORDER BY q."capturedAt" ASC) AS rn_asc,
@@ -257,6 +259,7 @@ export async function computeSubscriptionEquivalentMonthly(
        OR rn_desc = 1
        OR "utilization" IS DISTINCT FROM prev_util
        OR "resetsAt" IS DISTINCT FROM prev_resets
+       OR "resetsAt" IS DISTINCT FROM next_resets
        OR ("windowKey" = 'plan' AND ("rawJson"->>'label') IS DISTINCT FROM prev_label)
        OR ("provider" = 'grok-build' AND "windowKey" = 'credits_pool' AND ("rawJson"->'products')::text IS DISTINCT FROM prev_products)
     ORDER BY "provider", "accountKey", "windowKey", "capturedAt" ASC
@@ -339,21 +342,30 @@ export async function computeSubscriptionEquivalentMonthly(
       deviceIds: null
     };
 
-    // Pre-pass without prior DB lookup to identify any earliest windowStartMs earlier than in-memory snapshots.
-    const preCandidates = buildProviderCandidates(
-      state,
+    const candidateWindowKeys =
+      provider === "antigravity"
+        ? [
+            ...getAntigravityWindowOrderForPool(
+              allProviderPoints.filter((p) => p.accountKey === primaryAccountKey),
+              "gemini",
+              nowMs
+            ),
+            ...getAntigravityWindowOrderForPool(
+              allProviderPoints.filter((p) => p.accountKey === primaryAccountKey),
+              "thirdParty",
+              nowMs
+            )
+          ]
+        : [...(spec.preferredWindowOrder ?? [])];
+
+    const earliestNeededStartMs = findEarliestPriorCheckWindowStartMs({
+      pointsByWindow: primaryPointsByWindow,
+      candidateWindowKeys,
       lookbackStartMs,
+      planCutoffMs: state.planCutoffMs,
       nowMs,
-      (windowStartMs) => minObservedCapturedAtMs <= windowStartMs
-    );
-    let earliestNeededStartMs: number | null = null;
-    for (const cand of preCandidates) {
-      if (cand.earliestWindowStartMs != null && cand.earliestWindowStartMs < minObservedCapturedAtMs) {
-        if (earliestNeededStartMs === null || cand.earliestWindowStartMs < earliestNeededStartMs) {
-          earliestNeededStartMs = cand.earliestWindowStartMs;
-        }
-      }
-    }
+      minObservedCapturedAtMs
+    });
     if (earliestNeededStartMs != null) {
       priorChecks.push({
         provider,

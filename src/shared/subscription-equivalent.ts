@@ -325,33 +325,22 @@ export function selectPrimaryAccountKey(points: QuotaHistoryPoint[], nowMs: numb
   return bestKey;
 }
 
-function buildSegmentsForSingleWindow(options: {
-  provider: QuotaProviderId;
-  poolKey: EquivalentPoolKey;
-  source: string;
-  accountKey: string;
-  windowKey: string;
+function parseAndGroupCycles(options: {
   points: QuotaHistoryPoint[];
   lookbackStartMs: number;
   planCutoffMs: number | null;
   nowMs: number;
   grokProductKey: string | null;
-  hasPriorBeforeWindowStart?: (windowStartMs: number) => boolean;
-}): WindowSelectionCandidate {
-  const {
-    provider,
-    poolKey,
-    source,
-    accountKey,
-    windowKey,
-    points,
-    lookbackStartMs,
-    planCutoffMs,
-    nowMs,
-    grokProductKey,
-    hasPriorBeforeWindowStart
-  } = options;
-
+}): {
+  sawMissingDuration: boolean;
+  cycles: Array<{
+    cycle: ParsedPoint[];
+    windowSeconds: number;
+    resetsAtMs: number;
+    windowStartMs: number;
+  }>;
+} {
+  const { points, lookbackStartMs, planCutoffMs, nowMs, grokProductKey } = options;
   let sawMissingDuration = false;
   const parsed: ParsedPoint[] = [];
 
@@ -383,6 +372,139 @@ function buildSegmentsForSingleWindow(options: {
   }
 
   if (parsed.length === 0) {
+    return { sawMissingDuration, cycles: [] };
+  }
+
+  parsed.sort((a, b) =>
+    a.capturedAtMs !== b.capturedAtMs ? a.capturedAtMs - b.capturedAtMs : a.rawUtilization - b.rawUtilization
+  );
+
+  const rawCycles: ParsedPoint[][] = [];
+  for (const point of parsed) {
+    const currentCycle = rawCycles[rawCycles.length - 1];
+    if (!currentCycle) {
+      rawCycles.push([point]);
+      continue;
+    }
+    const anchor = currentCycle[0];
+    const sameReset = Math.abs(point.resetsAtMs - anchor.resetsAtMs) <= CYCLE_RESET_TOLERANCE_MS;
+    const sameDuration = point.windowSeconds === anchor.windowSeconds;
+    if (sameReset && sameDuration) {
+      currentCycle.push(point);
+    } else {
+      rawCycles.push([point]);
+    }
+  }
+
+  const cycles: Array<{
+    cycle: ParsedPoint[];
+    windowSeconds: number;
+    resetsAtMs: number;
+    windowStartMs: number;
+  }> = [];
+
+  for (const rawCycle of rawCycles) {
+    // Cap cycle at first saturation (>= 99.9%) so post-cap overage never leaks into subscription quota.
+    const satIdx = rawCycle.findIndex((p) => p.rawUtilization >= SATURATION_UTILIZATION);
+    const cycle = satIdx >= 0 ? rawCycle.slice(0, satIdx + 1) : rawCycle;
+    const windowSeconds = cycle[0].windowSeconds;
+    const resetsAtMs = cycle[cycle.length - 1].resetsAtMs;
+    const windowStartMs = resetsAtMs - windowSeconds * 1000;
+    const cycleEndMs = Math.min(cycle[cycle.length - 1].capturedAtMs, resetsAtMs);
+
+    if (cycleEndMs < lookbackStartMs) continue;
+    if (planCutoffMs != null && cycleEndMs < planCutoffMs) continue;
+
+    cycles.push({ cycle, windowSeconds, resetsAtMs, windowStartMs });
+  }
+
+  return { sawMissingDuration, cycles };
+}
+
+export function findEarliestPriorCheckWindowStartMs(options: {
+  pointsByWindow: Map<string, QuotaHistoryPoint[]>;
+  candidateWindowKeys: string[];
+  lookbackStartMs: number;
+  planCutoffMs: number | null;
+  nowMs: number;
+  minObservedCapturedAtMs: number;
+}): number | null {
+  const {
+    pointsByWindow,
+    candidateWindowKeys,
+    lookbackStartMs,
+    planCutoffMs,
+    nowMs,
+    minObservedCapturedAtMs
+  } = options;
+
+  let earliestNeededMs: number | null = null;
+
+  for (const windowKey of candidateWindowKeys) {
+    const pts = pointsByWindow.get(windowKey) ?? [];
+    if (pts.length === 0) continue;
+
+    const { cycles } = parseAndGroupCycles({
+      points: pts,
+      lookbackStartMs,
+      planCutoffMs,
+      nowMs,
+      grokProductKey: null
+    });
+
+    for (const { cycle, windowStartMs } of cycles) {
+      const firstSnap = cycle[0];
+      if (
+        firstSnap.rawUtilization > ZERO_ANCHOR_UTILIZATION_EPSILON &&
+        (planCutoffMs == null || windowStartMs >= planCutoffMs) &&
+        windowStartMs < minObservedCapturedAtMs
+      ) {
+        if (earliestNeededMs === null || windowStartMs < earliestNeededMs) {
+          earliestNeededMs = windowStartMs;
+        }
+      }
+    }
+  }
+
+  return earliestNeededMs;
+}
+
+function buildSegmentsForSingleWindow(options: {
+  provider: QuotaProviderId;
+  poolKey: EquivalentPoolKey;
+  source: string;
+  accountKey: string;
+  windowKey: string;
+  points: QuotaHistoryPoint[];
+  lookbackStartMs: number;
+  planCutoffMs: number | null;
+  nowMs: number;
+  grokProductKey: string | null;
+  hasPriorBeforeWindowStart?: (windowStartMs: number) => boolean;
+}): WindowSelectionCandidate {
+  const {
+    provider,
+    poolKey,
+    source,
+    accountKey,
+    windowKey,
+    points,
+    lookbackStartMs,
+    planCutoffMs,
+    nowMs,
+    grokProductKey,
+    hasPriorBeforeWindowStart
+  } = options;
+
+  const { sawMissingDuration, cycles } = parseAndGroupCycles({
+    points,
+    lookbackStartMs,
+    planCutoffMs,
+    nowMs,
+    grokProductKey
+  });
+
+  if (cycles.length === 0) {
     return {
       poolKey,
       windowKey,
@@ -394,42 +516,17 @@ function buildSegmentsForSingleWindow(options: {
     };
   }
 
-  parsed.sort((a, b) => (a.capturedAtMs !== b.capturedAtMs ? a.capturedAtMs - b.capturedAtMs : a.rawUtilization - b.rawUtilization));
-
-  // Group chronologically into reset cycles.
-  const cycles: ParsedPoint[][] = [];
-  for (const point of parsed) {
-    const currentCycle = cycles[cycles.length - 1];
-    if (!currentCycle) {
-      cycles.push([point]);
-      continue;
-    }
-    const anchor = currentCycle[0];
-    const sameReset = Math.abs(point.resetsAtMs - anchor.resetsAtMs) <= CYCLE_RESET_TOLERANCE_MS;
-    const sameDuration = point.windowSeconds === anchor.windowSeconds;
-    if (sameReset && sameDuration) {
-      currentCycle.push(point);
-    } else {
-      cycles.push([point]);
-    }
-  }
-
   const intervals: Array<CandidateQuotaInterval & { cycleKey: string }> = [];
   let maxWindowSeconds = 0;
   let earliestWindowStartMs: number | null = null;
 
   for (let cycleIdx = 0; cycleIdx < cycles.length; cycleIdx += 1) {
-    const rawCycle = cycles[cycleIdx];
-    // Cap cycle at first saturation (>= 99.9%) so post-cap overage never leaks into subscription quota.
-    const satIdx = rawCycle.findIndex((p) => p.rawUtilization >= SATURATION_UTILIZATION);
-    const cycle = satIdx >= 0 ? rawCycle.slice(0, satIdx + 1) : rawCycle;
-    const cycleWindowSeconds = cycle[0].windowSeconds;
-    const cycleResetsAtMs = cycle[cycle.length - 1].resetsAtMs;
-    const windowStartMs = cycleResetsAtMs - cycleWindowSeconds * 1000;
-    const cycleEndMs = Math.min(cycle[cycle.length - 1].capturedAtMs, cycleResetsAtMs);
-
-    if (cycleEndMs < lookbackStartMs) continue;
-    if (planCutoffMs != null && cycleEndMs < planCutoffMs) continue;
+    const {
+      cycle,
+      windowSeconds: cycleWindowSeconds,
+      resetsAtMs: cycleResetsAtMs,
+      windowStartMs
+    } = cycles[cycleIdx];
 
     maxWindowSeconds = Math.max(maxWindowSeconds, cycleWindowSeconds);
     if (earliestWindowStartMs === null || windowStartMs < earliestWindowStartMs) {
