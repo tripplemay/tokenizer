@@ -1,36 +1,27 @@
 {
-  "status": "done",
-  "user_goal": "Batch 2b 订阅配额扩展与加固（BL-QUOTA-PROVIDERS）：基于 PROBE 结论实现 Kimi Code 配额采集、等效月用量估值与首页展示（剔除 NO-GO 的 Claude），协同统一 agentFetch、加固 Codex 空载荷防护与 /api/quota/snapshots/batch 运行时校验（F-36/F-38）。",
+  "status": "building",
+  "user_goal": "实现签名 mode intent 投递可靠性（BL-MODE-INTENT-DELIVERY，对齐框架 v1.10.1 console-mode.md §3.5）：head_mismatch 快进重求值与有界可重试竞态 + 本机 state.json 跨轮持久留痕与 --intents 查询 + 服务端 failed 终态复用闸门邮件通道恰一次 fail-open 通知。",
   "total_features": 5,
-  "completed_features": 5,
+  "completed_features": 0,
   "fix_rounds": 0,
-  "current_sprint": "BL-QUOTA-PROVIDERS",
+  "current_sprint": "BL-MODE-INTENT-DELIVERY",
   "dashboard_url": null,
-  "last_updated": "2026-12-08T10:50:25Z",
+  "last_updated": "2026-12-08T11:20:00Z",
   "reference_docs": [
-    "docs/specs/BL-QUOTA-PROVIDERS-spec.md",
-    "docs/test-reports/BL-QUOTA-PROVIDERS-PROBE-report-2026-12-08.md",
-    "docs/specs/BL-SUBSCRIPTION-EQUIV-MONTHLY-spec.md"
+    "docs/specs/BL-MODE-INTENT-DELIVERY-spec.md",
+    "framework/harness/console-mode.md"
   ],
   "docs": {
-    "spec": "docs/specs/BL-QUOTA-PROVIDERS-spec.md",
+    "spec": "docs/specs/BL-MODE-INTENT-DELIVERY-spec.md",
     "test_cases": null,
-    "signoff": "docs/test-reports/BL-QUOTA-PROVIDERS-signoff-2026-12-08.md",
+    "signoff": null,
     "framework_reviewed": false
   },
   "role_assignments": null,
-  "evaluator_feedback": {
-    "summary": "F001–F005 全部 PASS（fix_rounds=0）：源码审计确认零迁移、零 AGENT_FEATURE_VERSION 改动、零 framework/quota.ts/app/page.tsx 改动及 kimi-code 严格只读零刷新零 Keychain；新增 shallow-clone 安全探针 tests/evaluator/bl-quota-providers.test.ts（17/17 passed），全量 L1（lint 0/0、verify 0 errors、vitest 154 passed | 75 skipped / 1830 passed | 221 skipped、next build exit 0）全部通过；[L2] 活跃 Kimi 会话 live GET /usages HTTP 200 烟测与生产界面走查已按清单登记 Soft-watch S1 待用户执行。",
-    "pass_count": 5,
-    "partial_count": 0,
-    "fail_count": 0,
-    "issues": []
-  },
-  "generator_handoff": "已完成 F001–F004（提交 a2a3554..HEAD，基线 afbe7de）：(1) F001（afd20cb）：新增 src/quota/kimi-code.ts 并接入 registry.ts（只读零刷新、900s 过期静默跳过不报错、config.toml/region/KIMI_CODE_HOME/KIMI_CODE_BASE_URL、oauth.key 路径穿越防护、非 PII JWT accountKey、4 窗口与 boosterWallet、全路径脱敏），codex-chatgpt.ts / grok-build.ts / cursor.ts 统一切换默认 agentFetch 且 codex 补齐 {} invalid_payload 与 300 字符脱敏，tests/quota/ 7 files 43 passed；(2) F002（ded1d8b）：新增 src/shared/quota-batch.ts 并加固 POST /api/quota/snapshots/batch（<=100 条、字符串长度/控制字符、utilization∈[0,1]、非负安全整数、有效 resetsAt、rawJson<=16KiB，400 不写库），tests/server/quota-snapshots-batch-route.test.ts 等 3 files 31 passed；(3) F003（e586e82）：quota-presentation.ts、shared/subscription-equivalent.ts 与 server/subscription-equivalent.ts（isQuotaProviderId + Query 1 SQL WHERE）接入 'kimi-code'（source:'kimicode'，limit_month_code 优先），4 files 105 passed；(4) F004：messages/{zh-CN,en}.json 新增 subscription.summary.providers['kimi-code']、subscription.kimi.* 与通用化 subscription.empty.*，app/_components/subscription-card.tsx 新增 KimiSubscriptionCard / KimiAccountSnapshot（四窗口、fresh/stale booster_wallet、EquivalentMonthlyCallout、多账号 details），更新 subscription-card.test.ts 与 subscription-equivalent-ui.test.ts；全量 L1：npm run lint 0/0，npm run verify 0 errors，env -u BACKEND_REVIEW_DB_URL -u EVAL_PERF_INDEX_DB_URL npm test 153 passed | 75 skipped (228) / 1813 passed | 221 skipped (2034)，env -u AUTH_SECRET npm run build PASS；prisma/、framework/、agent-feature-version.ts、src/server/quota.ts 与 app/page.tsx 零改动。",
+  "evaluator_feedback": null,
+  "generator_handoff": null,
   "session_notes": {
-    "planning": "【BL-QUOTA-PROVIDERS planning->building，2026-12-08，0/5】§0a 无新增 user_report；§0b 按 PROBE 结论从 backlog.json 取出 BL-QUOTA-PROVIDERS（剩 11 条），剔除 NO-GO 的 Claude，收敛做 Kimi Code + F-36/F-38 零迁移协同项；§0c 实查 harness.json.project.mode_defaults 为 null（consumed_count=2）且 resolve-active-mode-role.sh --role planner 返回 {}，按本机默认快车道执行。BASE_SHA=afbe7de91218f6a3cb8b81ac73c51cd5224b938d。用户已明确回复「确认」锁盘进 building。",
-    "building": "【BL-QUOTA-PROVIDERS building->verifying，2026-12-08，4/5】F001–F004 全部完成，全量 L1（lint 0/0、verify 0 err、vitest 153/153 非跳过文件 1813 tests 全绿、next build PASS）通过，移交独立隔离 Evaluator 执行 F005 验收。",
-    "verifying": "【BL-QUOTA-PROVIDERS verifying->done，2026-12-08，5/5，fix_rounds=0】独立隔离 Evaluator 完成 afbe7de..HEAD 源码逐文件审计，新增 shallow-clone 安全对抗探针 tests/evaluator/bl-quota-providers.test.ts（17/17 passed），复验全量 L1（lint 0/0、verify 0 errors、vitest 154 passed | 75 skipped / 1830 passed | 221 skipped、next build exit 0）全部通过。F001–F005 全 PASS，产出 verdict JSON 与 signoff 报告并收口 done（未 git push；[L2] 活跃 Kimi 会话 live GET /usages HTTP 200 烟测与生产界面走查记入 Soft-watch S1）。"
+    "planning": "【BL-MODE-INTENT-DELIVERY planning->building，2026-12-08，0/5】§0a docs/test-reports/user_report/ 为空；§0b 从 backlog.json 取出 BL-MODE-INTENT-DELIVERY（剩余 10 条）；§0c harness.json.project.mode_defaults 为 null 且 resolve-active-mode-role.sh --role planner 返回 {}，按本机默认快车道执行。BASE_SHA=4ec26a3fadd75fd874afb57c36f08a03ac60813f。用户明确回复「确认」锁盘进 building。"
   },
   "features": [],
   "pending_gate": null,

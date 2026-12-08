@@ -1,46 +1,46 @@
 {
-  "batch": "BL-QUOTA-PROVIDERS",
-  "spec": "docs/specs/BL-QUOTA-PROVIDERS-spec.md",
+  "batch": "BL-MODE-INTENT-DELIVERY",
+  "spec": "docs/specs/BL-MODE-INTENT-DELIVERY-spec.md",
   "features": [
     {
       "id": "F001",
-      "title": "新增 Kimi Code 配额 Provider（严格只读零刷新）、统一 agentFetch 与 Codex 健壮性加固",
+      "title": "head_mismatch 临界区快进重求值、瞬态 retry 变体与 consumed_mode_intents 台账防重放",
       "priority": "high",
       "executor": "generator",
-      "status": "completed",
-      "acceptance": "新增 src/quota/kimi-code.ts 并注册到 registry.ts（支持 KIMI_CODE_HOME/KIMI_CODE_BASE_URL/config.toml/region、oauth.key 路径穿越防护、非 PII JWT accountKey、expires_at 过期静默跳过不报错、4 窗口与 boosterWallet 映射、零 refresh_token 调用、全路径 token 脱敏）；codex-chatgpt.ts / grok-build.ts / cursor.ts / kimi-code.ts 默认切换 agentFetch，codex-chatgpt.ts 补空载荷 invalid_payload 防护与 300 字符错误脱敏；tests/quota/ 全部通过且 npm run verify 0 错误。"
+      "status": "pending",
+      "acceptance": "src/cli/harness-mode-intents.ts 在 withFileLock 内优先校验 consumed_mode_intents 台账与 progress.mode_intent（命中返回终态 failed/intent_already_consumed）；当 HEAD != expected_head_sha 时检测线性快进且 harness.json 未变更则同轮直接暂存提交，否则对分叉/冲突/harness_dirty/head_unavailable/git_status_failed/stage_lock_failed 返回非终态 status='retry'；intent 自身失效与写盘失败仍为终态 failed；tests/cli/harness-mode-intents.test.ts 全过且 npm run verify 0 错误。"
     },
     {
       "id": "F002",
-      "title": "/api/quota/snapshots/batch 运行时 schema 校验与边界加固（F-38）",
+      "title": "5 轮 / 15 分钟有界重试宽限、state.json 跨轮持久留痕与 tokenizer harness --intents",
       "priority": "high",
       "executor": "generator",
-      "status": "completed",
-      "acceptance": "新增 src/shared/quota-batch.ts 并接入 app/api/quota/snapshots/batch/route.ts，校验 snapshots 数量<=100、字符串长度与无控制字符、utilization ∈ [0,1]、usedRaw/limitRaw 非负安全整数、resetsAt 有效日期及 rawJson 序列化体积 <=16 KiB；畸形输入返回 400 且不写库，合法请求与缓存失效语义不变；tests/server/quota-snapshots-batch-route.test.ts 与缓存测试全绿。"
+      "status": "pending",
+      "acceptance": "新增 src/cli/harness-mode-intent-trace.ts 并接入 config.ts/harness.ts/harness-command.ts/index.ts；实现 5 轮或 15 分钟双封顶重试宽限，宽限内 emit retryable=true 且不发 failed ACK，超限升级终态 failed ACK（网络失败保留已耗尽计数不重置）；被拒/重试 intent 持久化写入 state.modeIntentDelivery.failures（上限 50 条，脱敏无路径/密钥/签名，不影响 state.harness 7 键快照且清洁轮不擦除）；支持 tokenizer harness --intents [--json] 零网络只读输出；tests/cli/harness.test.ts 与 harness-command.test.ts 全绿。"
     },
     {
       "id": "F003",
-      "title": "共享配额呈现与订阅等效月用量估值接入 kimi-code",
-      "priority": "medium",
+      "title": "HarnessModeIntent.notifiedAt 增量迁移并复用闸门 Resend 通道实现失败终态通知",
+      "priority": "high",
       "executor": "generator",
-      "status": "completed",
-      "acceptance": "src/shared/quota-presentation.ts 扩展 QuotaProviderId 含 'kimi-code' 并排除 booster_wallet 参与百分比瓶颈汇总；src/shared/subscription-equivalent.ts 与 src/server/subscription-equivalent.ts 接入 'kimi-code'（绑定 source:'kimicode'、优先序 limit_month_code > limit_month_total > limit_7d > limit_5h）；src/server/quota.ts 与 app/page.tsx 零修改；相关共享与服务端测试全绿。"
+      "status": "pending",
+      "acceptance": "prisma/schema.prisma 的 HarnessModeIntent 新增可空列 notifiedAt DateTime? 及对应纯增量 SQL 迁移（ALTER TABLE ADD COLUMN），prisma validate/generate 通过；src/server/harness-gate-notify.ts 抽出共用 Resend 发送并导出 renderFailedModeIntentEmail 与 notifyFailedModeIntent（原子 notifiedAt claim 恰一次 + 仅在已 claim 发送失败时复位 null + 8s 超时 + fail-open 永不 throw）；tests/server/harness-gate-notify.test.ts 全绿。"
     },
     {
       "id": "F004",
-      "title": "首页 SubscriptionCard 新增 Kimi 卡片与双语 i18n 并完成全量 L1 移交",
-      "priority": "medium",
+      "title": "POST /api/harness/mode-intents/relay 接入 failed 终态通知并完成全量 L1 验证",
+      "priority": "high",
       "executor": "generator",
-      "status": "completed",
-      "acceptance": "messages/zh-CN.json 与 messages/en.json 对称新增 subscription.summary.providers['kimi-code']、subscription.kimi.* 与通用化 subscription.empty.*；app/_components/subscription-card.tsx 接入顶部汇总条、KimiSubscriptionCard（四窗口、可选 booster_wallet、EquivalentMonthlyCallout、多账号折叠与页脚）；tests/shared/subscription-card.test.ts 等更新全绿；npm run lint（0/0）、npm run verify、env -u BACKEND_REVIEW_DB_URL -u EVAL_PERF_INDEX_DB_URL npm test 与 env -u AUTH_SECRET npm run build 全过并置 verifying。"
+      "status": "pending",
+      "acceptance": "app/api/harness/mode-intents/relay/route.ts 在 POST 返回 200 且 ack.status==='failed' 时于事务外调用 notifyFailedModeIntent（staged/applied/4xx 不触发）；tests/server/harness-mode-intents-relay-route.test.ts 覆盖全绿；npm run lint（0/0）、npm run verify、env -u BACKEND_REVIEW_DB_URL -u EVAL_PERF_INDEX_DB_URL npm test 与 env -u AUTH_SECRET npm run build 全过并置 verifying。"
     },
     {
       "id": "F005",
-      "title": "独立隔离 Evaluator 审计、对抗探针与 L1 复验",
+      "title": "独立隔离 Evaluator 审计、浅克隆安全对抗探针与 L1 复验",
       "priority": "high",
       "executor": "evaluator",
-      "status": "completed",
-      "acceptance": "独立隔离上下文 Evaluator 审计 afbe7de..HEAD 全部改动（确认零迁移/零 fv 变动/零 refresh_token/零 Keychain 调用）；新增 shallow-clone 安全的 tests/evaluator/bl-quota-providers.test.ts 并全过；全量 L1 复验通过；产出合法 verdict JSON 与 signoff 报告并收口 status=done。"
+      "status": "pending",
+      "acceptance": "独立隔离上下文 Evaluator 审计 4ec26a3..HEAD 全部改动（确认零 framework/ 改动、零 AGENT_FEATURE_VERSION 改动、纯增量 migration、state.harness 7 键兼容与零密钥/路径泄漏）；新增 shallow-clone 安全的 tests/evaluator/bl-mode-intent-delivery.test.ts 并全过；全量 L1 复验通过；产出合法 verdict JSON 与 signoff 报告并收口 status=done。"
     }
   ]
 }
