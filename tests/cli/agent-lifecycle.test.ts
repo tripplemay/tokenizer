@@ -4,6 +4,7 @@ import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { acquireAgentLock } from "@/cli/agent-lock";
+import { runAgent } from "@/cli/agent";
 
 let dir: string;
 const processes: ChildProcess[] = [];
@@ -66,8 +67,7 @@ describe("agent command parsing", () => {
       sources: { claude: true, codex: true, opencode: true, aider: true, kimicode: true }
     }));
 
-    const tsx = join(process.cwd(), "node_modules", "tsx", "dist", "cli.mjs");
-    const result = spawnSync(process.execPath, [tsx, "src/cli/index.ts", "agent", "status"], {
+    const result = spawnSync(process.execPath, ["--import", "tsx", "src/cli/index.ts", "agent", "status"], {
       cwd: process.cwd(),
       env: { ...process.env, HOME: home, USERPROFILE: home },
       encoding: "utf8",
@@ -115,6 +115,27 @@ describe("agent single-instance lock", () => {
     expect(readFileSync(path, "utf8")).toBe(successor);
   });
 
+  it("does not leak signal listeners or touch existing lock when acquireAgentLock fails", async () => {
+    const busyLockPath = join(dir, "busy.lock");
+    const owner = acquireAgentLock({ path: busyLockPath });
+    const lockBefore = readFileSync(busyLockPath, "utf8");
+    const signals = ["SIGINT", "SIGTERM", "SIGBREAK", "SIGHUP"] as const;
+    const beforeCounts = Object.fromEntries(signals.map((sig) => [sig, process.listenerCount(sig)]));
+
+    try {
+      await expect(
+        runAgent({ heartbeatSeconds: 3600, syncMinutes: 3600, lockPath: busyLockPath })
+      ).rejects.toThrow(/already running/i);
+
+      expect(readFileSync(busyLockPath, "utf8")).toBe(lockBefore);
+      for (const sig of signals) {
+        expect(process.listenerCount(sig)).toBe(beforeCounts[sig]);
+      }
+    } finally {
+      owner.release();
+    }
+  });
+
   it.skipIf(process.platform === "win32")("releases the lock when the running agent receives SIGTERM", async () => {
     const home = join(dir, "agent-home");
     const tokenizerDir = join(home, ".tokenizer");
@@ -125,8 +146,10 @@ describe("agent single-instance lock", () => {
       sources: { claude: false, codex: false, opencode: false, aider: false, kimicode: false }
     }));
 
-    const tsx = join(process.cwd(), "node_modules", "tsx", "dist", "cli.mjs");
-    const agent = spawn(process.execPath, [tsx, "src/cli/index.ts", "agent", "--heartbeat-seconds", "3600", "--sync-minutes", "3600"], {
+    // Launch with `node --import tsx` (matching bin/tokenizer) rather than the
+    // `tsx` CLI wrapper, whose relaySignalToChild waits only 30ms before
+    // sending SIGKILL and stranding agent.lock on loaded CI runners.
+    const agent = spawn(process.execPath, ["--import", "tsx", "src/cli/index.ts", "agent", "--heartbeat-seconds", "3600", "--sync-minutes", "3600"], {
       cwd: process.cwd(),
       env: { ...process.env, HOME: home, USERPROFILE: home },
       stdio: "ignore"
@@ -135,10 +158,8 @@ describe("agent single-instance lock", () => {
 
     const lockPath = join(tokenizerDir, "agent.lock");
     const statePath = join(tokenizerDir, "state.json");
-    // The lock file appears a few instructions before the SIGTERM handler is
-    // installed; the "running" state write happens after it. Waiting for the
-    // latter keeps a heavily loaded scheduler from delivering SIGTERM into
-    // the default-disposition window, where a stale lock is expected.
+    // Signal handlers are installed before acquireAgentLock(), and state.json
+    // is updated to "running" once the agent loop initializes.
     await waitFor(() => {
       if (!existsSync(lockPath) || !existsSync(statePath)) return false;
       try {
@@ -147,9 +168,13 @@ describe("agent single-instance lock", () => {
         return false;
       }
     }, "agent did not reach running state", 10_000);
+
+    expect(JSON.parse(readFileSync(lockPath, "utf8")).pid).toBe(agent.pid);
     agent.kill("SIGTERM");
-    await waitForExit(agent);
+    const exit = await waitForExit(agent);
+    expect(exit).toEqual({ code: 0, signal: null });
     expect(existsSync(lockPath)).toBe(false);
+    expect(JSON.parse(readFileSync(statePath, "utf8"))?.agent?.status).toBe("stopped");
   });
 });
 

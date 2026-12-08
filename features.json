@@ -7,7 +7,7 @@
       "title": "根治 agent-lifecycle SIGTERM 锁释放 CI Flake（BL-CI-SIGTERM-FLAKE）",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "src/cli/agent.ts 的 runAgent 在获取 agentLock 前完成 SIGINT/SIGTERM/SIGBREAK/SIGHUP 信号处理器安装，且未持锁终止时不覆写 state.json、acquireAgentLock 抛错时不泄漏信号监听器；tests/cli/agent-lifecycle.test.ts 两处 CLI 子进程调用均改为 node --import tsx src/cli/index.ts（消除 tsx CLI 30ms SIGKILL 强杀窗口），严格断言 lock.pid===agent.pid、退出 {code:0, signal:null}、agent.lock 删除且 state.agent.status==='stopped'，并补充锁冲突不泄漏监听器单测；连续 10 轮跑 tests/cli/agent-lifecycle.test.ts 全部 10/10 PASS。"
     },
     {

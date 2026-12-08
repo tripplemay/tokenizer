@@ -15,7 +15,7 @@ import { readCursor, writeCursor } from "./cursor";
 import { runQuotaRefresh } from "@/quota/run";
 import { runHarnessSync, type HarnessSyncResult } from "./harness";
 import { HARNESS_BASE_MS, initialHarnessBackoff, nextHarnessBackoff } from "./harness-backoff";
-import { acquireAgentLock } from "./agent-lock";
+import { acquireAgentLock, type AgentLock } from "./agent-lock";
 
 const logPath = join(homedir(), ".tokenizer", "logs", "agent.log");
 
@@ -159,8 +159,8 @@ export async function runHeartbeat() {
   }
 }
 
-export async function runAgent(options: { heartbeatSeconds: number; syncMinutes: number }) {
-  const agentLock = acquireAgentLock();
+export async function runAgent(options: { heartbeatSeconds: number; syncMinutes: number; lockPath?: string }) {
+  let agentLock: AgentLock | null = null;
   let syncing = false;
   let stopped = false;
   let shutdownStarted = false;
@@ -170,16 +170,22 @@ export async function runAgent(options: { heartbeatSeconds: number; syncMinutes:
     shutdownStarted = true;
     stopped = true;
     try {
-      updateState({ agent: { status: "stopped", pid: process.pid, stoppedAt: new Date().toISOString() } });
-      log("agent stopped");
+      // Only update agent state if this process acquired the lock, so a signal
+      // during startup never clobbers another live daemon's state record.
+      if (agentLock) {
+        updateState({ agent: { status: "stopped", pid: process.pid, stoppedAt: new Date().toISOString() } });
+        log("agent stopped");
+      }
     } finally {
       // process.exit bypasses async/finally cleanup, so release before using
       // it. A hard kill still leaves a PID record that the next start safely
       // recognizes as stale.
-      agentLock.release();
+      agentLock?.release();
       process.exit(0);
     }
   };
+  // Install lifecycle signal handlers before acquiring the lock so there is
+  // never a window where agent.lock exists on disk under default termination.
   process.on("SIGINT", shutdown);
   process.on("SIGTERM", shutdown);
   // Windows never delivers SIGTERM — Node emits SIGBREAK for Ctrl+Break and
@@ -192,6 +198,11 @@ export async function runAgent(options: { heartbeatSeconds: number; syncMinutes:
   process.on("SIGHUP", shutdown);
 
   try {
+    agentLock = acquireAgentLock(options.lockPath ? { path: options.lockPath } : undefined);
+    if (stopped) {
+      agentLock.release();
+      return;
+    }
     const config = readConfig();
     updateState({ agent: { status: "running", pid: process.pid, startedAt: new Date().toISOString() } });
     log(`agent started pid=${process.pid}`);
@@ -288,6 +299,6 @@ export async function runAgent(options: { heartbeatSeconds: number; syncMinutes:
     process.off("SIGTERM", shutdown);
     process.off("SIGBREAK", shutdown);
     process.off("SIGHUP", shutdown);
-    agentLock.release();
+    agentLock?.release();
   }
 }
