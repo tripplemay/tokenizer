@@ -39,7 +39,7 @@
       "title": "独立隔离 Evaluator 审计、对抗探针与 L1 复验",
       "priority": "high",
       "executor": "evaluator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "独立隔离上下文 Evaluator 审计 afbe7de..HEAD 全部改动（确认零迁移/零 fv 变动/零 refresh_token/零 Keychain 调用）；新增 shallow-clone 安全的 tests/evaluator/bl-quota-providers.test.ts 并全过；全量 L1 复验通过；产出合法 verdict JSON 与 signoff 报告并收口 status=done。"
     }
   ]

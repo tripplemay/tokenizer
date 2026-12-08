@@ -1,0 +1,38 @@
+{
+  "batch_id": "BL-QUOTA-PROVIDERS",
+  "fix_round": 0,
+  "created_at": "2026-12-08T10:50:25Z",
+  "waiting": null,
+  "verdicts": [
+    {
+      "feature_id": "F001",
+      "result": "PASS",
+      "evidence": "独立源码审计 src/quota/kimi-code.ts、src/quota/registry.ts、src/quota/codex-chatgpt.ts、src/quota/grok-build.ts、src/quota/cursor.ts 确认：kimi-code.ts 严格只读（零 writeFile/unlink/mkdir/child_process/Keychain/refresh_token 调用）、oauth.key 路径穿越与字符白名单拦截、KIMI_CODE_HOME (~ 展开) 与 KIMI_CODE_BASE_URL > config.toml > region (cn=.com / global=.ai) 及 HTTPS/loopback 守卫、JWT accountKey 拒收 @ PII 与控制字符并回退 kimi-<sha256[0..12]>、expiresAtMs<=nowMs 静默跳过不发网且不返回 error、4 窗口与 boosterWallet 映射及全路径 token 脱敏（HTTP 错误截断 300 字符）；codex-chatgpt.ts、grok-build.ts、cursor.ts、kimi-code.ts 默认切至 agentFetch，codex-chatgpt.ts 补齐 {} invalid_payload、300 字符脱敏及错误路径保留 tokens.accountId；实测 tests/quota/ 7 files 43/43 passed 与 tests/evaluator/bl-quota-providers.test.ts §0–§1 10/10 passed，npm run verify 0 errors。",
+      "steps_to_reproduce": "npx vitest run tests/quota/ tests/evaluator/bl-quota-providers.test.ts && npm run verify"
+    },
+    {
+      "feature_id": "F002",
+      "result": "PASS",
+      "evidence": "独立源码审计 src/shared/quota-batch.ts 与 app/api/quota/snapshots/batch/route.ts 确认：在写库前严格校验 snapshots<=100、device.id/provider(1..64)/accountKey(1..128)/windowKey(1..128)/unit(<=32) 长度与无控制字符、utilization∈[0,1] 有限数、usedRaw/limitRaw 非负安全整数、resetsAt 有效日期及 rawJson<=16384 字节，非法负载统一返回 400 且不触发 prisma.quotaSnapshot.createMany 或 invalidateUserQuotaCache，保留 401/403/空数组 200/合法入库与缓存失效契约；实测 tests/server/quota-snapshots-batch-route.test.ts 15/15 passed 与 tests/evaluator/bl-quota-providers.test.ts §2 2/2 passed。",
+      "steps_to_reproduce": "npx vitest run tests/server/quota-snapshots-batch-route.test.ts tests/evaluator/bl-quota-providers.test.ts"
+    },
+    {
+      "feature_id": "F003",
+      "result": "PASS",
+      "evidence": "独立源码审计 src/shared/quota-presentation.ts、src/shared/subscription-equivalent.ts、src/server/subscription-equivalent.ts 与 git diff afbe7de91218f6a3cb8b81ac73c51cd5224b938d..HEAD 确认：QuotaProviderId 扩展 'kimi-code'，PROVIDER_RATE_WINDOW_KEYS['kimi-code'] 仅含 4 个百分比窗口（排除 booster_wallet）；EQUIVALENT_PROVIDER_SPECS['kimi-code'] 绑定 source:'kimicode' 与优选序列 ['limit_month_code','limit_month_total','limit_7d','limit_5h']；server/subscription-equivalent.ts Query 1 SQL WHERE 与 isQuotaProviderId 同步纳入 'kimi-code' 四窗口；prisma/、src/shared/agent-feature-version.ts（9/9）、framework/、src/server/quota.ts 与 app/page.tsx 零修改；实测 tests/shared/quota-presentation.test.ts 72/72、tests/shared/subscription-equivalent.test.ts 15/15、tests/server/subscription-equivalent.test.ts 6/6 与 tests/evaluator/bl-quota-providers.test.ts §3 3/3 passed。",
+      "steps_to_reproduce": "git diff --name-only afbe7de91218f6a3cb8b81ac73c51cd5224b938d..HEAD -- prisma/ framework/ src/shared/agent-feature-version.ts src/server/quota.ts app/page.tsx && npx vitest run tests/shared/quota-presentation.test.ts tests/shared/subscription-equivalent.test.ts tests/server/subscription-equivalent.test.ts tests/evaluator/bl-quota-providers.test.ts"
+    },
+    {
+      "feature_id": "F004",
+      "result": "PASS",
+      "evidence": "独立源码审计 app/_components/subscription-card.tsx 与 messages/{en,zh-CN}.json 确认：顶部汇总胶囊接入 'kimi-code'、KimiSubscriptionCard 渲染 4 窗口进度条与可选 fresh/stale booster_wallet（含 monthlyChargeLimitEnabled 分支）、EquivalentMonthlyCallout 与多账号 <details> 折叠，无 Kimi 快照时零渲染；en/zh-CN subscription.* 叶子键与 ICU 占位符 100% 对称且 subscription.empty.title/hint 已改为通用多工具提示；实测 tests/shared/subscription-card.test.ts 48/48、tests/shared/subscription-equivalent-ui.test.ts 4/4 与 tests/evaluator/bl-quota-providers.test.ts §4 2/2 passed；全量 L1 独立复验：npm run lint 0/0、npm run verify 0 errors、env -u BACKEND_REVIEW_DB_URL -u EVAL_PERF_INDEX_DB_URL npm test 154 passed | 75 skipped (229 files) / 1830 passed | 221 skipped (2051 tests)、env -u AUTH_SECRET npm run build exit 0。",
+      "steps_to_reproduce": "npm run lint && npm run verify && env -u BACKEND_REVIEW_DB_URL -u EVAL_PERF_INDEX_DB_URL npm test && env -u AUTH_SECRET npm run build"
+    },
+    {
+      "feature_id": "F005",
+      "result": "PASS",
+      "evidence": "隔离 fresh-context Evaluator 完成 afbe7de91218f6a3cb8b81ac73c51cd5224b938d..HEAD 逐文件源码审计（确认零迁移、零 AGENT_FEATURE_VERSION bump、零 framework/src/server/quota.ts/app/page.tsx 修改、零 refresh_token/Keychain/写盘操作），新增 shallow-clone 安全的端到端与对抗探针 tests/evaluator/bl-quota-providers.test.ts（17/17 passed），独立复验全量 L1（lint 0/0、verify 0 err、vitest 154 passed | 75 skipped / 1830 passed | 221 skipped、next build exit 0）全部通过，产出合规 verdict JSON 与 signoff 报告（含 [L2] 用户活跃 Kimi 会话 live GET /usages HTTP 200 烟测待办清单）。",
+      "steps_to_reproduce": "npx vitest run tests/evaluator/bl-quota-providers.test.ts && npm run lint && npm run verify && env -u BACKEND_REVIEW_DB_URL -u EVAL_PERF_INDEX_DB_URL npm test && env -u AUTH_SECRET npm run build"
+    }
+  ]
+}
