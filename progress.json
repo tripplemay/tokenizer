@@ -1,35 +1,28 @@
 {
-  "status": "done",
-  "user_goal": "实现签名 mode intent 投递可靠性（BL-MODE-INTENT-DELIVERY，对齐框架 v1.10.1 console-mode.md §3.5）：head_mismatch 快进重求值与有界可重试竞态 + 本机 state.json 跨轮持久留痕与 --intents 查询 + 服务端 failed 终态复用闸门邮件通道恰一次 fail-open 通知。",
+  "status": "building",
+  "user_goal": "Batch 4 性能分析（BL-PERF-ANALYTICS）：基于 HarnessBatchArchive、HarnessTransition 与 getBatchCost 实现一次通过率（含 evaluator-only/superseded 隔离）、返工分布、每 feature 加权成本与阶段耗时分析，交付 /harness/analytics 成本×质量页与详情页批次历史 tab（裁剪可选协议项 F005，零迁移零协议变动）。",
   "total_features": 5,
-  "completed_features": 5,
+  "completed_features": 0,
   "fix_rounds": 0,
-  "current_sprint": "BL-MODE-INTENT-DELIVERY",
+  "current_sprint": "BL-PERF-ANALYTICS",
   "dashboard_url": null,
-  "last_updated": "2026-12-08T11:32:00Z",
+  "last_updated": "2026-12-08T11:49:00Z",
   "reference_docs": [
-    "docs/specs/BL-MODE-INTENT-DELIVERY-spec.md",
-    "framework/harness/console-mode.md"
+    "docs/specs/BL-PERF-ANALYTICS-spec.md",
+    "docs/specs/BL-COST-BATCH-V1-spec.md",
+    "docs/specs/BL-TRANSITION-LOG-spec.md"
   ],
   "docs": {
-    "spec": "docs/specs/BL-MODE-INTENT-DELIVERY-spec.md",
+    "spec": "docs/specs/BL-PERF-ANALYTICS-spec.md",
     "test_cases": null,
-    "signoff": "docs/test-reports/BL-MODE-INTENT-DELIVERY-signoff-2026-12-08.md",
+    "signoff": null,
     "framework_reviewed": false
   },
   "role_assignments": null,
-  "evaluator_feedback": {
-    "summary": "F001–F005 全部 PASS（fix_rounds=0）：独立源码审计确认 4ec26a3..08e438f 零 framework/ 改动、零 AGENT_FEATURE_VERSION（保持 9）改动、纯增量可空 SQL 迁移（HarnessModeIntent.notifiedAt）、state.harness 严格 7 键兼容及 trace/邮件零路径与凭据泄漏；新增 shallow-clone 安全探针 tests/evaluator/bl-mode-intent-delivery.test.ts（17/17 passed），全量 L1（npm run lint 0/0、npm run verify 0 errors、vitest 155 passed | 75 skipped (230) / 1865 passed | 221 skipped (2086)、env -u AUTH_SECRET npm run build 22s exit 0）全部通过。",
-    "pass_count": 5,
-    "partial_count": 0,
-    "fail_count": 0,
-    "issues": []
-  },
-  "generator_handoff": "已完成 F001–F004（基线 4ec26a3..HEAD）：(1) F001（b77e8e6）：src/cli/harness-mode-intents.ts 新增 consumed_mode_intents/progress.mode_intent 防重放守卫（intent_already_consumed 终态）、expected_head_sha..HEAD 线性快进且 harness.json 未改动时同轮直接暂存、分叉/冲突/harness_dirty/head_unavailable/git_status_failed/stage_lock_failed 返回非终态 status='retry'，tests/cli/harness-mode-intents.test.ts 23/23 通过；(2) F002（b77e8e6）：新增 src/cli/harness-mode-intent-trace.ts 并接入 config.ts/harness.ts/harness-command.ts/index.ts，实现 5 轮或 15 分钟有界重试宽限与 state.modeIntentDelivery 跨轮持久留痕（上限 50 条，清洁轮不覆盖，state.harness 保持严格 7 键），支持 tokenizer harness --intents [--json] 零网络只读查询，tests/cli/harness.test.ts 32/32、harness-command.test.ts 5/5；(3) F003（2432039）：prisma/schema.prisma HarnessModeIntent 新增可空 notifiedAt 列及纯增量迁移 20261208100000_harness_mode_intent_notified_at，src/server/harness-gate-notify.ts 抽出共用 sendResendEmail 并导出 renderFailedModeIntentEmail / notifyFailedModeIntent（原子 notifiedAt claim 恰一次 + 仅已 claim 后失败复位 null + 8s 超时 + fail-open），notify 测试 3 files 21/21；(4) F004：app/api/harness/mode-intents/relay/route.ts POST 返回 200 且 ack.status==='failed' 时于事务外调用 notifyFailedModeIntent，tests/server/harness-mode-intents-relay-route.test.ts 全绿。全量 L1：npm run lint 0/0，npm run verify 0 errors，env -u BACKEND_REVIEW_DB_URL -u EVAL_PERF_INDEX_DB_URL npm test 154 passed | 75 skipped (229) / 1848 passed | 221 skipped (2069)，env -u AUTH_SECRET npm run build exit 0；framework/ 与 AGENT_FEATURE_VERSION 零改动。",
+  "evaluator_feedback": null,
+  "generator_handoff": null,
   "session_notes": {
-    "planning": "【BL-MODE-INTENT-DELIVERY planning->building，2026-12-08，0/5】§0a docs/test-reports/user_report/ 为空；§0b 从 backlog.json 取出 BL-MODE-INTENT-DELIVERY（剩余 10 条）；§0c harness.json.project.mode_defaults 为 null 且 resolve-active-mode-role.sh --role planner 返回 {}，按本机默认快车道执行。BASE_SHA=4ec26a3fadd75fd874afb57c36f08a03ac60813f。用户明确回复「确认」锁盘进 building。",
-    "building": "【BL-MODE-INTENT-DELIVERY building->verifying，2026-12-08，4/5】F001–F004 全部完成，全量 L1（lint 0/0、verify 0 err、vitest 154 passed | 75 skipped / 1848 tests、next build exit 0）通过，移交独立隔离 Evaluator 执行 F005 验收。",
-    "verifying": "【BL-MODE-INTENT-DELIVERY verifying->done，2026-12-08，5/5，fix_rounds=0】独立隔离 Evaluator 完成 4ec26a3..08e438f 源码审计与 shallow-clone 安全对抗探针 tests/evaluator/bl-mode-intent-delivery.test.ts（17/17 passed），全量 L1 复验（lint 0/0、verify 0 errors、vitest 155 passed | 75 skipped / 1865 passed | 221 skipped、next build 22s exit 0）全部通过。F001–F005 全 PASS，产出 verdict JSON 与 signoff 报告并收口 status=done（未 git push）。"
+    "planning": "【BL-PERF-ANALYTICS planning->building，2026-12-08，0/5】§0a docs/test-reports/user_report/ 为空；§0b 从 backlog.json 取出 BL-PERF-ANALYTICS（剩余 9 条），裁剪可选协议项 F005（零迁移/零 fv 改动）；§0c harness.json.project.mode_defaults 为 null 且 resolve-active-mode-role.sh --role planner 返回 {}，按本机默认快车道执行。BASE_SHA=5e0af5a931e0bc68ffe641782857f8110cc02350。用户已回复「确认」锁盘进 building。"
   },
   "features": [],
   "pending_gate": null,

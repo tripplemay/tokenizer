@@ -30,16 +30,6 @@
     "priority": "medium"
   },
   {
-    "id": "BL-PERF-ANALYTICS",
-    "title": "agent 性能分析：/harness/analytics 成本×质量页 + 详情页历史 tab",
-    "description": "归档表 F001 已建议前移进 BL-TRANSITION-LOG，本批做聚合与呈现：一次通过率（archivedReason=done 且 fixRounds=0；evaluator-only 批次单独打标防虚增；superseded 不入分母）、返工轮数分布、每 feature 成本（注入 BL-COST-BATCH-V1 的 getBatchCost，缺席则列隐藏）；KPI 行 + 按项目分组批次历史表。可裁剪 F005：evaluator_feedback 有界摘要入 report（additive-optional，不 bump fv，服务端回滚风险已定价）；F006 口径独立审计。详细方案：batch-plans/BL-PERF-ANALYTICS.md。执行序：中期 #12。",
-    "decisions": [
-      "用户 2026-08-09 确认三阶段路线图。"
-    ],
-    "confirmed_at": "2026-08-09T04:21:08Z",
-    "priority": "medium"
-  },
-  {
     "id": "BL-GATE-EVIDENCE-UPLOAD",
     "title": "闸门 evidence 内容上传与内联查看（协议批次）",
     "description": "从 BL-GATE-INBOX 剥离：evidence 内容在机器上，需独立上传端点（report 上限 256KB 塞不下 512KB 级取证文件）+ AGENT_FEATURE_VERSION bump + docs/ 白名单与体积上限（对齐通道 A console/server.py 先例 ≤512KB）。待 GATE-INBOX 先行版验证触达价值后再排期。",

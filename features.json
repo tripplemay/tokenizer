@@ -1,46 +1,46 @@
 {
-  "batch": "BL-MODE-INTENT-DELIVERY",
-  "spec": "docs/specs/BL-MODE-INTENT-DELIVERY-spec.md",
+  "batch": "BL-PERF-ANALYTICS",
+  "spec": "docs/specs/BL-PERF-ANALYTICS-spec.md",
   "features": [
     {
       "id": "F001",
-      "title": "head_mismatch 临界区快进重求值、瞬态 retry 变体与 consumed_mode_intents 台账防重放",
+      "title": "性能聚合纯口径模块（src/shared/harness-analytics.ts）与服务端聚合层（src/server/harness-analytics.ts）",
       "priority": "high",
       "executor": "generator",
-      "status": "completed",
-      "acceptance": "src/cli/harness-mode-intents.ts 在 withFileLock 内优先校验 consumed_mode_intents 台账与 progress.mode_intent（命中返回终态 failed/intent_already_consumed）；当 HEAD != expected_head_sha 时检测线性快进且 harness.json 未变更则同轮直接暂存提交，否则对分叉/冲突/harness_dirty/head_unavailable/git_status_failed/stage_lock_failed 返回非终态 status='retry'；intent 自身失效与写盘失败仍为终态 failed；tests/cli/harness-mode-intents.test.ts 全过且 npm run verify 0 错误。"
+      "status": "pending",
+      "acceptance": "src/shared/harness-analytics.ts（无 prisma/next/react 导入）实现 isEvaluatorOnlyBatch、superseded 剔除分母、firstPassRate、avgFixRounds/maxFixRounds/四桶直方图、加权 avgCostPerFeatureUsd 与 unpriced 披露、computeClosedBatchDurationMs；src/server/harness-analytics.ts 按 userId 隔离并有界查询归档（200+1 截断）与 transitions（5000），仅对已闭合且非零宽 done 批次（上限 60）注入调用 getBatchCost（CLOSED_BATCH_NOW_MS），superseded/零宽/null 注入不误算不崩溃；tests/shared/harness-analytics.test.ts 与 tests/server/harness-analytics.test.ts 全绿。"
     },
     {
       "id": "F002",
-      "title": "5 轮 / 15 分钟有界重试宽限、state.json 跨轮持久留痕与 tokenizer harness --intents",
+      "title": "/harness/analytics 成本×质量页、/harness 入口与对称双语 i18n",
       "priority": "high",
       "executor": "generator",
-      "status": "completed",
-      "acceptance": "新增 src/cli/harness-mode-intent-trace.ts 并接入 config.ts/harness.ts/harness-command.ts/index.ts；实现 5 轮或 15 分钟双封顶重试宽限，宽限内 emit retryable=true 且不发 failed ACK，超限升级终态 failed ACK（网络失败保留已耗尽计数不重置）；被拒/重试 intent 持久化写入 state.modeIntentDelivery.failures（上限 50 条，脱敏无路径/密钥/签名，不影响 state.harness 7 键快照且清洁轮不擦除）；支持 tokenizer harness --intents [--json] 零网络只读输出；tests/cli/harness.test.ts 与 harness-command.test.ts 全绿。"
+      "status": "pending",
+      "acceptance": "新增 app/harness/analytics/page.tsx（导出 HarnessAnalyticsContent 供 SSR 单测 + force-dynamic 鉴权默认页）与 loading.tsx，app/harness/page.tsx 添加顶部 /harness/analytics 入口；messages/zh-CN.json 与 messages/en.json 对称补齐 harness.analyticsLink、harness.analytics、harness.detail.tabs.history 与 harness.detail.history；缺成本或耗时数据时自动整列隐藏；零归档优雅空态无 NaN；tests/shared/harness-analytics-page.test.ts 全绿。"
     },
     {
       "id": "F003",
-      "title": "HarnessModeIntent.notifiedAt 增量迁移并复用闸门 Resend 通道实现失败终态通知",
-      "priority": "high",
+      "title": "详情页批次历史 tab（/harness/[id]?view=history）",
+      "priority": "medium",
       "executor": "generator",
-      "status": "completed",
-      "acceptance": "prisma/schema.prisma 的 HarnessModeIntent 新增可空列 notifiedAt DateTime? 及对应纯增量 SQL 迁移（ALTER TABLE ADD COLUMN），prisma validate/generate 通过；src/server/harness-gate-notify.ts 抽出共用 Resend 发送并导出 renderFailedModeIntentEmail 与 notifyFailedModeIntent（原子 notifiedAt claim 恰一次 + 仅在已 claim 发送失败时复位 null + 8s 超时 + fail-open 永不 throw）；tests/server/harness-gate-notify.test.ts 全绿。"
+      "status": "pending",
+      "acceptance": "src/server/harness-detail.ts ownedHarnessProjectDetailQuery 增加 userId 过滤、doneAt desc/reportedAt desc、take 50 的 batchArchives select；app/harness/[id]/page.tsx 与 views.tsx 新增 history tab 与共用同一纯口径的 HistoryView（含一次通过/返工/superseded/evaluator-only 徽章、fixRounds、features、signoff/dashboard 安全链接与时区归档时间），既有 4 tab 零回归；tests/server/harness-detail.test.ts 与 tests/shared/harness-detail-history.test.ts 全绿。"
     },
     {
       "id": "F004",
-      "title": "POST /api/harness/mode-intents/relay 接入 failed 终态通知并完成全量 L1 验证",
+      "title": "全量 L1 验证与零迁移/零协议变更门禁收口",
       "priority": "high",
       "executor": "generator",
-      "status": "completed",
-      "acceptance": "app/api/harness/mode-intents/relay/route.ts 在 POST 返回 200 且 ack.status==='failed' 时于事务外调用 notifyFailedModeIntent（staged/applied/4xx 不触发）；tests/server/harness-mode-intents-relay-route.test.ts 覆盖全绿；npm run lint（0/0）、npm run verify、env -u BACKEND_REVIEW_DB_URL -u EVAL_PERF_INDEX_DB_URL npm test 与 env -u AUTH_SECRET npm run build 全过并置 verifying。"
+      "status": "pending",
+      "acceptance": "确认 5e0af5a..HEAD 对 prisma/、framework/ 与 src/shared/agent-feature-version.ts 零改动；npm run lint（0/0）、npm run verify（0 errors）、env -u BACKEND_REVIEW_DB_URL -u EVAL_PERF_INDEX_DB_URL npm test 与 env -u AUTH_SECRET npm run build（含 /harness/analytics 路由）全绿并移交 verifying。"
     },
     {
       "id": "F005",
-      "title": "独立隔离 Evaluator 审计、浅克隆安全对抗探针与 L1 复验",
+      "title": "独立隔离 Evaluator 口径审计、浅克隆安全对抗探针与 L1 复验",
       "priority": "high",
       "executor": "evaluator",
-      "status": "completed",
-      "acceptance": "独立隔离上下文 Evaluator 审计 4ec26a3..HEAD 全部改动（确认零 framework/ 改动、零 AGENT_FEATURE_VERSION 改动、纯增量 migration、state.harness 7 键兼容与零密钥/路径泄漏）；新增 shallow-clone 安全的 tests/evaluator/bl-mode-intent-delivery.test.ts 并全过；全量 L1 复验通过；产出合法 verdict JSON 与 signoff 报告并收口 status=done。"
+      "status": "pending",
+      "acceptance": "独立隔离上下文 Evaluator 审计 5e0af5a..HEAD 全部改动（零 prisma/framework/agent-feature-version 改动）；新增 shallow-clone 安全的 tests/evaluator/bl-perf-analytics.test.ts 并全过；全量 L1 复验通过；产出 verdict JSON 与 signoff 报告并收口 status=done。"
     }
   ]
 }
