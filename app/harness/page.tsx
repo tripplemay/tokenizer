@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { EvidenceList } from "./evidence-list";
 import { safeHttpUrl } from "@/shared/url";
-import { MdGavel, MdAccountTree, MdArrowForward, MdOpenInNew, MdWarning } from "react-icons/md";
+import { MdGavel, MdAccountTree, MdArrowForward, MdInsights, MdOpenInNew, MdWarning } from "react-icons/md";
 import Card from "@/components/card";
 import { prisma } from "@/server/db";
 import { requireSession } from "@/server/auth-session";
@@ -161,12 +161,21 @@ export default async function HarnessPage() {
 
       {/* ── 待批闸门 ── */}
       <section>
-        <h2 className="mb-2 flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-gray-600 dark:text-white">
-          <MdGavel className="h-5 w-5" /> {t("pendingGates")}
-          {pendingCount > 0 ? (
-            <span className="rounded-full bg-red-500 px-2 py-0.5 text-xs text-white">{pendingCount}</span>
-          ) : null}
-        </h2>
+        <div className="mb-2 flex flex-wrap items-center gap-2">
+          <h2 className="flex items-center gap-2 text-sm font-bold uppercase tracking-wide text-gray-600 dark:text-white">
+            <MdGavel className="h-5 w-5" /> {t("pendingGates")}
+            {pendingCount > 0 ? (
+              <span className="rounded-full bg-red-500 px-2 py-0.5 text-xs text-white">{pendingCount}</span>
+            ) : null}
+          </h2>
+          <Link
+            href="/harness/analytics"
+            className="ml-auto inline-flex items-center gap-1.5 rounded-lg border border-gray-200 px-2.5 py-1 text-xs font-semibold text-navy-700 hover:border-brand-500 hover:text-brand-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:border-white/10 dark:text-white"
+          >
+            <MdInsights className="h-4 w-4 text-brand-500" />
+            {t("analyticsLink")}
+          </Link>
+        </div>
 
         {gates.length === 0 ? (
           <Card extra="!p-5">

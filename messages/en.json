@@ -685,7 +685,8 @@
         "overview": "Overview",
         "modes": "Modes & CLI",
         "activity": "Activity",
-        "timeline": "Timeline"
+        "timeline": "Timeline",
+        "history": "Batch history"
       },
       "notReported": "Not reported",
       "notLinked": "Not linked",
@@ -816,6 +817,26 @@
         "unlinked": "Not linked to a usage project, so no usage can be attributed.",
         "precisionNote": "Time-window approximation: usage from the same project in the same window that is not part of this batch is also counted (over-counting direction). Under-counting paths are disclosed, not silent: unpriced models are shown as unpriced tokens, and batches with over 100 recorded transitions truncate the oldest windows. Phase boundaries are mirror observations (≤2 min lag). A completed batch stops accruing at done. Exact per-batch attribution arrives in v2.",
         "unpriced": "{tokens} compute tokens from unpriced models are excluded from the cost figures above."
+      },
+      "history": {
+        "title": "Archived batch history",
+        "subtitle": "Terminal batch snapshots archived for this harness project (done and superseded). Evaluator-only batches are excluded from the first-pass denominator.",
+        "analyticsCta": "Cross-project analytics",
+        "empty": "No archived batches yet — rows are captured automatically when a batch reaches done or switches to a new batch.",
+        "summary": "{eligible} eligible completed batches: first-pass {firstPassRate} · avg rework {avgFixRounds} ({evaluatorOnly} evaluator-only · {superseded} superseded)",
+        "colBatch": "Batch",
+        "colOutcome": "Outcome",
+        "colFixRounds": "Fix rounds",
+        "colFeatures": "Features",
+        "colSignoff": "Signoff",
+        "colArchivedAt": "Archived",
+        "badgeFirstPass": "First-pass",
+        "badgeReworked": "Reworked",
+        "badgeSuperseded": "Superseded",
+        "badgeEvaluatorOnly": "Evaluator-only",
+        "signoffPresent": "Signed off",
+        "signoffMissing": "None",
+        "fixCount": "{count} round(s)"
       }
     },
     "editor": {
@@ -1007,7 +1028,59 @@
       "copy": "Copy path",
       "copied": "Copied"
     },
-    "dashboardLink": "Open dashboard"
+    "dashboardLink": "Open dashboard",
+    "analyticsLink": "Analytics",
+    "analytics": {
+      "back": "Back to Harness",
+      "title": "Agent Performance Analytics",
+      "subtitle": "Cost × quality across archived batches: first-pass rate and fix-round metrics count only non-evaluator-only completed batches (superseded and evaluator-only are tagged separately).",
+      "empty": "No archived batches yet. Snapshots appear automatically as projects reach done or advance to a new batch.",
+      "truncated": "Showing the {limit} most recently archived batch snapshots. Older rows remain visible per project on the detail view.",
+      "precisionNote": "Caliber note: First-pass rate = share of non-evaluator-only done batches with fixRounds == 0; superseded and evaluator-only batches are excluded from the denominator. Batch cost and duration cover closed done batches only and hide automatically when unavailable.",
+      "unpricedNotice": "{tokens} compute tokens from unpriced models were excluded from USD cost figures.",
+      "kpi": {
+        "firstPassRate": "First-pass rate",
+        "firstPassSub": "{passed} / {total} eligible done ({evaluatorOnly} evaluator-only · {superseded} superseded excluded)",
+        "avgFixRounds": "Avg fix rounds",
+        "fixRoundsSub": "max {max} round(s)",
+        "archivedBatches": "Completed archives",
+        "archivedSub": "{evaluatorOnly} evaluator-only · {superseded} superseded",
+        "costPerFeature": "Avg cost / feature",
+        "costPerFeatureSub": "{count} priced closed batch(es) · total {totalCost}",
+        "costUnavailable": "No priced closed batches yet",
+        "noData": "No eligible completed batches"
+      },
+      "histogram": {
+        "title": "Fix-round distribution ({total} batches)",
+        "bucket0": "0 ({count})",
+        "bucket1": "1 ({count})",
+        "bucket2": "2 ({count})",
+        "bucket3Plus": "3+ ({count})"
+      },
+      "project": {
+        "batchesCount": "{count} archived batch(es) · first-pass {rate}",
+        "openHistory": "Project history"
+      },
+      "col": {
+        "batch": "Batch",
+        "outcome": "Outcome",
+        "fixRounds": "Fix rounds",
+        "features": "Features",
+        "signoff": "Signoff",
+        "cost": "Cost (per feature)",
+        "duration": "Duration",
+        "archivedAt": "Archived"
+      },
+      "badge": {
+        "firstPass": "First-pass",
+        "reworked": "Reworked",
+        "superseded": "Superseded",
+        "evaluatorOnly": "Evaluator-only"
+      },
+      "signoffPresent": "Signed off",
+      "signoffMissing": "None",
+      "costPerFeatureInline": "{perFeature} / feature"
+    }
   },
   "errorBoundary": {
     "title": "Unable to load this page",

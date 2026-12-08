@@ -15,7 +15,7 @@
       "title": "/harness/analytics 成本×质量页、/harness 入口与对称双语 i18n",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "新增 app/harness/analytics/page.tsx（导出 HarnessAnalyticsContent 供 SSR 单测 + force-dynamic 鉴权默认页）与 loading.tsx，app/harness/page.tsx 添加顶部 /harness/analytics 入口；messages/zh-CN.json 与 messages/en.json 对称补齐 harness.analyticsLink、harness.analytics、harness.detail.tabs.history 与 harness.detail.history；缺成本或耗时数据时自动整列隐藏；零归档优雅空态无 NaN；tests/shared/harness-analytics-page.test.ts 全绿。"
     },
     {

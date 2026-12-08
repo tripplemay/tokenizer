@@ -685,7 +685,8 @@
         "overview": "概览",
         "modes": "模式与 CLI",
         "activity": "活动",
-        "timeline": "时间线"
+        "timeline": "时间线",
+        "history": "批次历史"
       },
       "notReported": "尚未上报",
       "notLinked": "未关联",
@@ -816,6 +817,26 @@
         "unlinked": "未关联用量项目，无法归因用量。",
         "precisionNote": "时间窗近似：同项目同时段的非本批次用量也会计入（多算方向）。少算路径均显式披露而非静默：未定价模型以 unpriced tokens 单独标出；流转记录超过 100 条时最早窗口被截断。阶段边界为镜像观测时刻（延迟 ≤2 分钟）。批次 done 后停止计费。v2 将提供精确到批次的归因。",
         "unpriced": "上方成本金额未包含来自未定价模型的 {tokens} compute tokens。"
+      },
+      "history": {
+        "title": "归档批次历史",
+        "subtitle": "展示该 Harness 项目已落史的终态批次（done 与被顶掉的 superseded）。纯验收批次不计入一次通过率分母。",
+        "analyticsCta": "跨项目性能分析",
+        "empty": "尚无已归档批次——当批次进入 done 或切换至新批次时自动入史。",
+        "summary": "符合交付口径 {eligible} 批：一次通过率 {firstPassRate} · 平均返工 {avgFixRounds} 轮（纯验收 {evaluatorOnly} 批 · 中断替代 {superseded} 批）",
+        "colBatch": "批次",
+        "colOutcome": "终态",
+        "colFixRounds": "返工",
+        "colFeatures": "功能完成",
+        "colSignoff": "签收",
+        "colArchivedAt": "归档时间",
+        "badgeFirstPass": "一次通过",
+        "badgeReworked": "返工通过",
+        "badgeSuperseded": "中断替代",
+        "badgeEvaluatorOnly": "纯验收",
+        "signoffPresent": "已签收",
+        "signoffMissing": "无",
+        "fixCount": "{count} 轮"
       }
     },
     "editor": {
@@ -1007,7 +1028,59 @@
       "copy": "复制路径",
       "copied": "已复制"
     },
-    "dashboardLink": "打开进度看板"
+    "dashboardLink": "打开进度看板",
+    "analyticsLink": "性能分析",
+    "analytics": {
+      "back": "返回 Harness",
+      "title": "Agent 性能分析",
+      "subtitle": "成本 × 质量归档分析：一次通过率与返工轮数仅统计非纯验收的已完成批次（superseded 与纯验收单独打标展示，绝不虚增或混淆口径）。",
+      "empty": "尚无已归档批次。当任一项目完成一个批次或切换至新批次后，归档快照会自动汇聚到此页面。",
+      "truncated": "仅展示最近归档的 {limit} 条批次快照，更早期记录请按项目在详情页查看。",
+      "precisionNote": "口径说明：一次通过率 = fixRounds == 0 且非纯验收的 done 批次占比；superseded 与 evaluator-only 批次已从通过率分母剔除。批次成本与阶段耗时仅对区间闭合的 done 批次统计；若无可用数据则对应列自动隐藏。",
+      "unpricedNotice": "部分批次包含 {tokens} 未定价模型的 compute tokens，未计入美元成本，可能存在低估。",
+      "kpi": {
+        "firstPassRate": "一次通过率",
+        "firstPassSub": "{passed} / {total} 个交付型完成批（已剔除纯验收 {evaluatorOnly} · 替代 {superseded}）",
+        "avgFixRounds": "平均返工轮数",
+        "fixRoundsSub": "最高 {max} 轮",
+        "archivedBatches": "已完成归档批",
+        "archivedSub": "含纯验收 {evaluatorOnly} 批 · 中断替代 {superseded} 批",
+        "costPerFeature": "每 Feature 均价",
+        "costPerFeatureSub": "基于 {count} 个已定价闭合批 · 累计 {totalCost}",
+        "costUnavailable": "暂无已定价闭合批次",
+        "noData": "暂无符合口径的完成批次"
+      },
+      "histogram": {
+        "title": "返工轮数分布（{total} 批）",
+        "bucket0": "0 轮（{count}）",
+        "bucket1": "1 轮（{count}）",
+        "bucket2": "2 轮（{count}）",
+        "bucket3Plus": "3+ 轮（{count}）"
+      },
+      "project": {
+        "batchesCount": "共 {count} 个归档批次 · 一次通过率 {rate}",
+        "openHistory": "查看项目历史"
+      },
+      "col": {
+        "batch": "批次",
+        "outcome": "终态",
+        "fixRounds": "返工",
+        "features": "功能完成",
+        "signoff": "签收",
+        "cost": "成本（单 feature）",
+        "duration": "阶段耗时",
+        "archivedAt": "归档时间"
+      },
+      "badge": {
+        "firstPass": "一次通过",
+        "reworked": "返工通过",
+        "superseded": "中断替代",
+        "evaluatorOnly": "纯验收"
+      },
+      "signoffPresent": "已签收",
+      "signoffMissing": "无",
+      "costPerFeatureInline": "{perFeature} / 项"
+    }
   },
   "errorBoundary": {
     "title": "页面暂时无法加载",
