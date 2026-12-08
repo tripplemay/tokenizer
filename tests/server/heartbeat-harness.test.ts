@@ -359,15 +359,15 @@ describe("device heartbeat Harness diagnostics", () => {
 
 describe("Harness health & decouple migrations", () => {
   it("preserves historical migration and decouples Device columns into HarnessDeviceSync", () => {
-    const schema = readFileSync("prisma/schema.prisma", "utf8");
+    const schema = readFileSync("prisma/schema.prisma", "utf8").replace(/\r\n/g, "\n");
     const historicalMigration = readFileSync(
       "prisma/migrations/20260730000000_add_harness_sync_diagnostics/migration.sql",
       "utf8"
-    );
+    ).replace(/\r\n/g, "\n");
     const decoupleMigration = readFileSync(
       "prisma/migrations/20261209000000_add_harness_device_sync/migration.sql",
       "utf8"
-    );
+    ).replace(/\r\n/g, "\n");
 
     expect(historicalMigration.match(/ALTER TABLE "Device" ADD COLUMN/g)).toHaveLength(3);
     expect(historicalMigration).not.toMatch(/\b(?:UPDATE|INSERT|DELETE)\b/i);

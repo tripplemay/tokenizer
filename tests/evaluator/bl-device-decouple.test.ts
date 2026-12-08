@@ -18,7 +18,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const ROOT = resolve(__dirname, "..", "..");
 
 function readRepoFile(relPath: string): string {
-  return readFileSync(resolve(ROOT, relPath), "utf8");
+  return readFileSync(resolve(ROOT, relPath), "utf8").replace(/\r\n/g, "\n");
 }
 
 function makeTranslatorFromMessages(locale: "en" | "zh-CN", namespace?: string) {
