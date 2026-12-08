@@ -218,7 +218,11 @@ describe.skipIf(!DB_URL)("Falsify S3-R2-01: full agent <-> server round-trip", (
       }) as never
     );
     expect(approveRes.status).toBe(200);
-    const { sig: oldSig } = (await approveRes.json()) as { sig: string };
+    const approveBody = (await approveRes.json()) as Record<string, unknown>;
+    expect(approveBody).not.toHaveProperty("sig");
+    const approvedRow = await prisma.harnessGate.findUniqueOrThrow({ where: { id: gateRow.id } });
+    expect(approvedRow.decisionSig).toBeTruthy();
+    const oldSig = approvedRow.decisionSig!;
 
     // Tick 2: Agent reports Gate 1 (still decision: null locally), then pulls and commits decision (relayedAt set, consumedAt still null).
     const tick2 = await runHarnessSync(config);

@@ -154,7 +154,11 @@ describe.skipIf(!DB_URL)("S3-R2 Harness gate lifecycle probes", () => {
     });
     const approveRes = await gatesPOST(makeGateApproveRequest(gateRow1.id));
     expect(approveRes.status).toBe(200);
-    const { sig: oldSig } = (await approveRes.json()) as { sig: string };
+    const approveBody = (await approveRes.json()) as Record<string, unknown>;
+    expect(approveBody).not.toHaveProperty("sig");
+    const approvedRow = await prisma.harnessGate.findUniqueOrThrow({ where: { id: gateRow1.id } });
+    expect(approvedRow.decisionSig).toBeTruthy();
+    const oldSig = approvedRow.decisionSig!;
 
     const d1 = await decisionsGET(makeDecisionsRequest());
     expect(d1.status).toBe(200);

@@ -271,9 +271,11 @@ describeDb("DB-backed adversarial probes (scratch PostgreSQL)", () => {
     expect(statuses).toEqual([200, 409]);
     const stored = await prisma.harnessGate.findUniqueOrThrow({ where: { id: "gate-f008-eval" } });
     const winner = bodies[[r1.status, r2.status].indexOf(200)];
-    console.log(`F004 stored decisionSig matches 200-response sig: ${stored.decisionSig === winner.sig}`);
+    console.log(`F004 stored decisionSig=${stored.decisionSig} winner.at=${winner.at}`);
     expect(stored.decisionAction).toBe("approve");
-    expect(stored.decisionSig).toBe(winner.sig);
+    expect(stored.decisionSig).toMatch(/^eval-sig-[12]$/);
+    expect(stored.decisionAt?.toISOString()).toBe(winner.at);
+    expect(winner).not.toHaveProperty("sig");
     expect(bodies[[r1.status, r2.status].indexOf(409)]).not.toHaveProperty("sig");
 
     // second decision attempt on an already-decided gate → 409, no overwrite

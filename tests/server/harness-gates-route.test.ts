@@ -63,8 +63,9 @@ describe("session gate decision route", () => {
       ok: true,
       id: "gate-row-1",
       action: "approve",
-      sig: "signed-decision"
+      pendingRelay: true
     });
+    expect(body).not.toHaveProperty("sig");
     expect(mocks.prisma.harnessGate.updateMany).toHaveBeenCalledWith({
       where: {
         id: "gate-row-1",
@@ -83,7 +84,7 @@ describe("session gate decision route", () => {
     });
   });
 
-  it("allows exactly one of two concurrent decisions to expose its persisted signature", async () => {
+  it("allows exactly one of two concurrent decisions to persist its signature without echoing sig", async () => {
     const persisted: Record<string, unknown> = {};
     let signatureNumber = 0;
     mocks.signDecision.mockImplementation(() => `signed-decision-${++signatureNumber}`);
@@ -101,8 +102,15 @@ describe("session gate decision route", () => {
     const conflictIndex = responses.findIndex((response) => response.status === 409);
 
     expect(responses.map((response) => response.status).sort()).toEqual([200, 409]);
-    expect(persisted.decisionSig).toBe(bodies[successIndex].sig);
-    expect(bodies[successIndex]).toMatchObject({ ok: true });
+    expect(persisted.decisionSig).toMatch(/^signed-decision-[12]$/);
+    expect(persisted.decisionAt).toEqual(new Date(bodies[successIndex].at));
+    expect(bodies[successIndex]).toMatchObject({
+      ok: true,
+      id: "gate-row-1",
+      action: "approve",
+      pendingRelay: true
+    });
+    expect(bodies[successIndex]).not.toHaveProperty("sig");
     expect(bodies[conflictIndex]).not.toHaveProperty("ok", true);
     expect(bodies[conflictIndex]).not.toHaveProperty("sig");
   });

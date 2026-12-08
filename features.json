@@ -31,7 +31,7 @@
       "title": "撤除 POST /api/harness/gates 200 响应 sig 回显、迁移测试断言并完成全量 L1 移交",
       "priority": "low",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "app/api/harness/gates/route.ts 200 响应移除 sig（保留 DB decisionSig 写入与唯一中继通道注释）；5 个引用响应 .sig 的测试文件全部迁移为断言响应不含 sig 且校验持久层 decisionSig；npm run lint（0 error/0 warning）、npm run verify、env -u BACKEND_REVIEW_DB_URL -u EVAL_PERF_INDEX_DB_URL npm test 与 env -u AUTH_SECRET npm run build 全过；progress.json 切至 verifying 并附机械实测证据。"
     },
     {

@@ -134,6 +134,8 @@ export async function POST(request: NextRequest) {
     return Response.json({ error: "gate is no longer pending" }, { status: 409 });
   }
 
+  // decisionSig 仅通过设备 token 鉴权的 GET /api/harness/decisions 单通道中继，
+  // 网页决策响应不回显签名字段。
   return Response.json({
     ok: true,
     id: gate.id,
@@ -141,7 +143,6 @@ export async function POST(request: NextRequest) {
     by,
     at: at.toISOString(),
     note: note ?? null,
-    sig,
     // 提醒：批准只是签发，机器要等 agent 下次心跳取走才生效
     pendingRelay: true
   });

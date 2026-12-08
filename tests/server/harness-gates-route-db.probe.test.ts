@@ -85,7 +85,7 @@ describe.skipIf(!DB_URL)("probe: gate decision CAS against real Postgres", () =>
     await prisma.$disconnect();
   });
 
-  it("commits exactly one of two concurrent approvals and returns its stored signature", async () => {
+  it("commits exactly one of two concurrent approvals and persists its signature without echoing sig", async () => {
     const responses = await Promise.all([POST(request()), POST(request())]);
     const bodies = await Promise.all(responses.map((response) => response.json()));
     const successIndex = responses.findIndex((response) => response.status === 200);
@@ -94,8 +94,10 @@ describe.skipIf(!DB_URL)("probe: gate decision CAS against real Postgres", () =>
 
     expect(responses.map((response) => response.status).sort()).toEqual([200, 409]);
     expect(stored.decisionAction).toBe("approve");
-    expect(stored.decisionSig).toBe(bodies[successIndex].sig);
+    expect(stored.decisionSig).toMatch(/^probe-signature-[12]$/);
+    expect(stored.decisionAt?.toISOString()).toBe(bodies[successIndex].at);
     expect(bodies[successIndex]).toMatchObject({ ok: true });
+    expect(bodies[successIndex]).not.toHaveProperty("sig");
     expect(bodies[conflictIndex]).not.toHaveProperty("ok", true);
     expect(bodies[conflictIndex]).not.toHaveProperty("sig");
   });
