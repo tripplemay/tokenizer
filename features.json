@@ -31,7 +31,7 @@
       "title": "POST /api/harness/mode-intents/relay 接入 failed 终态通知并完成全量 L1 验证",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "app/api/harness/mode-intents/relay/route.ts 在 POST 返回 200 且 ack.status==='failed' 时于事务外调用 notifyFailedModeIntent（staged/applied/4xx 不触发）；tests/server/harness-mode-intents-relay-route.test.ts 覆盖全绿；npm run lint（0/0）、npm run verify、env -u BACKEND_REVIEW_DB_URL -u EVAL_PERF_INDEX_DB_URL npm test 与 env -u AUTH_SECRET npm run build 全过并置 verifying。"
     },
     {

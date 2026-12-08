@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => {
   };
   return {
     authenticateDeviceToken: vi.fn(),
+    notifyFailedModeIntent: vi.fn().mockResolvedValue(undefined),
     tx,
     prisma: { $transaction: vi.fn() }
   };
@@ -18,6 +19,9 @@ vi.mock("@/server/auth", () => ({
   unauthorized: () => Response.json({ error: "unauthorized" }, { status: 401 })
 }));
 vi.mock("@/server/db", () => ({ prisma: mocks.prisma }));
+vi.mock("@/server/harness-gate-notify", () => ({
+  notifyFailedModeIntent: mocks.notifyFailedModeIntent
+}));
 
 import { GET, POST } from "../../app/api/harness/mode-intents/relay/route";
 
@@ -463,5 +467,114 @@ describe("device mode intent relay", () => {
         })
       )
     ).rejects.toThrow("database unavailable");
+  });
+
+  it("triggers notifyFailedModeIntent outside transaction on failed ACK transition and idempotent failed retry", async () => {
+    mocks.tx.device.findUnique.mockResolvedValue({ agentReleaseVersion: "1.2.1", agentFeatureVersion: 9 });
+    const failedAck = {
+      projectId: "project-1",
+      intentId: "intent-1",
+      status: "failed",
+      failedAt: "2026-07-27T12:00:00.000Z",
+      failureCode: "head_mismatch",
+      failureDetail: "retry grace exhausted after 5 attempts"
+    };
+
+    const first = await POST(request("POST", failedAck, V9_HEADERS));
+    expect(first.status).toBe(200);
+    expect(mocks.notifyFailedModeIntent).toHaveBeenCalledWith({
+      userId: "user-1",
+      harnessProjectId: "project-1",
+      intentId: "intent-1",
+      requestOrigin: "http://localhost"
+    });
+
+    mocks.notifyFailedModeIntent.mockClear();
+    mocks.tx.harnessModeIntent.findFirst.mockResolvedValueOnce(
+      ackRow({
+        status: "failed",
+        failedAt: new Date("2026-07-27T12:00:00.000Z"),
+        failureCode: "head_mismatch",
+        failureDetail: "retry grace exhausted after 5 attempts"
+      })
+    );
+    const retry = await POST(request("POST", failedAck, V9_HEADERS));
+    expect(retry.status).toBe(200);
+    expect(await retry.json()).toMatchObject({ idempotent: true, status: "failed" });
+    expect(mocks.notifyFailedModeIntent).toHaveBeenCalledOnce();
+  });
+
+  it("does not trigger notifyFailedModeIntent on staged, applied, 404, 409, or 400 responses", async () => {
+    mocks.tx.device.findUnique.mockResolvedValue({ agentReleaseVersion: "1.2.1", agentFeatureVersion: 9 });
+    await POST(
+      request(
+        "POST",
+        {
+          projectId: "project-1",
+          intentId: "intent-1",
+          status: "staged",
+          stagedAt: "2026-07-27T12:00:00.000Z",
+          stagedCommitSha: HEAD
+        },
+        V9_HEADERS
+      )
+    );
+    mocks.tx.harnessModeIntent.findFirst.mockResolvedValueOnce(ackRow({ status: "staged" }));
+    await POST(
+      request(
+        "POST",
+        {
+          projectId: "project-1",
+          intentId: "intent-1",
+          status: "applied",
+          appliedAt: "2026-07-27T12:00:00.000Z",
+          appliedBatch: "BL-NEXT"
+        },
+        V9_HEADERS
+      )
+    );
+    mocks.tx.harnessModeIntent.findFirst.mockResolvedValueOnce(null);
+    await POST(
+      request(
+        "POST",
+        {
+          projectId: "project-1",
+          intentId: "intent-1",
+          status: "failed",
+          failedAt: "2026-07-27T12:00:00.000Z",
+          failureCode: "head_mismatch"
+        },
+        V9_HEADERS
+      )
+    );
+    mocks.tx.harnessModeIntent.findFirst.mockResolvedValueOnce(ackRow({ status: "applied" }));
+    await POST(
+      request(
+        "POST",
+        {
+          projectId: "project-1",
+          intentId: "intent-1",
+          status: "failed",
+          failedAt: "2026-07-27T12:00:00.000Z",
+          failureCode: "head_mismatch"
+        },
+        V9_HEADERS
+      )
+    );
+    await POST(
+      request(
+        "POST",
+        {
+          projectId: "project-1",
+          intentId: "intent-1",
+          status: "failed",
+          failedAt: "2026-07-27T12:00:00.000Z",
+          failureCode: "head_mismatch",
+          failureDetail: "bad\nline"
+        },
+        V9_HEADERS
+      )
+    );
+    expect(mocks.notifyFailedModeIntent).not.toHaveBeenCalled();
   });
 });

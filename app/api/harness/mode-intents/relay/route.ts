@@ -1,5 +1,6 @@
 import { NextRequest } from "next/server";
 import { authenticateDeviceToken, unauthorized } from "@/server/auth";
+import { notifyFailedModeIntent } from "@/server/harness-gate-notify";
 import { withHarnessRelayIdentity, parseHarnessRelayAgentIdentity } from "@/server/harness-relay-identity";
 import { isSerializationFailure, serializationConflictResponse } from "@/server/serializable-transaction";
 import {
@@ -168,6 +169,14 @@ export async function POST(request: NextRequest) {
 
       return { status: 200, body: { ok: true, intentId: ack.intentId, status: ack.status, idempotent: false } };
     });
+    if (result.status === 200 && ack.status === "failed") {
+      await notifyFailedModeIntent({
+        userId: token.userId,
+        harnessProjectId: ack.projectId,
+        intentId: ack.intentId,
+        requestOrigin: new URL(request.url).origin
+      });
+    }
     return Response.json(result.body, { status: result.status });
   } catch (error) {
     if (error instanceof HarnessApiInputError) return harnessInputErrorResponse(error);
