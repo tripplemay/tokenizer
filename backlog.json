@@ -80,13 +80,13 @@
     "priority": "low"
   },
   {
-    "id": "BL-FRONTEND-REVIEW-REMAINDER",
-    "title": "前端评审剩余 findings 分类清理（P1 剩余 + 22 P2 + 3 P3）",
-    "description": "评审报告剩余项：F-03 深链丢失 / F-06 会话重复解析 / F-09 KPI 范围不一致 / F-24 历史账号误判 / F-25 时区首载 + P2 全部（a11y/i18n 混杂/移动端滚动/loading 边界/Events subtitle 等）+ P3。按域分组后可拆多个小批次。报告：docs/test-reports/frontend-code-review-2026-08-10.md。 追加：F-34 git-only 排名过滤 / F-36–F-39 quota 域采集失败可见性、快照无界增长、批量 API schema、订阅卡文案 / F-40 provider 覆盖缺口（与既有 BL-QUOTA-PROVIDERS 相关）。",
+    "id": "BL-FRONTEND-TECH-DEBT",
+    "title": "前端代码评审结构性与迁移延后项（8 项：F-37/F-22/F-23/F-12/F-21/F-28/F-29/F-31）",
+    "description": "从 BL-FRONTEND-REVIEW-REMAINDER 拆分出的结构性/P3/需 DB 迁移收尾项（docs/test-reports/frontend-code-review-2026-08-10.md）：F-37 QuotaSnapshot 冷热表或保留策略（需迁移）、F-22 strictNullChecks: true 全仓开启与旧依赖清理、F-23 Playwright E2E 框架、F-12 Recharts 动态分包与字体清理、F-21 API 限流与 CSRF 专项审计、F-28/F-29 图表无障碍数据表与设计 token 清理、F-31 harness-cost stale-window 重构，及 enroll-flow-card / admin/pricing 全量 i18n 抽取。",
     "decisions": [
-      "2026-08-10 用户裁决入 backlog 待排"
+      "2026-12-09 Batch 5 spec lock 确认拆出，不阻塞 BL-DEVICE-DECOUPLE。"
     ],
-    "confirmed_at": "2026-08-10T07:15:02Z",
-    "priority": "medium"
+    "confirmed_at": "2026-12-09T00:01:56Z",
+    "priority": "low"
   }
 ]

@@ -1,46 +1,46 @@
 {
-  "batch": "BL-PERF-ANALYTICS",
-  "spec": "docs/specs/BL-PERF-ANALYTICS-spec.md",
+  "batch": "BL-FRONTEND-REVIEW-REMAINDER",
+  "spec": "docs/specs/BL-FRONTEND-REVIEW-REMAINDER-spec.md",
   "features": [
     {
       "id": "F001",
-      "title": "性能聚合纯口径模块（src/shared/harness-analytics.ts）与服务端聚合层（src/server/harness-analytics.ts）",
+      "title": "登录深链保留、登录配置异常兜底、历史空区间提示与首访时区刷新（F-03/F-16/F-24/F-25）",
       "priority": "high",
       "executor": "generator",
-      "status": "completed",
-      "acceptance": "src/shared/harness-analytics.ts（无 prisma/next/react 导入）实现 isEvaluatorOnlyBatch、superseded 剔除分母、firstPassRate、avgFixRounds/maxFixRounds/四桶直方图、加权 avgCostPerFeatureUsd 与 unpriced 披露、computeClosedBatchDurationMs；src/server/harness-analytics.ts 按 userId 隔离并有界查询归档（200+1 截断）与 transitions（5000），仅对已闭合且非零宽 done 批次（上限 60）注入调用 getBatchCost（CLOSED_BATCH_NOW_MS），superseded/零宽/null 注入不误算不崩溃；tests/shared/harness-analytics.test.ts 与 tests/server/harness-analytics.test.ts 全绿。"
+      "status": "pending",
+      "acceptance": "src/shared/url.ts 新增 buildReturnPath 与 buildLoginRedirectUrl；src/server/auth-session.ts 的 requireSession/requireAdmin 透传校验后的 callbackUrl 并覆盖全部 11 个受保护页面；app/login/page.tsx 隐藏域透传并在 signIn('resend') 使用安全 callbackPath 且 catch 非重定向错误跳转 ?error=Configuration；app/page.tsx 对有历史数据的租户在 7d/30d 零事件时保留 RangeSelector 展示空区间卡；app/_components/timezone-reporter.tsx PATCH 成功后调用一次 router.refresh()。"
     },
     {
       "id": "F002",
-      "title": "/harness/analytics 成本×质量页、/harness 入口与对称双语 i18n",
+      "title": "统计口径、本地零点下界、时间桶边界、模型跨度限制与 i18n 清理（F-09/F-10/F-11/F-20/F-26/F-34）",
       "priority": "high",
       "executor": "generator",
-      "status": "completed",
-      "acceptance": "新增 app/harness/analytics/page.tsx（导出 HarnessAnalyticsContent 供 SSR 单测 + force-dynamic 鉴权默认页）与 loading.tsx，app/harness/page.tsx 添加顶部 /harness/analytics 入口；messages/zh-CN.json 与 messages/en.json 对称补齐 harness.analyticsLink、harness.analytics、harness.detail.tabs.history 与 harness.detail.history；缺成本或耗时数据时自动整列隐藏；零归档优雅空态无 NaN；tests/shared/harness-analytics-page.test.ts 全绿。"
+      "status": "pending",
+      "acceptance": "messages/{en,zh-CN}.json 清除全部硬编码 Asia/Shanghai，补齐 onboarding.*、home.emptyRange.*、home.daily.allRangeNote、devices.dailyByDevice.allRangeNote、modelDetail.range.clampedNotice 与表格空态/分页词条；OnboardingCard 接入 next-intl；src/server/summaries.ts 使用 localRangeStartUtc 将日聚合下界对齐本地零点，并在 getProjectSummaryImpl 先过滤 gitOnly 再取 Top 20；src/server/time-buckets.ts bucketKeys 按半开区间 [fromMs, toMs) 对齐且新增 clampModelRange（上限 366 天）；model-range-picker.tsx 同步 props 与 preset 输入值。"
     },
     {
       "id": "F003",
-      "title": "详情页批次历史 tab（/harness/[id]?view=history）",
+      "title": "定价扫描异常兜底、表格空态、移动端横滑与无障碍修复（F-15/F-18/F-19/F-27/F-30）",
       "priority": "medium",
       "executor": "generator",
-      "status": "completed",
-      "acceptance": "src/server/harness-detail.ts ownedHarnessProjectDetailQuery 增加 userId 过滤、doneAt desc/reportedAt desc、take 50 的 batchArchives select；app/harness/[id]/page.tsx 与 views.tsx 新增 history tab 与共用同一纯口径的 HistoryView（含一次通过/返工/superseded/evaluator-only 徽章、fixRounds、features、signoff/dashboard 安全链接与时区归档时间），既有 4 tab 零回归；tests/server/harness-detail.test.ts 与 tests/shared/harness-detail-history.test.ts 全绿。"
+      "status": "pending",
+      "acceptance": "ScanButton 增加 try/catch 网络错误处理；/events 翻页态显示 events.subtitlePaged 并为 events/devices/detail 页空表格添加空态行与最近 100 条披露；projects/[id]、devices/[id]、models/[model] 全部分项表格包裹 overflow-x-auto；harness 驳回徽章改为语义红，login/gate-actions/pricing-actions 补齐 role='alert' 与输入框 aria-label，mode-editor.tsx 修复 fieldset>legend 嵌套结构。"
     },
     {
       "id": "F004",
       "title": "全量 L1 验证与零迁移/零协议变更门禁收口",
       "priority": "high",
       "executor": "generator",
-      "status": "completed",
-      "acceptance": "确认 5e0af5a..HEAD 对 prisma/、framework/ 与 src/shared/agent-feature-version.ts 零改动；npm run lint（0/0）、npm run verify（0 errors）、env -u BACKEND_REVIEW_DB_URL -u EVAL_PERF_INDEX_DB_URL npm test 与 env -u AUTH_SECRET npm run build（含 /harness/analytics 路由）全绿并移交 verifying。"
+      "status": "pending",
+      "acceptance": "确认 af3c2ad..HEAD 对 prisma/、framework/ 与 src/shared/agent-feature-version.ts 零改动；npm run lint（0/0）、npm run verify（0 errors）、env -u BACKEND_REVIEW_DB_URL -u EVAL_PERF_INDEX_DB_URL npm test 与 env -u AUTH_SECRET npm run build 全绿并移交 verifying。"
     },
     {
       "id": "F005",
-      "title": "独立隔离 Evaluator 口径审计、浅克隆安全对抗探针与 L1 复验",
+      "title": "独立隔离 Evaluator 审计、浅克隆安全探针与 L1 复验收口",
       "priority": "high",
       "executor": "evaluator",
-      "status": "completed",
-      "acceptance": "独立隔离上下文 Evaluator 审计 5e0af5a..HEAD 全部改动（零 prisma/framework/agent-feature-version 改动）；新增 shallow-clone 安全的 tests/evaluator/bl-perf-analytics.test.ts 并全过；全量 L1 复验通过；产出 verdict JSON 与 signoff 报告并收口 status=done。"
+      "status": "pending",
+      "acceptance": "独立隔离上下文 Evaluator 审计 15 项修复与边界不变量；新增 shallow-clone 安全的 tests/evaluator/bl-frontend-review-remainder.test.ts 并全过；全量 L1 复验通过；产出 verdict JSON 与 signoff 报告并收口 status=done。"
     }
   ]
 }
