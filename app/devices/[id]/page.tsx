@@ -269,7 +269,10 @@ export default async function DeviceDetailPage({ params, searchParams }: { param
       <Card extra="p-6">
         <div className="mb-3">
           <h3 className="text-lg font-bold text-navy-700 dark:text-white">{t("device.daily.title")}</h3>
-          <p className="text-xs text-gray-600 dark:text-gray-400">{t("device.daily.subtitle", { days: daily.length })}</p>
+          <p className="text-xs text-gray-600 dark:text-gray-400">{t("device.daily.subtitle", { days: daily.length, tz })}</p>
+          {range === "all" ? (
+            <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{t("device.daily.allRangeNote", { days: daily.length })}</p>
+          ) : null}
         </div>
         <div className="h-72">
           <DailyUsageChart data={daily} />

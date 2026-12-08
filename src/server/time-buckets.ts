@@ -19,6 +19,31 @@ export type Granularity = "hour" | "day" | "week";
 const HOUR_MS = 60 * 60 * 1000;
 const DAY_MS = 24 * HOUR_MS;
 const MAX_BUCKETS = 10_000; // runaway-loop backstop; real spans stay far below
+export const MAX_MODEL_RANGE_DAYS = 366;
+export const DEFAULT_MODEL_RANGE_DAYS = 7;
+
+export function clampModelRange(
+  fromMs: number,
+  toMs: number,
+  nowMs: number,
+): { fromMs: number; toMs: number; clamped: boolean } {
+  if (!Number.isFinite(fromMs) || !Number.isFinite(toMs) || toMs <= fromMs) {
+    return {
+      fromMs: nowMs - DEFAULT_MODEL_RANGE_DAYS * DAY_MS,
+      toMs: nowMs,
+      clamped: false,
+    };
+  }
+  const maxSpanMs = MAX_MODEL_RANGE_DAYS * DAY_MS;
+  if (toMs - fromMs > maxSpanMs) {
+    return {
+      fromMs: toMs - maxSpanMs,
+      toMs,
+      clamped: true,
+    };
+  }
+  return { fromMs, toMs, clamped: false };
+}
 
 export function granularityForSpan(fromMs: number, toMs: number): Granularity {
   const span = Math.max(0, toMs - fromMs);
@@ -109,13 +134,15 @@ function formatKey(fake: Date, granularity: Granularity): string {
   return granularity === "hour" ? `${iso.slice(0, 13)}:00` : iso.slice(0, 10);
 }
 
-// Ascending list of bucket keys covering [fromMs, toMs] in `tz`, matching the
-// SQL bucket format. Zero-fill consumers map DB rows onto this list so empty
-// buckets render as gaps rather than collapsing the axis.
+// Ascending list of bucket keys covering half-open [fromMs, toMs) in `tz`,
+// matching SQL `occurredAt >= from AND occurredAt < to`. Subtracting 1 ms
+// keeps exact bucket-boundary endpoints from spawning an empty trailing bucket
+// while mid-bucket endpoints still include their containing bucket.
 export function bucketKeys(fromMs: number, toMs: number, granularity: Granularity, tz: string): string[] {
-  if (toMs < fromMs) return [];
+  if (!Number.isFinite(fromMs) || !Number.isFinite(toMs) || toMs <= fromMs) return [];
   const startFake = new Date(fromMs + tzOffsetMs(tz, new Date(fromMs)));
-  const endFake = new Date(toMs + tzOffsetMs(tz, new Date(toMs)));
+  const lastIncludedMs = toMs - 1;
+  const endFake = new Date(lastIncludedMs + tzOffsetMs(tz, new Date(lastIncludedMs)));
   const cursor = truncateLocal(startFake, granularity);
   const keys: string[] = [];
   while (cursor.getTime() <= endFake.getTime() && keys.length < MAX_BUCKETS) {

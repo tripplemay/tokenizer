@@ -41,11 +41,16 @@
     },
     "dailyCost": {
       "title": "每日成本趋势",
-      "subtitle": "按各模型公开价目表估算 (Asia/Shanghai)。"
+      "subtitle": "近 {days} 天按各模型公开价目表估算 ({tz})。"
     },
     "dailySource": {
       "title": "输入 token 按工具拆分",
-      "subtitle": "每日输入 token 按客户端工具区分 (Asia/Shanghai)。"
+      "subtitle": "近 {days} 天每日输入 token 按客户端工具区分 ({tz})。"
+    },
+    "emptyRange": {
+      "title": "所选时段内暂无用量记录",
+      "description": "你的账号在更早时段已有历史记录，可切换至「全部」查看完整数据。",
+      "showAll": "查看全部时间"
     },
     "kpi": {
       "inputTokens": "输入 token",
@@ -61,7 +66,8 @@
     },
     "daily": {
       "title": "日用量趋势",
-      "subtitle": "近 {days} 天每日输入 / 输出 token (Asia/Shanghai)。"
+      "subtitle": "近 {days} 天每日输入 / 输出 token ({tz})。",
+      "allRangeNote": "上方累计指标包含全部历史数据；每日趋势图展示近 {days} 天变化。"
     },
     "projectRanking": {
       "title": "项目排名",
@@ -131,6 +137,9 @@
   "events": {
     "title": "事件",
     "subtitle": "最近 {count} 条原始用量事件;每行为单次调用的存储值,聚合视图已扣除 cache 复用。",
+    "subtitlePaged": "当前游标页显示 {count} 条历史原始用量事件；每行为单次调用的存储值。",
+    "empty": "暂无用量事件记录。",
+    "emptyPaged": "该页暂无更早的事件记录。",
     "col": {
       "time": "时间",
       "device": "设备",
@@ -234,8 +243,10 @@
     },
     "dailyByDevice": {
       "title": "每日成本按设备拆分",
-      "subtitle": "堆叠面积图,一种颜色代表一台机器。"
+      "subtitle": "近 {days} 天堆叠面积图，一种颜色代表一台机器 ({tz})。",
+      "allRangeNote": "下方设备表统计全部历史用量；本图展示近 {days} 天趋势。"
     },
+    "empty": "暂未注册任何设备。",
     "paginationPrev": "上一页",
     "paginationNext": "下一页",
     "paginationSummary": "第 {page} / {totalPages} 页（共 {total} 台设备）",
@@ -267,7 +278,8 @@
     },
     "daily": {
       "title": "日用量趋势",
-      "subtitle": "该设备近 {days} 天的输入 / 输出 token 趋势。"
+      "subtitle": "该设备近 {days} 天的输入 / 输出 token 趋势 ({tz})。",
+      "allRangeNote": "上方累计指标包含全部历史数据；本图展示近 {days} 天趋势。"
     },
     "diagnostics": {
       "title": "客户端诊断",
@@ -364,6 +376,7 @@
       "today": "今天",
       "yesterday": "昨天",
       "last24h": "近 24h",
+      "clampedNotice": "自定义时间跨度超过 {days} 天限制，已自动收窄为以所选结束时间截止的 {days} 天窗口。",
       "granularity": {
         "hour": "按小时",
         "day": "按天",
@@ -1140,5 +1153,19 @@
     "moreCount": "（另有 {count} 项超阈预算）",
     "estimatedNote": "按公开定价估算，仅作观测提醒，不中断任何采集或上报链路。",
     "manage": "管理预算"
+  },
+  "onboarding": {
+    "title": "欢迎使用 Tokenizer",
+    "description": "Tokenizer 自动追踪 Claude Code / Codex CLI / OpenCode / Aider 等开发工具的 token 用量与成本。要看到数据，先连接你的第一台机器。",
+    "step1Title": "生成安装命令",
+    "step1Desc": "点击右侧按钮，服务器签发一条仅本次有效的安装命令（30 分钟过期）。",
+    "step2Title": "在你的 Mac / Linux / WSL 终端粘贴",
+    "step2Desc": "安装脚本会自动检测 Node、注册设备、配置后台 agent。",
+    "step3Title": "等待第一次同步",
+    "step3Desc": "客户端首次上线后约 60–90 秒，数据会自动出现在 dashboard。"
+  },
+  "common": {
+    "emptyTable": "当前视图暂无数据。",
+    "recentEventsLimit": "仅展示最近 {limit} 条原始事件。"
   }
 }

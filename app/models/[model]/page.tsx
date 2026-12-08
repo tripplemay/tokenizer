@@ -7,7 +7,7 @@ import { getDailyForModel, getModelDetail } from "@/server/summaries";
 import { requireSession } from "@/server/auth-session";
 import { buildReturnPath } from "@/shared/url";
 import { getUserTimezone } from "@/server/timezone";
-import { utcToWallClock, wallClockToUtc } from "@/server/time-buckets";
+import { clampModelRange, MAX_MODEL_RANGE_DAYS, utcToWallClock, wallClockToUtc } from "@/server/time-buckets";
 import { formatDateTimeSeconds, formatFullNumber, formatPercent, formatTokens, formatUsd } from "@/shared/format";
 import { DailyUsageChart } from "../../daily-usage-chart";
 import { SourcePill } from "../../_components/source-pill";
@@ -54,13 +54,9 @@ export default async function ModelDetailPage({
   const now = new Date();
   const toRaw = typeof sp.to === "string" && sp.to ? sp.to : utcToWallClock(now, tz);
   const fromRaw = typeof sp.from === "string" && sp.from ? sp.from : utcToWallClock(new Date(now.getTime() - 7 * DAY_MS), tz);
-  let fromMs = wallClockToUtc(fromRaw, tz).getTime();
-  let toMs = wallClockToUtc(toRaw, tz).getTime();
-  // Fall back to the last 7 days on invalid or inverted input.
-  if (!Number.isFinite(fromMs) || !Number.isFinite(toMs) || toMs <= fromMs) {
-    toMs = now.getTime();
-    fromMs = toMs - 7 * DAY_MS;
-  }
+  const parsedFromMs = wallClockToUtc(fromRaw, tz).getTime();
+  const parsedToMs = wallClockToUtc(toRaw, tz).getTime();
+  const { fromMs, toMs, clamped } = clampModelRange(parsedFromMs, parsedToMs, now.getTime());
   const pickerFrom = utcToWallClock(new Date(fromMs), tz);
   const pickerTo = utcToWallClock(new Date(toMs), tz);
 
@@ -104,6 +100,13 @@ export default async function ModelDetailPage({
         <div className="mt-2 text-xs text-gray-500">
           {pickerFrom.replace("T", " ")} → {pickerTo.replace("T", " ")} · {t(`modelDetail.range.granularity.${daily.granularity}`)} · {tz}
         </div>
+      }
+      note={
+        clamped ? (
+          <p className="mt-1 text-xs font-medium text-amber-700 dark:text-amber-300">
+            {t("modelDetail.range.clampedNotice", { days: MAX_MODEL_RANGE_DAYS })}
+          </p>
+        ) : undefined
       }
       rightSlot={<ModelRangePicker model={model} from={pickerFrom} to={pickerTo} tz={tz} />}
     />

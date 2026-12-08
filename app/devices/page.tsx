@@ -158,7 +158,14 @@ async function DailyByDeviceSection({ tenantId, range, tz }: { tenantId: string;
     <Card extra="p-6">
       <div className="mb-3">
         <h3 className="text-lg font-bold text-navy-700 dark:text-white">{t("devices.dailyByDevice.title")}</h3>
-        <p className="text-xs text-gray-600 dark:text-gray-400">{t("devices.dailyByDevice.subtitle")}</p>
+        <p className="text-xs text-gray-600 dark:text-gray-400">
+          {t("devices.dailyByDevice.subtitle", { days: dailyByDevice.dates.length, tz })}
+        </p>
+        {range === "all" ? (
+          <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+            {t("devices.dailyByDevice.allRangeNote", { days: dailyByDevice.dates.length })}
+          </p>
+        ) : null}
       </div>
       <div className="h-72">
         <DailyDeviceCostChart dates={dailyByDevice.dates} series={dailyByDevice.series} />

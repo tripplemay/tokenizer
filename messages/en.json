@@ -41,11 +41,16 @@
     },
     "dailyCost": {
       "title": "Daily Cost",
-      "subtitle": "USD per day, estimated from each model's published list price (Asia/Shanghai)."
+      "subtitle": "USD per day over the last {days} days, estimated from each model's published list price ({tz})."
     },
     "dailySource": {
       "title": "Input tokens by client tool",
-      "subtitle": "Daily input tokens broken down by client (Asia/Shanghai)."
+      "subtitle": "Daily input tokens over the last {days} days broken down by client ({tz})."
+    },
+    "emptyRange": {
+      "title": "No usage recorded in this window",
+      "description": "Your account has older activity outside this selected range. Switch to All to inspect full history.",
+      "showAll": "View all time"
     },
     "kpi": {
       "inputTokens": "Input tokens",
@@ -61,7 +66,8 @@
     },
     "daily": {
       "title": "Daily Usage",
-      "subtitle": "Input / output tokens over the last {days} days (Asia/Shanghai)."
+      "subtitle": "Input / output tokens over the last {days} days ({tz}).",
+      "allRangeNote": "Totals above cover all recorded history; daily trend charts show the last {days} days."
     },
     "projectRanking": {
       "title": "Project Ranking",
@@ -131,6 +137,9 @@
   "events": {
     "title": "Events",
     "subtitle": "Latest {count} raw usage events; each row is a single API call's stored value. Aggregate views deduct cache reuse.",
+    "subtitlePaged": "Showing {count} historical raw usage events from this cursor; each row is a single API call's stored value.",
+    "empty": "No usage events recorded yet.",
+    "emptyPaged": "No older events on this page.",
     "col": {
       "time": "Time",
       "device": "Device",
@@ -234,8 +243,10 @@
     },
     "dailyByDevice": {
       "title": "Daily cost by device",
-      "subtitle": "Stacked area — one colour per machine."
+      "subtitle": "Stacked area over the last {days} days — one colour per machine ({tz}).",
+      "allRangeNote": "Table totals below cover all recorded history; this chart shows the last {days} days."
     },
+    "empty": "No devices registered yet.",
     "paginationPrev": "Previous",
     "paginationNext": "Next",
     "paginationSummary": "Page {page} of {totalPages} ({total} devices)",
@@ -267,7 +278,8 @@
     },
     "daily": {
       "title": "Daily Usage",
-      "subtitle": "Daily input / output tokens for this device over the last {days} days."
+      "subtitle": "Daily input / output tokens for this device over the last {days} days ({tz}).",
+      "allRangeNote": "Summary cards above cover all recorded history; this chart shows the last {days} days."
     },
     "diagnostics": {
       "title": "Client diagnostics",
@@ -364,6 +376,7 @@
       "today": "Today",
       "yesterday": "Yesterday",
       "last24h": "Last 24h",
+      "clampedNotice": "Custom range exceeded {days} days and was clamped to the latest {days}-day span ending at the selected end time.",
       "granularity": {
         "hour": "hourly buckets",
         "day": "daily buckets",
@@ -1140,5 +1153,19 @@
     "moreCount": "(+{count} more active alerts)",
     "estimatedNote": "Alert only based on estimated list-price spend; collection and sync remain unaffected.",
     "manage": "Manage budgets"
+  },
+  "onboarding": {
+    "title": "Welcome to Tokenizer",
+    "description": "Tokenizer automatically tracks token usage and estimated cost across Claude Code, Codex CLI, OpenCode, Aider, and more. Connect your first machine to start collecting.",
+    "step1Title": "Generate install command",
+    "step1Desc": "Click the button on the right to issue a single-use install command (valid for 30 minutes).",
+    "step2Title": "Paste into your terminal",
+    "step2Desc": "Run it on Mac / Linux / WSL — the installer checks Node, registers the device, and sets up the background agent.",
+    "step3Title": "Wait for the first sync",
+    "step3Desc": "About 60–90 seconds after your client sends its first heartbeat, usage data appears automatically."
+  },
+  "common": {
+    "emptyTable": "No records in this view.",
+    "recentEventsLimit": "Showing up to the latest {limit} raw events."
   }
 }

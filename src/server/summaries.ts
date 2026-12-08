@@ -5,7 +5,7 @@ import { computeSummaryMetrics } from "./summary-metrics";
 import { decomposeCost, estimateCost, getModelPrice, sumCostAcrossModels, type ModelPriceRow } from "@/shared/model-pricing";
 import { getEffectivePrices } from "./model-prices";
 import { CACHE_TAGS, withFreshCache } from "./fresh-cache";
-import { bucketKeys, granularityForSpan, sqlBucket } from "./time-buckets";
+import { bucketKeys, granularityForSpan, sqlBucket, wallClockToUtc } from "./time-buckets";
 
 // Short-TTL in-memory cache with hard expiration (zero SWR) and immediate
 // write-through invalidation on ingest/heartbeat/pricing mutations. Longer 120s
@@ -934,7 +934,8 @@ export async function getDailyForDevice(
   timezone: string = "Asia/Shanghai",
 ) {
   const days = daysForRange(range);
-  const since = new Date(Date.now() - days * DAY_MS);
+  const dates = localDateRange(timezone, days);
+  const since = localRangeStartUtc(dates, timezone, days);
   const bucketExpr = utcBucketExpr(timezone);
   const rows = await prisma.$queryRaw<DailyForDeviceRow[]>(Prisma.sql`
     WITH buckets AS (
@@ -963,7 +964,7 @@ export async function getDailyForDevice(
   for (const row of rows) byDate.set(bucketDateToIso(row.date), row);
   // Zero-fill missing days so the chart x-axis always reaches today_local,
   // even on days with no events.
-  return localDateRange(timezone, days).map((date) => {
+  return dates.map((date) => {
     const row = byDate.get(date);
     return {
       date,
@@ -994,7 +995,8 @@ async function getDailyByDeviceImpl(
   timezone: string = "Asia/Shanghai",
 ) {
   const days = daysForRange(range);
-  const since = new Date(Date.now() - days * DAY_MS);
+  const sortedDates = localDateRange(timezone, days);
+  const since = localRangeStartUtc(sortedDates, timezone, days);
   const bucketExpr = utcBucketExpr(timezone);
   const rows = await prisma.$queryRaw<DailyByDeviceRow[]>(Prisma.sql`
     WITH buckets AS (
@@ -1043,7 +1045,6 @@ async function getDailyByDeviceImpl(
   const nameById = new Map(devices.map((d) => [d.id, d.name]));
   // Zero-fill missing days so the chart x-axis always reaches today_local,
   // even on days with no events.
-  const sortedDates = localDateRange(timezone, days);
   return {
     dates: sortedDates,
     series: deviceList.map((id) => ({
@@ -1055,7 +1056,21 @@ async function getDailyByDeviceImpl(
 
 async function getProjectSummaryImpl(tenantId: string, range: RangeOption = "all", filter: ProjectFilter = "all") {
   const prices = await getEffectivePrices();
-  const where = rangeWhere(range, tenantId);
+  const baseWhere = rangeWhere(range, tenantId);
+  let gitProjectIds: string[] | null = null;
+  if (filter === "gitOnly") {
+    // Filter to Git-backed projects BEFORE Top-20 ranking so valid Git projects
+    // outside the unfiltered Top 40 are never silently truncated away.
+    const gitProjects = await prisma.project.findMany({
+      where: { userId: tenantId, repoKey: { not: null } },
+      select: { id: true, repoKey: true },
+    });
+    gitProjectIds = gitProjects
+      .filter((p) => p.repoKey && p.repoKey.trim() !== "")
+      .map((p) => p.id);
+    if (gitProjectIds.length === 0) return [];
+  }
+  const where = gitProjectIds ? { ...baseWhere, projectId: { in: gitProjectIds } } : baseWhere;
   const [rows, costRows] = await Promise.all([
     prisma.usageEvent.groupBy({
       by: ["projectId"],
@@ -1064,7 +1079,7 @@ async function getProjectSummaryImpl(tenantId: string, range: RangeOption = "all
       _max: { occurredAt: true },
       _count: true,
       orderBy: { _sum: { totalTokens: "desc" } },
-      take: 40
+      take: 20
     }),
     prisma.usageEvent.groupBy({
       by: ["projectId", "model"],
@@ -1337,13 +1352,37 @@ export function localDateRange(timezone: string, days: number, now: Date = new D
   return out;
 }
 
+/**
+ * Resolve the UTC lower bound matching midnight on the first calendar day of
+ * `dates` in `timezone`, preventing SQL queries from dropping earlier-in-the-day
+ * events when `now - days * DAY_MS` falls mid-day.
+ */
+export function localRangeStartUtc(
+  dates: string[],
+  timezone: string,
+  fallbackDays: number,
+  now: Date = new Date(),
+): Date {
+  const firstDay = dates[0];
+  if (firstDay) {
+    try {
+      const start = wallClockToUtc(`${firstDay}T00:00`, timezone);
+      if (Number.isFinite(start.getTime())) return start;
+    } catch {
+      // Fall back to rolling lookback if Intl rejects the timezone string.
+    }
+  }
+  return new Date(now.getTime() - fallbackDays * DAY_MS);
+}
+
 async function getDailySummaryImpl(
   tenantId: string,
   range: RangeOption = "all",
   timezone: string = "Asia/Shanghai",
 ) {
   const days = daysForRange(range);
-  const since = new Date(Date.now() - days * DAY_MS);
+  const dates = localDateRange(timezone, days);
+  const since = localRangeStartUtc(dates, timezone, days);
   const bucketExpr = utcBucketExpr(timezone);
 
   const rows = await prisma.$queryRaw<DailySummaryRow[]>(Prisma.sql`
@@ -1374,7 +1413,7 @@ async function getDailySummaryImpl(
   for (const row of rows) byDate.set(bucketDateToIso(row.date), row);
   // Zero-fill missing days so the chart x-axis always reaches today_local,
   // even on days with no events.
-  return localDateRange(timezone, days).map((date) => {
+  return dates.map((date) => {
     const row = byDate.get(date);
     return {
       date,
@@ -1405,7 +1444,8 @@ async function getDailyCostImpl(
   timezone: string = "Asia/Shanghai",
 ) {
   const days = daysForRange(range);
-  const since = new Date(Date.now() - days * DAY_MS);
+  const dates = localDateRange(timezone, days);
+  const since = localRangeStartUtc(dates, timezone, days);
   const bucketExpr = utcBucketExpr(timezone);
 
   const rows = await prisma.$queryRaw<DailyCostByModelRow[]>(Prisma.sql`
@@ -1445,7 +1485,7 @@ async function getDailyCostImpl(
     if (cost == null) continue;
     costByDate.set(date, (costByDate.get(date) ?? 0) + cost);
   }
-  return localDateRange(timezone, days).map((date) => ({
+  return dates.map((date) => ({
     date,
     cost: costByDate.get(date) ?? 0
   }));
@@ -1466,7 +1506,8 @@ async function getDailyBySourceImpl(
   timezone: string = "Asia/Shanghai",
 ) {
   const days = daysForRange(range);
-  const since = new Date(Date.now() - days * DAY_MS);
+  const sortedDates = localDateRange(timezone, days);
+  const since = localRangeStartUtc(sortedDates, timezone, days);
   const bucketExpr = utcBucketExpr(timezone);
 
   const rows = await prisma.$queryRaw<DailyBySourceRow[]>(Prisma.sql`
@@ -1494,7 +1535,6 @@ async function getDailyBySourceImpl(
     sources.add(row.source);
     byDateSource.set(`${date}|${row.source}`, bigintToNumber(row.input));
   }
-  const sortedDates = localDateRange(timezone, days);
   const sortedSources = Array.from(sources).sort();
   return {
     dates: sortedDates,
@@ -1528,7 +1568,8 @@ async function getHomepageDailyBundleImpl(
   timezone: string = "Asia/Shanghai",
 ) {
   const days = daysForRange(range);
-  const since = new Date(Date.now() - days * DAY_MS);
+  const sortedDates = localDateRange(timezone, days);
+  const since = localRangeStartUtc(sortedDates, timezone, days);
   const bucketExpr = utcBucketExpr(timezone);
 
   const [rows, prices] = await Promise.all([
@@ -1637,7 +1678,6 @@ async function getHomepageDailyBundleImpl(
     costByDate.set(entry.date, (costByDate.get(entry.date) ?? 0) + cost);
   }
 
-  const sortedDates = localDateRange(timezone, days);
   const sortedSources = Array.from(sources).sort();
 
   return {

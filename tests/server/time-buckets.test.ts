@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   bucketKeys,
+  clampModelRange,
   granularityForSpan,
+  MAX_MODEL_RANGE_DAYS,
   sqlBucket,
   utcToWallClock,
   wallClockToUtc,
@@ -65,9 +67,19 @@ describe("wallClockToUtc / utcToWallClock", () => {
 });
 
 describe("bucketKeys", () => {
-  it("generates hourly keys across a short Shanghai window", () => {
+  it("treats [fromMs, toMs) as half-open so exact boundaries do not add a trailing empty bucket", () => {
     const from = wallClockToUtc("2026-06-10T08:00", "Asia/Shanghai").getTime();
     const to = wallClockToUtc("2026-06-10T11:00", "Asia/Shanghai").getTime();
+    expect(bucketKeys(from, to, "hour", "Asia/Shanghai")).toEqual([
+      "2026-06-10T08:00",
+      "2026-06-10T09:00",
+      "2026-06-10T10:00",
+    ]);
+  });
+
+  it("includes the final bucket when toMs falls mid-bucket", () => {
+    const from = wallClockToUtc("2026-06-10T08:00", "Asia/Shanghai").getTime();
+    const to = wallClockToUtc("2026-06-10T11:05", "Asia/Shanghai").getTime();
     expect(bucketKeys(from, to, "hour", "Asia/Shanghai")).toEqual([
       "2026-06-10T08:00",
       "2026-06-10T09:00",
@@ -76,10 +88,16 @@ describe("bucketKeys", () => {
     ]);
   });
 
-  it("generates daily keys inclusive of both ends", () => {
+  it("generates daily keys over half-open day spans", () => {
     const from = wallClockToUtc("2026-06-08T00:00", "UTC").getTime();
     const to = wallClockToUtc("2026-06-10T23:00", "UTC").getTime();
     expect(bucketKeys(from, to, "day", "UTC")).toEqual([
+      "2026-06-08",
+      "2026-06-09",
+      "2026-06-10",
+    ]);
+    const exactMidnightTo = wallClockToUtc("2026-06-11T00:00", "UTC").getTime();
+    expect(bucketKeys(from, exactMidnightTo, "day", "UTC")).toEqual([
       "2026-06-08",
       "2026-06-09",
       "2026-06-10",
@@ -93,8 +111,35 @@ describe("bucketKeys", () => {
     expect(bucketKeys(from, to, "week", "UTC")).toEqual(["2026-06-08", "2026-06-15"]);
   });
 
-  it("returns an empty array when to precedes from", () => {
+  it("returns an empty array when to <= from", () => {
     expect(bucketKeys(1000, 0, "hour", "UTC")).toEqual([]);
+    expect(bucketKeys(1000, 1000, "hour", "UTC")).toEqual([]);
+  });
+});
+
+describe("clampModelRange", () => {
+  it("falls back to 7d when invalid or inverted and clamps spans above MAX_MODEL_RANGE_DAYS", () => {
+    const now = Date.UTC(2026, 6, 15, 12, 0, 0);
+    expect(clampModelRange(NaN, now, now)).toEqual({
+      fromMs: now - 7 * DAY,
+      toMs: now,
+      clamped: false,
+    });
+    expect(clampModelRange(now, now, now)).toEqual({
+      fromMs: now - 7 * DAY,
+      toMs: now,
+      clamped: false,
+    });
+    expect(clampModelRange(now - 500 * DAY, now, now)).toEqual({
+      fromMs: now - MAX_MODEL_RANGE_DAYS * DAY,
+      toMs: now,
+      clamped: true,
+    });
+    expect(clampModelRange(now - 10 * DAY, now, now)).toEqual({
+      fromMs: now - 10 * DAY,
+      toMs: now,
+      clamped: false,
+    });
   });
 });
 

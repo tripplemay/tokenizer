@@ -437,7 +437,10 @@ async function DailyUsageSection({ tenantId, range, tz }: { tenantId: string; ra
     <Card extra="p-6">
       <div className="mb-4">
         <h3 className="text-lg font-bold text-navy-700 dark:text-white">{t("home.daily.title")}</h3>
-        <p className="text-xs text-gray-600 dark:text-gray-400">{t("home.daily.subtitle", { days: daily.length })}</p>
+        <p className="text-xs text-gray-600 dark:text-gray-400">{t("home.daily.subtitle", { days: daily.length, tz })}</p>
+        {range === "all" ? (
+          <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{t("home.daily.allRangeNote", { days: daily.length })}</p>
+        ) : null}
       </div>
       <div className="h-72">
         <DailyUsageChart data={daily} />
@@ -456,7 +459,7 @@ async function DailyCostAndSourceSection({ tenantId, range, tz }: { tenantId: st
       <Card extra="col-span-12 lg:col-span-6 p-6">
         <div className="mb-3">
           <h3 className="text-lg font-bold text-navy-700 dark:text-white">{t("home.dailyCost.title")}</h3>
-          <p className="text-xs text-gray-600 dark:text-gray-400">{t("home.dailyCost.subtitle")}</p>
+          <p className="text-xs text-gray-600 dark:text-gray-400">{t("home.dailyCost.subtitle", { days: dailyCost.length, tz })}</p>
         </div>
         <div className="h-60">
           <DailyCostChart data={dailyCost} />
@@ -465,7 +468,7 @@ async function DailyCostAndSourceSection({ tenantId, range, tz }: { tenantId: st
       <Card extra="col-span-12 lg:col-span-6 p-6">
         <div className="mb-3">
           <h3 className="text-lg font-bold text-navy-700 dark:text-white">{t("home.dailySource.title")}</h3>
-          <p className="text-xs text-gray-600 dark:text-gray-400">{t("home.dailySource.subtitle")}</p>
+          <p className="text-xs text-gray-600 dark:text-gray-400">{t("home.dailySource.subtitle", { days: dailySource.dates.length, tz })}</p>
         </div>
         <div className="h-60">
           <DailySourceChart dates={dailySource.dates} series={dailySource.series} />

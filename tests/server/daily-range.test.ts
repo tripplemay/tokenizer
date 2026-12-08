@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { localDateRange } from "@/server/summaries";
+import { localDateRange, localRangeStartUtc } from "@/server/summaries";
 
 describe("localDateRange", () => {
   it("returns exactly `days` ascending yyyy-mm-dd strings", () => {
@@ -44,5 +44,29 @@ describe("localDateRange", () => {
     const out = localDateRange("America/Los_Angeles", 3, new Date("2026-03-09T12:00:00Z"));
     // 2026-03-09T12:00Z = 05:00 PDT → "today" = 2026-03-09
     expect(out).toEqual(["2026-03-07", "2026-03-08", "2026-03-09"]);
+  });
+});
+
+describe("localRangeStartUtc", () => {
+  it("anchors the lower bound to local midnight of dates[0] rather than rolling now - days", () => {
+    // Now is 2026-05-25T16:30:00Z (= 2026-05-26 00:30 Asia/Shanghai).
+    // 7d localDateRange ends on 2026-05-26 and starts on 2026-05-20.
+    const now = new Date("2026-05-25T16:30:00Z");
+    const dates = localDateRange("Asia/Shanghai", 7, now);
+    expect(dates[0]).toBe("2026-05-20");
+    // Midnight 2026-05-20T00:00+08:00 == 2026-05-19T16:00:00.000Z (not 16:30Z).
+    expect(localRangeStartUtc(dates, "Asia/Shanghai", 7, now).toISOString()).toBe(
+      "2026-05-19T16:00:00.000Z"
+    );
+  });
+
+  it("handles DST spring-forward day start cleanly", () => {
+    const now = new Date("2026-03-09T12:00:00Z");
+    const dates = localDateRange("America/Los_Angeles", 2, now);
+    expect(dates).toEqual(["2026-03-08", "2026-03-09"]);
+    // 2026-03-08T00:00 in America/Los_Angeles is PST (UTC-8) -> 08:00Z.
+    expect(localRangeStartUtc(dates, "America/Los_Angeles", 2, now).toISOString()).toBe(
+      "2026-03-08T08:00:00.000Z"
+    );
   });
 });

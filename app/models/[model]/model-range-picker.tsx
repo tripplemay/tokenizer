@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 
 // Wall-clock "YYYY-MM-DDTHH:MM" for an instant in `tz`. Presets compute against
@@ -41,7 +41,14 @@ export function ModelRangePicker({
   const [localFrom, setLocalFrom] = useState(from);
   const [localTo, setLocalTo] = useState(to);
 
+  useEffect(() => {
+    setLocalFrom(from);
+    setLocalTo(to);
+  }, [from, to]);
+
   const navigate = (f: string, tt: string) => {
+    setLocalFrom(f);
+    setLocalTo(tt);
     const params = new URLSearchParams({ from: f, to: tt });
     router.push(`/models/${encodeURIComponent(model)}?${params.toString()}`);
   };
