@@ -23,7 +23,7 @@
       "title": "首页订阅摘要条与展开卡片等效月用量金额集成及中英双语 i18n",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "app/page.tsx 并行预热 getSubscriptionEquivalentMonthly 并通过 Suspense SubscriptionSection 注入 SubscriptionCard；SubscriptionCollapsible 支持可选 equivalentTotal 与 item.equivalentLabel；SubscriptionCard 保持无 equivalentMonthly 参数时 100% 向后兼容，传入时在 4 家订阅卡片内嵌轻量 EquivalentMonthlyCallout（不增加 <Card>/shadow-3xl/<details>）展示估算金额、置信度、推算依据、Antigravity 双池拆解、non-ok 状态与 caveats；messages/zh-CN.json 与 messages/en.json 对称新增 subscription.equivalent.*；tests/shared/subscription-equivalent-ui.test.ts 与既有 SubscriptionCard 测试全绿。"
     },
     {

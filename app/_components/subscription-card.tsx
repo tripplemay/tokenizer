@@ -3,11 +3,35 @@ import { getLocale, getTranslations } from "next-intl/server";
 import Card from "@/components/card";
 import { getQuotaLatest, type QuotaLatestProvider, type QuotaLatestWindow } from "@/server/quota";
 import { getUserTimezone } from "@/server/timezone";
-import { formatUsd } from "@/shared/format";
-import { formatQuotaTimestamp, getQuotaFreshness, getQuotaRemaining, getQuotaWindowDuration, orderQuotaAccounts, summarizeProviderQuota, type ProviderQuotaSummary } from "@/shared/quota-presentation";
-import { SubscriptionCollapsible, type SubscriptionSummaryItem } from "./subscription-collapsible";
+import { formatTokens, formatUsd } from "@/shared/format";
+import {
+  formatQuotaTimestamp,
+  getQuotaFreshness,
+  getQuotaRemaining,
+  getQuotaWindowDuration,
+  orderQuotaAccounts,
+  summarizeProviderQuota,
+  type ProviderQuotaSummary
+} from "@/shared/quota-presentation";
+import {
+  formatEquivalentMonthlyUsd,
+  type EquivalentConfidence,
+  type ProviderEquivalentEstimate,
+  type SubscriptionEquivalentSummary
+} from "@/shared/subscription-equivalent";
+import {
+  SubscriptionCollapsible,
+  type SubscriptionEquivalentTotalChip,
+  type SubscriptionSummaryItem
+} from "./subscription-collapsible";
 
-export async function SubscriptionCard({ userId }: { userId: string }) {
+export async function SubscriptionCard({
+  userId,
+  equivalentMonthly
+}: {
+  userId: string;
+  equivalentMonthly?: SubscriptionEquivalentSummary | null;
+}) {
   const t = await getTranslations();
   const locale = await getLocale();
   const tz = await getUserTimezone(userId);
@@ -36,26 +60,70 @@ export async function SubscriptionCard({ userId }: { userId: string }) {
 
   const cards: React.ReactNode[] = [];
   const summaries: SubscriptionSummaryItem[] = [];
+  const equivByProvider = equivalentMonthly?.byProvider ?? {};
   if (codexAccounts.length > 0) {
-    cards.push(<CodexSubscriptionCard key="codex-chatgpt" accounts={codexAccounts} t={t} tz={tz} locale={locale} now={now} />);
-    summaries.push(buildSummaryItem(summarizeProviderQuota("codex-chatgpt", codexAccounts, now), t));
+    cards.push(
+      <CodexSubscriptionCard
+        key="codex-chatgpt"
+        accounts={codexAccounts}
+        equivalent={equivByProvider["codex-chatgpt"] ?? null}
+        t={t}
+        tz={tz}
+        locale={locale}
+        now={now}
+      />
+    );
+    summaries.push(buildSummaryItem(summarizeProviderQuota("codex-chatgpt", codexAccounts, now), t, equivByProvider["codex-chatgpt"]));
   }
   if (antigravityAccounts.length > 0) {
-    cards.push(<AntigravitySubscriptionCard key="antigravity" accounts={antigravityAccounts} t={t} tz={tz} locale={locale} now={now} />);
-    summaries.push(buildSummaryItem(summarizeProviderQuota("antigravity", antigravityAccounts, now), t));
+    cards.push(
+      <AntigravitySubscriptionCard
+        key="antigravity"
+        accounts={antigravityAccounts}
+        equivalent={equivByProvider.antigravity ?? null}
+        t={t}
+        tz={tz}
+        locale={locale}
+        now={now}
+      />
+    );
+    summaries.push(buildSummaryItem(summarizeProviderQuota("antigravity", antigravityAccounts, now), t, equivByProvider.antigravity));
   }
   if (grokAccounts.length > 0) {
-    cards.push(<GrokSubscriptionCard key="grok-build" accounts={grokAccounts} t={t} tz={tz} locale={locale} now={now} />);
-    summaries.push(buildSummaryItem(summarizeProviderQuota("grok-build", grokAccounts, now), t));
+    cards.push(
+      <GrokSubscriptionCard
+        key="grok-build"
+        accounts={grokAccounts}
+        equivalent={equivByProvider["grok-build"] ?? null}
+        t={t}
+        tz={tz}
+        locale={locale}
+        now={now}
+      />
+    );
+    summaries.push(buildSummaryItem(summarizeProviderQuota("grok-build", grokAccounts, now), t, equivByProvider["grok-build"]));
   }
   if (cursorAccounts.length > 0) {
-    cards.push(<CursorSubscriptionCard key="cursor" accounts={cursorAccounts} t={t} tz={tz} locale={locale} now={now} />);
-    summaries.push(buildSummaryItem(summarizeProviderQuota("cursor", cursorAccounts, now), t));
+    cards.push(
+      <CursorSubscriptionCard
+        key="cursor"
+        accounts={cursorAccounts}
+        equivalent={equivByProvider.cursor ?? null}
+        t={t}
+        tz={tz}
+        locale={locale}
+        now={now}
+      />
+    );
+    summaries.push(buildSummaryItem(summarizeProviderQuota("cursor", cursorAccounts, now), t, equivByProvider.cursor));
   }
 
   if (cards.length === 0) {
     return <EmptyStateCard t={t} />;
   }
+
+  const equivalentTotal = buildEquivalentTotalChip(equivalentMonthly, t);
+
   return (
     <SubscriptionCollapsible
       title={t("subscription.summary.title")}
@@ -63,6 +131,7 @@ export async function SubscriptionCard({ userId }: { userId: string }) {
       collapseLabel={t("subscription.summary.collapse")}
       pendingRefreshLabel={t("subscription.codex.pendingRefresh")}
       summaries={summaries}
+      equivalentTotal={equivalentTotal}
     >
       {cards.length === 1 ? cards[0] : <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">{cards}</div>}
     </SubscriptionCollapsible>
@@ -72,11 +141,43 @@ export async function SubscriptionCard({ userId }: { userId: string }) {
 type Translator = (key: string, values?: Record<string, string | number>) => string;
 type SnapshotContext = { t: Translator; tz: string; locale: string; now: number };
 
-function buildSummaryItem(summary: ProviderQuotaSummary, t: Translator): SubscriptionSummaryItem {
+function buildEquivalentTotalChip(
+  equivalentMonthly: SubscriptionEquivalentSummary | null | undefined,
+  t: Translator
+): SubscriptionEquivalentTotalChip | null {
+  const totalUsd = equivalentMonthly?.totals?.totalEquivalentMonthlyUsd;
+  if (totalUsd == null || !Number.isFinite(totalUsd) || totalUsd <= 0) {
+    return null;
+  }
+  const amount = formatEquivalentMonthlyUsd(totalUsd);
+  return {
+    label: t("subscription.equivalent.summaryTotalLabel"),
+    value: equivalentMonthly!.totals.hasPartialEstimate
+      ? t("subscription.equivalent.summaryTotalPartialValue", { amount })
+      : t("subscription.equivalent.summaryTotalValue", { amount }),
+    tooltip: t("subscription.equivalent.summaryTotalTooltip", {
+      included: equivalentMonthly!.totals.includedProviderCount,
+      total: equivalentMonthly!.totals.activeProviderCount
+    })
+  };
+}
+
+function buildSummaryItem(
+  summary: ProviderQuotaSummary,
+  t: Translator,
+  equivalent?: ProviderEquivalentEstimate | null
+): SubscriptionSummaryItem {
   const { buckets, ...base } = summary;
+  const equivalentLabel =
+    equivalent?.status === "ok" && equivalent.equivalentMonthlyUsd != null
+      ? t("subscription.equivalent.pillValue", {
+          amount: formatEquivalentMonthlyUsd(equivalent.equivalentMonthlyUsd)
+        })
+      : null;
   return {
     ...base,
     label: t(`subscription.summary.providers.${base.provider}`),
+    ...(equivalentLabel ? { equivalentLabel } : {}),
     ...(buckets
       ? {
           buckets: buckets.map((b) => ({
@@ -88,7 +189,14 @@ function buildSummaryItem(summary: ProviderQuotaSummary, t: Translator): Subscri
   };
 }
 
-function CodexSubscriptionCard({ accounts, t, tz, locale, now }: { accounts: QuotaLatestProvider[] } & SnapshotContext) {
+function CodexSubscriptionCard({
+  accounts,
+  equivalent,
+  t,
+  tz,
+  locale,
+  now
+}: { accounts: QuotaLatestProvider[]; equivalent?: ProviderEquivalentEstimate | null } & SnapshotContext) {
   return (
     <Card extra="p-6" data-provider="codex-chatgpt">
       <div className="mb-4 flex items-center gap-2">
@@ -100,6 +208,7 @@ function CodexSubscriptionCard({ accounts, t, tz, locale, now }: { accounts: Quo
       <p className="mb-2 text-xs font-medium text-gray-600 dark:text-gray-400">{t("subscription.codex.latestSnapshot")}</p>
       <p className="mb-4 text-xs text-gray-500 dark:text-gray-400">{t("subscription.codex.windowTimesHint")}</p>
       <AccountSnapshot codex={accounts[0]} t={t} tz={tz} locale={locale} now={now} />
+      {equivalent && <EquivalentMonthlyCallout estimate={equivalent} t={t} locale={locale} />}
       {accounts.length > 1 && (
         <details className="mt-5 border-t border-gray-200 pt-4 dark:border-white/10">
           <summary className="cursor-pointer text-sm font-medium text-navy-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500 dark:text-white">
@@ -156,7 +265,14 @@ function groupAntigravityWindows(windows: QuotaLatestWindow[], defaultGroup: str
     }));
 }
 
-function AntigravitySubscriptionCard({ accounts, t, tz, locale, now }: { accounts: QuotaLatestProvider[] } & SnapshotContext) {
+function AntigravitySubscriptionCard({
+  accounts,
+  equivalent,
+  t,
+  tz,
+  locale,
+  now
+}: { accounts: QuotaLatestProvider[]; equivalent?: ProviderEquivalentEstimate | null } & SnapshotContext) {
   return (
     <Card extra="p-6" data-provider="antigravity">
       <div className="mb-4 flex items-center gap-2">
@@ -168,6 +284,7 @@ function AntigravitySubscriptionCard({ accounts, t, tz, locale, now }: { account
       <p className="mb-2 text-xs font-medium text-gray-600 dark:text-gray-400">{t("subscription.antigravity.latestSnapshot")}</p>
       <p className="mb-4 text-xs text-gray-500 dark:text-gray-400">{t("subscription.antigravity.windowTimesHint")}</p>
       <AntigravityAccountSnapshot account={accounts[0]} t={t} tz={tz} locale={locale} now={now} />
+      {equivalent && <EquivalentMonthlyCallout estimate={equivalent} t={t} locale={locale} />}
       {accounts.length > 1 && (
         <details className="mt-5 border-t border-gray-200 pt-4 dark:border-white/10">
           <summary className="cursor-pointer text-sm font-medium text-navy-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500 dark:text-white">
@@ -215,7 +332,14 @@ function AntigravityAccountSnapshot({ account, t, tz, locale, now }: { account: 
   );
 }
 
-function GrokSubscriptionCard({ accounts, t, tz, locale, now }: { accounts: QuotaLatestProvider[] } & SnapshotContext) {
+function GrokSubscriptionCard({
+  accounts,
+  equivalent,
+  t,
+  tz,
+  locale,
+  now
+}: { accounts: QuotaLatestProvider[]; equivalent?: ProviderEquivalentEstimate | null } & SnapshotContext) {
   return (
     <Card extra="p-6" data-provider="grok-build">
       <div className="mb-4 flex items-center gap-2">
@@ -227,6 +351,7 @@ function GrokSubscriptionCard({ accounts, t, tz, locale, now }: { accounts: Quot
       <p className="mb-2 text-xs font-medium text-gray-600 dark:text-gray-400">{t("subscription.grok.latestSnapshot")}</p>
       <p className="mb-4 text-xs text-gray-500 dark:text-gray-400">{t("subscription.grok.windowTimesHint")}</p>
       <GrokAccountSnapshot account={accounts[0]} t={t} tz={tz} locale={locale} now={now} />
+      {equivalent && <EquivalentMonthlyCallout estimate={equivalent} t={t} locale={locale} />}
       {accounts.length > 1 && (
         <details className="mt-5 border-t border-gray-200 pt-4 dark:border-white/10">
           <summary className="cursor-pointer text-sm font-medium text-navy-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500 dark:text-white">
@@ -318,7 +443,14 @@ function GrokAccountSnapshot({ account, t, tz, locale, now }: { account: QuotaLa
   );
 }
 
-function CursorSubscriptionCard({ accounts, t, tz, locale, now }: { accounts: QuotaLatestProvider[] } & SnapshotContext) {
+function CursorSubscriptionCard({
+  accounts,
+  equivalent,
+  t,
+  tz,
+  locale,
+  now
+}: { accounts: QuotaLatestProvider[]; equivalent?: ProviderEquivalentEstimate | null } & SnapshotContext) {
   return (
     <Card extra="p-6" data-provider="cursor">
       <div className="mb-4 flex items-center gap-2">
@@ -330,6 +462,7 @@ function CursorSubscriptionCard({ accounts, t, tz, locale, now }: { accounts: Qu
       <p className="mb-2 text-xs font-medium text-gray-600 dark:text-gray-400">{t("subscription.cursor.latestSnapshot")}</p>
       <p className="mb-4 text-xs text-gray-500 dark:text-gray-400">{t("subscription.cursor.windowTimesHint")}</p>
       <CursorAccountSnapshot account={accounts[0]} t={t} tz={tz} locale={locale} now={now} />
+      {equivalent && <EquivalentMonthlyCallout estimate={equivalent} t={t} locale={locale} />}
       {accounts.length > 1 && (
         <details className="mt-5 border-t border-gray-200 pt-4 dark:border-white/10">
           <summary className="cursor-pointer text-sm font-medium text-navy-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500 dark:text-white">
@@ -521,6 +654,190 @@ function RateLimitRow({ codeReview = false, labelOverride, window: w, t, tz, loc
           </p>
         )}
       </div>
+    </div>
+  );
+}
+
+const CONFIDENCE_BADGE_CLASS: Record<EquivalentConfidence, string> = {
+  high: "bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300",
+  medium: "bg-sky-100 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300",
+  low: "bg-amber-100 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300"
+};
+
+function formatWindowSecondsLabel(seconds: number | null, t: Translator, locale: string): string {
+  if (seconds == null || !Number.isSafeInteger(seconds) || seconds <= 0) {
+    return t("subscription.codex.windowUnknown");
+  }
+  const duration = getQuotaWindowDuration({ limit_window_seconds: seconds });
+  if (!duration) {
+    return t("subscription.codex.windowUnknown");
+  }
+  if (duration.unit === "week" && duration.value === 1) {
+    return t("subscription.codex.windowWeekly");
+  }
+  return new Intl.NumberFormat(locale, {
+    style: "unit",
+    unit: duration.unit,
+    unitDisplay: "long"
+  }).format(duration.value);
+}
+
+function EquivalentMonthlyCallout({
+  estimate,
+  t,
+  locale
+}: {
+  estimate: ProviderEquivalentEstimate;
+  t: Translator;
+  locale: string;
+}) {
+  const isOk = estimate.status === "ok" && estimate.equivalentMonthlyUsd != null;
+  const displayValue = isOk
+    ? t("subscription.equivalent.monthlyValue", {
+        amount: formatEquivalentMonthlyUsd(estimate.equivalentMonthlyUsd)
+      })
+    : "—";
+
+  const periodLabel = formatWindowSecondsLabel(estimate.windowSeconds, t, locale);
+  const caveats: string[] = [];
+
+  if (estimate.partialPools) {
+    caveats.push(t("subscription.equivalent.caveats.partialPools"));
+  }
+  if (isOk && estimate.unpricedTokens > 0) {
+    caveats.push(
+      t("subscription.equivalent.caveats.unpricedTokens", {
+        tokens: formatTokens(estimate.unpricedTokens)
+      })
+    );
+  }
+  if (estimate.unattributedTokens > 0) {
+    caveats.push(
+      t("subscription.equivalent.caveats.unattributedTokens", {
+        tokens: formatTokens(estimate.unattributedTokens)
+      })
+    );
+  }
+  if (isOk && estimate.grokProductBasis === "GrokBuild") {
+    caveats.push(t("subscription.equivalent.caveats.grokBuildBasis"));
+  } else if (isOk && estimate.grokProductBasis === "total_pool") {
+    caveats.push(t("subscription.equivalent.caveats.grokTotalPoolBasis"));
+  }
+  if (estimate.multiAccountCaveat) {
+    caveats.push(t("subscription.equivalent.caveats.multiAccount"));
+  }
+  if (estimate.planChangedWithinLookback && estimate.currentPlanLabel) {
+    caveats.push(
+      t("subscription.equivalent.caveats.planChanged", {
+        plan: estimate.currentPlanLabel
+      })
+    );
+  }
+  if (isOk && estimate.usedShortWindowFallback) {
+    caveats.push(
+      t("subscription.equivalent.caveats.shortWindow", {
+        window: periodLabel
+      })
+    );
+  }
+
+  return (
+    <div
+      data-equivalent-provider={estimate.provider}
+      data-equivalent-status={estimate.status}
+      className="mt-4 rounded-xl border border-gray-200/80 bg-gray-50/70 p-3.5 dark:border-white/10 dark:bg-white/[0.03]"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-xs font-semibold text-gray-600 dark:text-gray-300">
+          {t("subscription.equivalent.title")}
+        </span>
+        <div className="flex items-center gap-2">
+          <span className="text-sm font-bold tabular-nums text-navy-700 dark:text-white">
+            {displayValue}
+          </span>
+          {isOk && estimate.confidence && (
+            <span
+              data-equivalent-confidence={estimate.confidence}
+              className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${CONFIDENCE_BADGE_CLASS[estimate.confidence]}`}
+            >
+              {t(`subscription.equivalent.confidence.${estimate.confidence}`)}
+            </span>
+          )}
+        </div>
+      </div>
+
+      {isOk ? (
+        estimate.pools.length > 1 ? (
+          <div className="mt-2 space-y-1.5">
+            <p className="text-[11px] text-gray-500 dark:text-gray-400">
+              {t("subscription.equivalent.basisMultiPool")}
+            </p>
+            <div className="space-y-1">
+              {estimate.pools.map((pool) => {
+                const poolLabel =
+                  pool.poolKey === "gemini" || pool.poolKey === "thirdParty"
+                    ? t(`subscription.summary.antigravityBuckets.${pool.poolKey}`)
+                    : pool.poolKey;
+                return (
+                  <div
+                    key={pool.poolKey}
+                    data-equivalent-pool={pool.poolKey}
+                    className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-600 dark:text-gray-300"
+                  >
+                    <span className="font-medium">{poolLabel}</span>
+                    {pool.status === "ok" && pool.equivalentMonthlyUsd != null ? (
+                      <span className="tabular-nums">
+                        <span className="font-semibold text-navy-700 dark:text-white">
+                          {t("subscription.equivalent.monthlyValue", {
+                            amount: formatEquivalentMonthlyUsd(pool.equivalentMonthlyUsd)
+                          })}
+                        </span>{" "}
+                        <span className="text-[11px] text-gray-500 dark:text-gray-400">
+                          (
+                          {t("subscription.equivalent.poolRow", {
+                            cost: formatUsd(pool.observedCostUsd),
+                            monthShare: (pool.observedMonthShare * 100).toFixed(1)
+                          })}
+                          )
+                        </span>
+                      </span>
+                    ) : (
+                      <span className="text-[11px] text-gray-500 dark:text-gray-400">
+                        {t(`subscription.equivalent.poolStatusShort.${pool.status}`)}
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        ) : (
+          <p className="mt-1.5 text-[11px] text-gray-500 dark:text-gray-400">
+            {t("subscription.equivalent.basis", {
+              cycles: estimate.cycleCount,
+              window: periodLabel,
+              cost: formatUsd(estimate.observedCostUsd),
+              monthShare: (estimate.observedMonthShare * 100).toFixed(1)
+            })}
+          </p>
+        )
+      ) : (
+        <p className="mt-1.5 text-[11px] text-gray-500 dark:text-gray-400">
+          {estimate.status === "insufficient_sample"
+            ? t("subscription.equivalent.status.insufficient_sample", {
+                observedPct: Math.round(estimate.observedWindowUnits * 100)
+              })
+            : t(`subscription.equivalent.status.${estimate.status}`)}
+        </p>
+      )}
+
+      {caveats.length > 0 && (
+        <div className="mt-2 space-y-0.5 text-[11px] text-gray-500 dark:text-gray-400">
+          {caveats.map((line) => (
+            <p key={line}>{line}</p>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { requireSession } from "@/server/auth-session";
 import { getUserTimezone } from "@/server/timezone";
 import { getDashboardVersion } from "@/server/fresh-cache";
 import { getQuotaLatest } from "@/server/quota";
+import { getSubscriptionEquivalentMonthly } from "@/server/subscription-equivalent";
 import { getBudgetStatuses } from "@/server/budgets";
 import type { BudgetLevel } from "@/shared/budget";
 import { MdInput, MdOutput, MdCached, MdSpeed, MdSave, MdDevices, MdInsights, MdArrowUpward, MdArrowDownward, MdRemove, MdBolt, MdPaid } from "react-icons/md";
@@ -86,6 +87,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   // overview rollup so Suspense boundaries resolve without a serial waterfall.
   void tzPromise.then((resolvedTz) => getHomepageDailyBundle(tenantId, range, resolvedTz));
   void getQuotaLatest(tenantId);
+  void getSubscriptionEquivalentMonthly(tenantId);
   const [tz, t, overview] = await Promise.all([
     tzPromise,
     getTranslations(),
@@ -176,7 +178,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
 
       {/* SUBSCRIPTION ROW */}
       <Suspense fallback={<SubscriptionCardSkeleton />}>
-        <SubscriptionCard userId={tenantId} />
+        <SubscriptionSection tenantId={tenantId} />
       </Suspense>
 
       {/* KPI ROW — same column rhythm as Scale row */}
@@ -273,6 +275,11 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
 }
 
 // ---- Streamed sections ---------------------------------------------------
+
+async function SubscriptionSection({ tenantId }: { tenantId: string }) {
+  const equivalentMonthly = await getSubscriptionEquivalentMonthly(tenantId);
+  return <SubscriptionCard userId={tenantId} equivalentMonthly={equivalentMonthly} />;
+}
 
 async function HeroSection({
   tenantId,

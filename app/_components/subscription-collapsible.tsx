@@ -11,6 +11,13 @@ export type SubscriptionSummaryBucketItem = QuotaSummaryBucket & {
 export type SubscriptionSummaryItem = Omit<ProviderQuotaSummary, "buckets"> & {
   label: string;
   buckets?: SubscriptionSummaryBucketItem[];
+  equivalentLabel?: string | null;
+};
+
+export type SubscriptionEquivalentTotalChip = {
+  label: string;
+  value: string;
+  tooltip?: string;
 };
 
 const DOT_CLASS_BY_TONE: Record<QuotaSummaryTone, string> = {
@@ -67,6 +74,7 @@ export function SubscriptionCollapsible({
   collapseLabel,
   pendingRefreshLabel,
   summaries,
+  equivalentTotal,
   children
 }: {
   title: string;
@@ -74,6 +82,7 @@ export function SubscriptionCollapsible({
   collapseLabel: string;
   pendingRefreshLabel: string;
   summaries: SubscriptionSummaryItem[];
+  equivalentTotal?: SubscriptionEquivalentTotalChip | null;
   children: React.ReactNode;
 }) {
   const [expanded, setExpanded] = useState(false);
@@ -89,11 +98,21 @@ export function SubscriptionCollapsible({
         onClick={() => setExpanded((prev) => !prev)}
         className={`flex w-full flex-wrap items-center justify-between gap-3 rounded-[20px] border bg-white px-5 py-3 text-left transition-colors hover:bg-gray-50/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:bg-navy-800 dark:hover:bg-white/[0.03] ${barBorderClass}`}
       >
-        <span className="inline-flex items-center gap-2.5">
+        <span className="inline-flex flex-wrap items-center gap-2.5">
           <span className="inline-flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full bg-brand-500/10 text-brand-500">
             <MdBolt className="h-4 w-4" />
           </span>
           <span className="text-sm font-bold text-navy-700 dark:text-white">{title}</span>
+          {equivalentTotal && (
+            <span
+              data-summary-equivalent-total="true"
+              title={equivalentTotal.tooltip}
+              className="inline-flex items-center gap-1 rounded-full border border-brand-500/25 bg-brand-500/10 px-2.5 py-0.5 text-xs font-medium text-brand-600 dark:border-brand-400/30 dark:bg-brand-500/15 dark:text-brand-300"
+            >
+              <span className="opacity-85">{equivalentTotal.label}</span>
+              <span className="font-semibold tabular-nums">{equivalentTotal.value}</span>
+            </span>
+          )}
         </span>
 
         <span className="flex flex-wrap items-center gap-2">
@@ -139,6 +158,19 @@ export function SubscriptionCollapsible({
                     <span className={`h-2 w-2 flex-shrink-0 rounded-full ${DOT_CLASS_BY_TONE[item.tone]}`} aria-hidden="true" />
                     <span>{item.label}</span>
                     <span className="font-semibold tabular-nums">{valueText}</span>
+                  </>
+                )}
+                {item.equivalentLabel && (
+                  <>
+                    <span className="opacity-40" aria-hidden="true">
+                      ·
+                    </span>
+                    <span
+                      data-summary-provider-equivalent={item.provider}
+                      className="font-medium opacity-85 tabular-nums"
+                    >
+                      {item.equivalentLabel}
+                    </span>
                   </>
                 )}
                 {item.accountCount > 1 && <span className="text-[11px] opacity-70">+{item.accountCount - 1}</span>}

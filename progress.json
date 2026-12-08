@@ -2,11 +2,11 @@
   "status": "building",
   "user_goal": "新增订阅等效月用量金额功能：基于近 30 天多周期配额消耗占比与 API 估算成本对齐，推算各订阅 100% 满额等效月用量美元金额并集成至首页订阅摘要条与展开卡片（BL-SUBSCRIPTION-EQUIV-MONTHLY）。",
   "total_features": 5,
-  "completed_features": 2,
+  "completed_features": 3,
   "fix_rounds": 0,
   "current_sprint": "BL-SUBSCRIPTION-EQUIV-MONTHLY",
   "dashboard_url": null,
-  "last_updated": "2026-12-08T06:49:20Z",
+  "last_updated": "2026-12-08T06:50:55Z",
   "reference_docs": [
     "docs/specs/BL-SUBSCRIPTION-EQUIV-MONTHLY-spec.md",
     "docs/specs/BL-HOMEPAGE-CODEX-QUOTA-spec.md"

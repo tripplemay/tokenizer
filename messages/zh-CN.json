@@ -507,6 +507,45 @@
     "footer": {
       "viaDevice": "最近上报：{time} · 设备：{device}",
       "reportedAt": "最近上报：{time}"
+    },
+    "equivalent": {
+      "title": "等效月用量金额",
+      "summaryTotalLabel": "等效月额度",
+      "summaryTotalValue": "~{amount}/月",
+      "summaryTotalPartialValue": "~{amount}+/月",
+      "summaryTotalTooltip": "近 30 天推算的订阅满额等效 API 月价值（已计入 {included}/{total} 个活跃订阅）",
+      "pillValue": "~{amount}/月",
+      "monthlyValue": "~{amount} / 月",
+      "confidence": {
+        "high": "高置信",
+        "medium": "中置信",
+        "low": "低置信"
+      },
+      "basis": "基于近 30 天 {cycles} 个周期（{window}）：已观测 API 消耗 {cost} ÷ 月配额占比 {monthShare}%",
+      "basisMultiPool": "基于近 30 天多池聚合推算（30 天标准月）",
+      "poolRow": "{cost} ÷ {monthShare}%",
+      "poolStatusShort": {
+        "insufficient_sample": "样本不足",
+        "no_usage_events": "无用量",
+        "unpriced_only": "未定价",
+        "missing_window_duration": "缺周期"
+      },
+      "status": {
+        "insufficient_sample": "近 30 天有效配额消耗不足（已观测 {observedPct}%，需 ≥5%），累积更多用量后自动推算。",
+        "no_usage_events": "近 30 天配额周期内暂无对应工具的 token 用量记录。",
+        "unpriced_only": "周期内记录的 token 均来自未定价模型，暂无法估算金额。",
+        "missing_window_duration": "当前配额快照缺少周期时长元数据，无法换算月配额比例。"
+      },
+      "caveats": {
+        "partialPools": "合计暂仅含已活跃模型池（其余池样本不足）。",
+        "unpricedTokens": "未计入 {tokens} 未定价 token，实际等效金额可能更高。",
+        "unattributedTokens": "另有 {tokens} 无模型名 token 未归入具体池。",
+        "grokBuildBasis": "已按 GrokBuild 占比剔除网页 GrokChat 消耗。",
+        "grokTotalPoolBasis": "按总池比例估算（若混用网页 GrokChat，估值可能偏低）。",
+        "multiAccount": "检测到同设备多账号并行使用，估值可能偏高。",
+        "planChanged": "套餐已变更为 {plan}，仅统计变更后的周期。",
+        "shortWindow": "当前仅采集到短周期窗口（{window}），月度外推波动较大。"
+      }
     }
   },
   "upgradeBanner": {

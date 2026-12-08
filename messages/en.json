@@ -507,6 +507,45 @@
     "footer": {
       "viaDevice": "Last reported: {time} · via {device}",
       "reportedAt": "Last reported: {time}"
+    },
+    "equivalent": {
+      "title": "Equivalent monthly quota",
+      "summaryTotalLabel": "Equiv. monthly",
+      "summaryTotalValue": "~{amount}/mo",
+      "summaryTotalPartialValue": "~{amount}+/mo",
+      "summaryTotalTooltip": "Estimated full-quota monthly API value over 30d ({included}/{total} active subscriptions included)",
+      "pillValue": "~{amount}/mo",
+      "monthlyValue": "~{amount} / mo",
+      "confidence": {
+        "high": "High confidence",
+        "medium": "Medium confidence",
+        "low": "Low confidence"
+      },
+      "basis": "Based on {cycles} {window} cycle(s) over 30d: {cost} API spend ÷ {monthShare}% monthly quota",
+      "basisMultiPool": "Aggregated across active model pools over 30d",
+      "poolRow": "{cost} ÷ {monthShare}%",
+      "poolStatusShort": {
+        "insufficient_sample": "Low sample",
+        "no_usage_events": "No events",
+        "unpriced_only": "Unpriced",
+        "missing_window_duration": "No window"
+      },
+      "status": {
+        "insufficient_sample": "Not enough quota delta in the last 30d ({observedPct}% observed; requires ≥5%).",
+        "no_usage_events": "No matching token usage events recorded within recent quota cycles.",
+        "unpriced_only": "All matched tokens belong to unpriced models; unable to estimate USD value.",
+        "missing_window_duration": "Quota snapshots lack window duration metadata to normalize to a monthly share."
+      },
+      "caveats": {
+        "partialPools": "Total currently reflects active pools only (other pools lack enough sample).",
+        "unpricedTokens": "Excludes {tokens} unpriced tokens; actual equivalent value may be higher.",
+        "unattributedTokens": "{tokens} tokens without a model name were excluded from pool splits.",
+        "grokBuildBasis": "Uses GrokBuild share to exclude web GrokChat pool usage.",
+        "grokTotalPoolBasis": "Estimated from total pool share (may underestimate if web GrokChat was also used).",
+        "multiAccount": "Multiple active accounts detected on the same device; estimate may be overstated.",
+        "planChanged": "Plan changed to {plan}; computed from post-change cycles only.",
+        "shortWindow": "Derived from a short window ({window}); monthly extrapolation has higher variance."
+      }
     }
   },
   "upgradeBanner": {
