@@ -57,6 +57,11 @@ export async function SubscriptionCard({
     latest.accountsByProvider?.["cursor"] ?? (legacyCursor ? [legacyCursor] : []),
     now
   );
+  const legacyKimi = latest.byProvider["kimi-code"];
+  const kimiAccounts = orderQuotaAccounts(
+    latest.accountsByProvider?.["kimi-code"] ?? (legacyKimi ? [legacyKimi] : []),
+    now
+  );
 
   const cards: React.ReactNode[] = [];
   const summaries: SubscriptionSummaryItem[] = [];
@@ -116,6 +121,20 @@ export async function SubscriptionCard({
       />
     );
     summaries.push(buildSummaryItem(summarizeProviderQuota("cursor", cursorAccounts, now), t, equivByProvider.cursor));
+  }
+  if (kimiAccounts.length > 0) {
+    cards.push(
+      <KimiSubscriptionCard
+        key="kimi-code"
+        accounts={kimiAccounts}
+        equivalent={equivByProvider["kimi-code"] ?? null}
+        t={t}
+        tz={tz}
+        locale={locale}
+        now={now}
+      />
+    );
+    summaries.push(buildSummaryItem(summarizeProviderQuota("kimi-code", kimiAccounts, now), t, equivByProvider["kimi-code"]));
   }
 
   if (cards.length === 0) {
@@ -508,6 +527,180 @@ function CursorAccountSnapshot({ account, t, tz, locale, now }: { account: Quota
         {apiRow && <RateLimitRow window={apiRow} labelOverride={t("subscription.cursor.apiRemaining")} t={t} tz={tz} locale={locale} now={now} />}
         {onDemandRow && <RateLimitRow window={onDemandRow} labelOverride={t("subscription.cursor.onDemandRemaining")} t={t} tz={tz} locale={locale} now={now} />}
       </div>
+      <p className="mt-4 break-words text-xs text-gray-500 dark:text-gray-400">
+        {account.capturedBy?.name
+          ? t("subscription.footer.viaDevice", { device: account.capturedBy.name, time: reportedTime })
+          : t("subscription.footer.reportedAt", { time: reportedTime })}
+      </p>
+    </section>
+  );
+}
+
+function formatCentsCurrency(cents: number, currency: string, locale: string): string {
+  const amount = cents / 100;
+  try {
+    return new Intl.NumberFormat(locale, {
+      style: "currency",
+      currency,
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(amount);
+  } catch {
+    return `$${amount.toFixed(2)}`;
+  }
+}
+
+function KimiSubscriptionCard({
+  accounts,
+  equivalent,
+  t,
+  tz,
+  locale,
+  now
+}: { accounts: QuotaLatestProvider[]; equivalent?: ProviderEquivalentEstimate | null } & SnapshotContext) {
+  return (
+    <Card extra="p-6" data-provider="kimi-code">
+      <div className="mb-4 flex items-center gap-2">
+        <span className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-teal-500/10 text-teal-600 dark:text-teal-400">
+          <MdBolt className="h-5 w-5" />
+        </span>
+        <h3 className="text-lg font-bold text-navy-700 dark:text-white">{t("subscription.kimi.title")}</h3>
+      </div>
+      <p className="mb-2 text-xs font-medium text-gray-600 dark:text-gray-400">{t("subscription.kimi.latestSnapshot")}</p>
+      <p className="mb-4 text-xs text-gray-500 dark:text-gray-400">{t("subscription.kimi.windowTimesHint")}</p>
+      <KimiAccountSnapshot account={accounts[0]} t={t} tz={tz} locale={locale} now={now} />
+      {equivalent && <EquivalentMonthlyCallout estimate={equivalent} t={t} locale={locale} />}
+      {accounts.length > 1 && (
+        <details className="mt-5 border-t border-gray-200 pt-4 dark:border-white/10">
+          <summary className="cursor-pointer text-sm font-medium text-navy-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-500 dark:text-white">
+            {t("subscription.kimi.otherAccounts", { count: accounts.length - 1 })}
+          </summary>
+          <div className="mt-4 space-y-5">
+            {accounts.slice(1).map((account) => (
+              <KimiAccountSnapshot key={account.accountKey} account={account} t={t} tz={tz} locale={locale} now={now} />
+            ))}
+          </div>
+        </details>
+      )}
+    </Card>
+  );
+}
+
+function KimiAccountSnapshot({ account, t, tz, locale, now }: { account: QuotaLatestProvider } & SnapshotContext) {
+  const monthCodeRow = account.windows.find((w) => w.windowKey === "limit_month_code");
+  const monthTotalRow = account.windows.find((w) => w.windowKey === "limit_month_total");
+  const weekRow = account.windows.find((w) => w.windowKey === "limit_7d");
+  const fiveHourRow = account.windows.find((w) => w.windowKey === "limit_5h");
+  const boosterRow = account.windows.find((w) => w.windowKey === "booster_wallet");
+
+  const reportedAt = getQuotaFreshness({ capturedAt: account.capturedAt }, now).capturedAt;
+  const reportedTime = reportedAt != null ? formatQuotaTimestamp(reportedAt, locale, tz) : t("subscription.codex.timeUnknown");
+
+  const boosterRaw = boosterRow?.rawJson as {
+    balanceCents?: number;
+    totalCents?: number;
+    monthlyChargeLimitEnabled?: boolean;
+    monthlyChargeLimitCents?: number;
+    monthlyUsedCents?: number;
+    currency?: string;
+  } | null;
+  const boosterPending = boosterRow
+    ? getQuotaFreshness({ capturedAt: boosterRow.capturedAt }, now).pendingRefresh
+    : true;
+  const currency = typeof boosterRaw?.currency === "string" && boosterRaw.currency.trim() ? boosterRaw.currency.trim() : "USD";
+  const hasBoosterBalance =
+    typeof boosterRaw?.balanceCents === "number" &&
+    Number.isFinite(boosterRaw.balanceCents) &&
+    typeof boosterRaw?.totalCents === "number" &&
+    Number.isFinite(boosterRaw.totalCents) &&
+    boosterRaw.totalCents > 0;
+  const hasBoosterMonthlyCap =
+    boosterRaw?.monthlyChargeLimitEnabled === true &&
+    typeof boosterRaw.monthlyUsedCents === "number" &&
+    Number.isFinite(boosterRaw.monthlyUsedCents) &&
+    typeof boosterRaw.monthlyChargeLimitCents === "number" &&
+    Number.isFinite(boosterRaw.monthlyChargeLimitCents) &&
+    boosterRaw.monthlyChargeLimitCents > 0;
+
+  return (
+    <section data-account-key={account.accountKey}>
+      <div className="mb-3">
+        <p className="break-all text-xs text-gray-500">
+          {t("subscription.kimi.accountLabel", { account: account.accountKey })}
+        </p>
+      </div>
+      <div className="space-y-3">
+        {monthCodeRow && (
+          <RateLimitRow
+            window={monthCodeRow}
+            labelOverride={t("subscription.kimi.limitMonthCodeRemaining")}
+            t={t}
+            tz={tz}
+            locale={locale}
+            now={now}
+          />
+        )}
+        {monthTotalRow && (
+          <RateLimitRow
+            window={monthTotalRow}
+            labelOverride={t("subscription.kimi.limitMonthTotalRemaining")}
+            t={t}
+            tz={tz}
+            locale={locale}
+            now={now}
+          />
+        )}
+        {weekRow && (
+          <RateLimitRow
+            window={weekRow}
+            labelOverride={t("subscription.kimi.limit7dRemaining")}
+            t={t}
+            tz={tz}
+            locale={locale}
+            now={now}
+          />
+        )}
+        {fiveHourRow && (
+          <RateLimitRow
+            window={fiveHourRow}
+            labelOverride={t("subscription.kimi.limit5hRemaining")}
+            t={t}
+            tz={tz}
+            locale={locale}
+            now={now}
+          />
+        )}
+      </div>
+      {boosterRow && (hasBoosterBalance || boosterPending) && (
+        <div className="mt-3 rounded-lg bg-teal-50/70 px-3 py-2 text-xs text-teal-800 dark:bg-teal-500/10 dark:text-teal-200" data-window-key="booster_wallet">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="font-medium">{t("subscription.kimi.boosterWallet")}</span>
+            {boosterPending ? (
+              <span className="font-medium text-gray-500 dark:text-gray-400">
+                — <span className="ml-1">{t("subscription.codex.pendingRefresh")}</span>
+              </span>
+            ) : (
+              <span className="font-semibold tabular-nums">
+                {t("subscription.kimi.boosterBalance", {
+                  remaining: formatCentsCurrency(boosterRaw!.balanceCents!, currency, locale),
+                  total: formatCentsCurrency(boosterRaw!.totalCents!, currency, locale),
+                })}
+              </span>
+            )}
+          </div>
+          {!boosterPending && hasBoosterMonthlyCap && (
+            <p className="mt-0.5 text-[11px] opacity-80">
+              {t("subscription.kimi.boosterMonthlyLimit", {
+                used: formatCentsCurrency(boosterRaw!.monthlyUsedCents!, currency, locale),
+                limit: formatCentsCurrency(boosterRaw!.monthlyChargeLimitCents!, currency, locale),
+              })}
+            </p>
+          )}
+          <div className="mt-1">
+            <CaptureTime window={boosterRow} t={t} tz={tz} locale={locale} now={now} />
+          </div>
+        </div>
+      )}
       <p className="mt-4 break-words text-xs text-gray-500 dark:text-gray-400">
         {account.capturedBy?.name
           ? t("subscription.footer.viaDevice", { device: account.capturedBy.name, time: reportedTime })

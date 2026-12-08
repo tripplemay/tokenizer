@@ -440,7 +440,8 @@
         "codex-chatgpt": "Codex",
         "antigravity": "Antigravity",
         "grok-build": "Grok",
-        "cursor": "Cursor"
+        "cursor": "Cursor",
+        "kimi-code": "Kimi"
       },
       "antigravityBuckets": {
         "gemini": "Gemini",
@@ -499,9 +500,23 @@
       "apiRemaining": "API 额度剩余",
       "onDemandRemaining": "按量消费额度剩余"
     },
+    "kimi": {
+      "title": "Kimi Code",
+      "accountLabel": "账号：{account}",
+      "latestSnapshot": "最近上报的配额快照",
+      "otherAccounts": "其他账号快照（{count}）",
+      "windowTimesHint": "各配额窗口采集时间独立；此处为上报快照，不代表当前连接状态。",
+      "limit5hRemaining": "5 小时额度剩余",
+      "limit7dRemaining": "7 天额度剩余",
+      "limitMonthTotalRemaining": "月度总额度剩余",
+      "limitMonthCodeRemaining": "月度编程额度剩余",
+      "boosterWallet": "加量包余额",
+      "boosterBalance": "剩余 {remaining} / {total}",
+      "boosterMonthlyLimit": "本月已用 {used} / 上限 {limit}"
+    },
     "empty": {
-      "title": "未检测到 Codex CLI",
-      "hint": "安装后这里会显示你的 ChatGPT 订阅状态",
+      "title": "未检测到已配置的订阅工具",
+      "hint": "在 CLI 登录后这里会自动显示 Codex、Antigravity、Grok、Cursor 或 Kimi 的订阅配额",
       "installLink": "查看安装文档"
     },
     "footer": {

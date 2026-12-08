@@ -392,4 +392,83 @@ describe("SubscriptionCard equivalent monthly UI & i18n (F003)", () => {
       expect(html).not.toContain("data-summary-equivalent-total");
     }
   });
+
+  it("renders kimi-code EquivalentMonthlyCallout and summary pill equivalent label cleanly", async () => {
+    mocks.getQuotaLatest.mockResolvedValue({
+      byProvider: {},
+      accountsByProvider: {
+        ...mkSnapshots(),
+        "kimi-code": [
+          {
+            accountKey: "kimi-user-42",
+            capturedAt: FRESH_AT,
+            capturedBy: null,
+            windows: [
+              {
+                windowKey: "limit_month_code",
+                capturedAt: FRESH_AT,
+                utilization: 0.4,
+                usedRaw: null,
+                limitRaw: null,
+                unit: "percent",
+                resetsAt: "2026-12-31T00:00:00.000Z",
+                rawJson: { limit_window_seconds: 2_592_000 }
+              }
+            ]
+          }
+        ]
+      }
+    });
+
+    for (const locale of ["en", "zh-CN"] as const) {
+      setLocale(locale);
+      const html = renderToStaticMarkup(
+        await SubscriptionCard({
+          userId: "user-1",
+          equivalentMonthly: {
+            computedAt: FRESH_AT,
+            lookbackDays: 30,
+            byProvider: {
+              "kimi-code": {
+                provider: "kimi-code",
+                accountKey: "kimi-user-42",
+                source: "kimicode",
+                status: "ok",
+                equivalentMonthlyUsd: 150,
+                observedCostUsd: 60,
+                observedMonthShare: 0.4,
+                observedWindowUnits: 0.4,
+                cycleCount: 1,
+                windowKey: "limit_month_code",
+                windowSeconds: 2_592_000,
+                unpricedTokens: 0,
+                totalTokens: 6_000_000,
+                unattributedTokens: 0,
+                confidence: "high",
+                pools: [],
+                partialPools: false,
+                multiAccountCaveat: false,
+                deviceScoped: false,
+                planChangedWithinLookback: false,
+                currentPlanLabel: null,
+                usedShortWindowFallback: false,
+                grokProductBasis: null
+              }
+            },
+            totals: {
+              totalEquivalentMonthlyUsd: 150,
+              includedProviderCount: 1,
+              activeProviderCount: 1,
+              hasPartialEstimate: false
+            }
+          }
+        })
+      );
+
+      expect(html).toContain('data-summary-provider-equivalent="kimi-code"');
+      expect(html).toContain('data-equivalent-provider="kimi-code" data-equivalent-status="ok"');
+      expect(html).toContain("$150");
+      expect(html).not.toContain("subscription.");
+    }
+  });
 });

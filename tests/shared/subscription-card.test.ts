@@ -288,7 +288,7 @@ describe("SubscriptionCard account rendering", () => {
     it("keeps the translated empty-state installation guidance", async () => {
       setAccounts([]);
       const html = await render();
-      expect(html).toContain(locale === "en" ? "Codex CLI not detected" : "未检测到 Codex CLI");
+      expect(html).toContain(locale === "en" ? "No supported coding subscription detected" : "未检测到已配置的订阅工具");
       expect(html).not.toContain("subscription.");
     });
   });
@@ -952,5 +952,97 @@ describe("SubscriptionCard collapsible summary & summarizeProviderQuota", () => 
     expect(staleHtml).toContain('data-summary-provider="antigravity" data-summary-tone="pending"');
     expect(staleHtml).not.toContain("data-summary-bucket");
     expect(staleHtml).toContain("待刷新");
+  });
+
+  it("renders Kimi Code summary pill, 4 rate windows, fresh vs stale booster_wallet, and multi-account details", async () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-12-08T10:05:00.000Z"));
+    const freshAt = "2026-12-08T10:04:00.000Z";
+    const staleAt = "2026-12-08T09:00:00.000Z";
+    const futureReset = "2026-12-31T00:00:00.000Z";
+
+    const kimiPrimary: QuotaLatestProvider = {
+      accountKey: "kimi-acct-1",
+      capturedAt: freshAt,
+      capturedBy: { id: "dev-1", name: "MacBook-Air" },
+      windows: [
+        { windowKey: "limit_month_code", capturedAt: freshAt, utilization: 0.72, usedRaw: null, limitRaw: null, unit: "percent", resetsAt: futureReset, rawJson: { limit_window_seconds: 2_592_000 } },
+        { windowKey: "limit_month_total", capturedAt: freshAt, utilization: 0.5, usedRaw: null, limitRaw: null, unit: "percent", resetsAt: futureReset, rawJson: { limit_window_seconds: 2_592_000 } },
+        { windowKey: "limit_7d", capturedAt: freshAt, utilization: 0.4, usedRaw: null, limitRaw: null, unit: "percent", resetsAt: futureReset, rawJson: { limit_window_seconds: 604_800 } },
+        { windowKey: "limit_5h", capturedAt: freshAt, utilization: 0.15, usedRaw: null, limitRaw: null, unit: "percent", resetsAt: futureReset, rawJson: { limit_window_seconds: 18_000 } },
+        {
+          windowKey: "booster_wallet",
+          capturedAt: freshAt,
+          utilization: 0.35,
+          usedRaw: 175,
+          limitRaw: 500,
+          unit: "cents",
+          resetsAt: null,
+          rawJson: {
+            balanceCents: 325,
+            totalCents: 500,
+            monthlyChargeLimitEnabled: true,
+            monthlyUsedCents: 175,
+            monthlyChargeLimitCents: 1000,
+            currency: "USD"
+          }
+        }
+      ]
+    };
+
+    const kimiSecondary: QuotaLatestProvider = {
+      accountKey: "kimi-acct-2",
+      capturedAt: staleAt,
+      capturedBy: null,
+      windows: [
+        { windowKey: "limit_month_code", capturedAt: staleAt, utilization: 0.2, usedRaw: null, limitRaw: null, unit: "percent", resetsAt: futureReset, rawJson: { limit_window_seconds: 2_592_000 } },
+        {
+          windowKey: "booster_wallet",
+          capturedAt: staleAt,
+          utilization: 0.9,
+          usedRaw: 900,
+          limitRaw: 1000,
+          unit: "cents",
+          resetsAt: null,
+          rawJson: { balanceCents: 100, totalCents: 1000, currency: "USD" }
+        }
+      ]
+    };
+
+    for (const locale of ["en", "zh-CN"] as const) {
+      const messages = JSON.parse(readFileSync(`messages/${locale}.json`, "utf8"));
+      mocks.getLocale.mockResolvedValue(locale);
+      mocks.getUserTimezone.mockResolvedValue("Asia/Shanghai");
+      mocks.getTranslations.mockResolvedValue(createTranslator({ locale, messages, onError: (e) => { throw e; } }));
+      mocks.getQuotaLatest.mockResolvedValue({
+        byProvider: {},
+        accountsByProvider: { "kimi-code": [kimiPrimary, kimiSecondary] }
+      });
+
+      const html = await render();
+      expect(html).toContain('data-summary-provider="kimi-code" data-summary-tone="warning"');
+      expect(html).toContain('data-provider="kimi-code"');
+      expect(html).toContain('data-window-key="limit_month_code"');
+      expect(html).toContain('data-window-key="limit_month_total"');
+      expect(html).toContain('data-window-key="limit_7d"');
+      expect(html).toContain('data-window-key="limit_5h"');
+      expect(html).toContain('data-window-key="booster_wallet"');
+      expect(html).toContain("$3.25");
+      expect(html).toContain("$5.00");
+      expect(html).toContain("$1.75");
+      expect(html).toContain("$10.00");
+      expect(html).toContain("28%");
+      // Stale secondary account booster balance must render pendingRefresh, never stale $1.00
+      expect(html).not.toContain("$1.00");
+      expect(html).toContain("<details");
+      expect(html).toContain("kimi-acct-2");
+      expect(html).not.toContain("subscription.");
+    }
+
+    // No Kimi snapshot -> zero Kimi DOM elements
+    mocks.getQuotaLatest.mockResolvedValue({ byProvider: {}, accountsByProvider: {} });
+    const emptyHtml = await render();
+    expect(emptyHtml).not.toContain('data-provider="kimi-code"');
+    expect(emptyHtml).not.toContain('data-summary-provider="kimi-code"');
   });
 });

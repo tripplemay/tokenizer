@@ -440,7 +440,8 @@
         "codex-chatgpt": "Codex",
         "antigravity": "Antigravity",
         "grok-build": "Grok",
-        "cursor": "Cursor"
+        "cursor": "Cursor",
+        "kimi-code": "Kimi"
       },
       "antigravityBuckets": {
         "gemini": "Gemini",
@@ -499,9 +500,23 @@
       "apiRemaining": "API quota remaining",
       "onDemandRemaining": "On-demand spend remaining"
     },
+    "kimi": {
+      "title": "Kimi Code",
+      "accountLabel": "Account: {account}",
+      "latestSnapshot": "Most recently reported quota snapshot",
+      "otherAccounts": "Other account snapshots ({count})",
+      "windowTimesHint": "Each quota window has its own capture time. These are reported snapshots, not live connection status.",
+      "limit5hRemaining": "5-hour quota remaining",
+      "limit7dRemaining": "7-day quota remaining",
+      "limitMonthTotalRemaining": "Monthly total quota remaining",
+      "limitMonthCodeRemaining": "Monthly coding quota remaining",
+      "boosterWallet": "Booster wallet",
+      "boosterBalance": "{remaining} / {total} remaining",
+      "boosterMonthlyLimit": "{used} / {limit} monthly cap used"
+    },
     "empty": {
-      "title": "Codex CLI not detected",
-      "hint": "Install it and your ChatGPT subscription status will show up here",
+      "title": "No supported coding subscription detected",
+      "hint": "Sign in on a supported CLI (Codex, Antigravity, Grok, Cursor, or Kimi) to display subscription quota here",
       "installLink": "Installation docs"
     },
     "footer": {
