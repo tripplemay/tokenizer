@@ -26,6 +26,7 @@ beforeEach(() => {
 afterEach(() => {
   restoreHome();
   rmSync(fakeHome, { recursive: true, force: true });
+  vi.doUnmock("@/cli/fetch");
   vi.unstubAllGlobals();
 });
 
@@ -36,17 +37,17 @@ function writeCodexAuth(accessToken: string | null) {
   writeFileSync(join(dir, "auth.json"), JSON.stringify(body));
 }
 
-function mockFetch(response: { status: number; body?: unknown; throws?: Error }) {
+function mockFetch(response: { status: number; body?: unknown; rawText?: string; throws?: Error }) {
   const fetchMock = vi.fn(async () => {
     if (response.throws) throw response.throws;
     return {
       ok: response.status >= 200 && response.status < 300,
       status: response.status,
       async json() { return response.body; },
-      async text() { return JSON.stringify(response.body); },
+      async text() { return response.rawText ?? JSON.stringify(response.body); },
     } as unknown as Response;
   });
-  vi.stubGlobal("fetch", fetchMock);
+  vi.doMock("@/cli/fetch", () => ({ agentFetch: fetchMock }));
   return fetchMock;
 }
 
@@ -145,5 +146,43 @@ describe("codexChatgptProvider", () => {
     const credit = result.snapshots.find((s) => s.windowKey === "credit_balance");
     expect(credit?.utilization).toBe(0);
     expect((credit?.rawJson as { unlimited?: boolean })?.unlimited).toBe(true);
+  });
+
+  it("returns invalid_payload on empty JSON body instead of zero silent snapshots", async () => {
+    writeCodexAuth("sk-token");
+    const agentFetchMock = mockFetch({ status: 200, body: {} });
+    const { codexChatgptProvider } = await import("@/quota/codex-chatgpt");
+    const result = await codexChatgptProvider.fetch();
+    expect(agentFetchMock).toHaveBeenCalledTimes(1);
+    expect(result.snapshots).toEqual([]);
+    expect(result.error?.code).toBe("invalid_payload");
+  });
+
+  it("redacts access token, truncates error body to 300 chars, and preserves tokens.account_id on failure", async () => {
+    const secret = "sk-codex-secret-token-xyz-987654";
+    const dir = join(fakeHome, ".codex");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "auth.json"), JSON.stringify({
+      tokens: { access_token: secret, account_id: "acct-from-tokens" },
+    }));
+    mockFetch({
+      status: 401,
+      rawText: `${"X".repeat(290)} rejected bearer ${secret} ${"Y".repeat(120)}`,
+    });
+    const { codexChatgptProvider } = await import("@/quota/codex-chatgpt");
+    const result = await codexChatgptProvider.fetch();
+    expect(result.accountKey).toBe("acct-from-tokens");
+    expect(result.error?.code).toBe(401);
+    expect(result.error?.message).not.toContain(secret);
+    expect(result.error?.message.length).toBeLessThanOrEqual(300);
+
+    vi.resetModules();
+    mockFetch({ status: 0, throws: new Error(`proxy failed using ${secret}`) });
+    const { codexChatgptProvider: p2 } = await import("@/quota/codex-chatgpt");
+    const netResult = await p2.fetch();
+    expect(netResult.accountKey).toBe("acct-from-tokens");
+    expect(netResult.error?.code).toBe("fetch_error");
+    expect(netResult.error?.message).not.toContain(secret);
+    expect(netResult.error?.message).toContain("[REDACTED]");
   });
 });

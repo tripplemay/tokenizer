@@ -2,6 +2,7 @@ import Database from "better-sqlite3";
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { agentFetch } from "@/cli/fetch";
 import type { QuotaProvider, QuotaProviderResult, QuotaSnapshotInput } from "./types";
 
 const CURSOR_USAGE_URL = "https://api2.cursor.sh/aiserver.v1.DashboardService/GetCurrentPeriodUsage";
@@ -309,7 +310,7 @@ export function mapCursorUsageToSnapshots(
 }
 
 export function createCursorProvider(deps?: CursorProviderDeps): QuotaProvider {
-  const fetchFn = deps?.fetchImpl ?? fetch;
+  const fetchFn = deps?.fetchImpl ?? agentFetch;
   const getAuth = () =>
     readCursorAuth({
       homeDir: deps?.homeDir,

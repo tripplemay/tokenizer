@@ -7,7 +7,7 @@
       "title": "新增 Kimi Code 配额 Provider（严格只读零刷新）、统一 agentFetch 与 Codex 健壮性加固",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "新增 src/quota/kimi-code.ts 并注册到 registry.ts（支持 KIMI_CODE_HOME/KIMI_CODE_BASE_URL/config.toml/region、oauth.key 路径穿越防护、非 PII JWT accountKey、expires_at 过期静默跳过不报错、4 窗口与 boosterWallet 映射、零 refresh_token 调用、全路径 token 脱敏）；codex-chatgpt.ts / grok-build.ts / cursor.ts / kimi-code.ts 默认切换 agentFetch，codex-chatgpt.ts 补空载荷 invalid_payload 防护与 300 字符错误脱敏；tests/quota/ 全部通过且 npm run verify 0 错误。"
     },
     {

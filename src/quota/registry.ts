@@ -2,6 +2,7 @@ import { antigravityProvider } from "./antigravity";
 import { codexChatgptProvider } from "./codex-chatgpt";
 import { cursorProvider } from "./cursor";
 import { grokBuildProvider } from "./grok-build";
+import { kimiCodeProvider } from "./kimi-code";
 import type { QuotaProvider, QuotaProviderError, QuotaSnapshotInput } from "./types";
 
 // Default list. Tests pass an explicit array; production calls
@@ -11,6 +12,7 @@ const DEFAULT_PROVIDERS: QuotaProvider[] = [
   antigravityProvider,
   grokBuildProvider,
   cursorProvider,
+  kimiCodeProvider,
 ];
 
 export async function runConfiguredProviders(providers: QuotaProvider[] = DEFAULT_PROVIDERS): Promise<{

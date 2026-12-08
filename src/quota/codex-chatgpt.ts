@@ -1,8 +1,17 @@
+import { agentFetch } from "@/cli/fetch";
 import { readCodexAuthFile } from "./auth-file";
 import type { QuotaProvider, QuotaProviderResult, QuotaSnapshotInput } from "./types";
 
 const CHATGPT_USAGE_URL = "https://chatgpt.com/backend-api/wham/usage";
 const REQUEST_TIMEOUT_MS = 10_000;
+
+export type CodexChatgptProviderDeps = {
+  fetchImpl?: typeof fetch;
+};
+
+function sanitizeMessage(message: string, token: string): string {
+  return token ? message.split(token).join("[REDACTED]") : message;
+}
 
 type WindowInfo = {
   used_percent?: number;
@@ -29,59 +38,81 @@ type ChatGptUsageResponse = {
   credits?: { has_credits?: boolean; unlimited?: boolean; balance?: number };
 };
 
-export const codexChatgptProvider: QuotaProvider = {
-  id: "codex-chatgpt",
+export function createCodexChatgptProvider(deps?: CodexChatgptProviderDeps): QuotaProvider {
+  const fetchFn = deps?.fetchImpl ?? agentFetch;
 
-  async isConfigured() {
-    return readCodexAuthFile()?.tokens?.accessToken != null;
-  },
+  return {
+    id: "codex-chatgpt",
 
-  async fetch(): Promise<QuotaProviderResult> {
-    const auth = readCodexAuthFile();
-    const token = auth?.tokens?.accessToken;
-    if (!token) {
-      return {
-        snapshots: [],
-        accountKey: null,
-        error: { code: "no_auth", message: "Codex auth.json missing or has no access_token" },
-      };
-    }
+    async isConfigured() {
+      return readCodexAuthFile()?.tokens?.accessToken != null;
+    },
 
-    const headers: Record<string, string> = {
-      authorization: `Bearer ${token}`,
-      accept: "application/json",
-      "user-agent": `tokenizer-cli/${process.env.TOKENIZER_VERSION ?? "dev"}`,
-    };
-    const accountIdForHeader = auth.tokens?.accountId ?? auth.accountId;
-    if (accountIdForHeader) headers["chatgpt-account-id"] = accountIdForHeader;
-
-    try {
-      const response = await fetch(CHATGPT_USAGE_URL, {
-        headers,
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-      });
-      if (!response.ok) {
+    async fetch(): Promise<QuotaProviderResult> {
+      const auth = readCodexAuthFile();
+      const token = auth?.tokens?.accessToken;
+      if (!token) {
         return {
           snapshots: [],
-          accountKey: auth.accountId ?? null,
-          error: { code: response.status, message: await response.text() },
+          accountKey: null,
+          error: { code: "no_auth", message: "Codex auth.json missing or has no access_token" },
         };
       }
-      const data = (await response.json()) as ChatGptUsageResponse;
-      const accountKey = data.account_id ?? auth.tokens?.accountId ?? auth.accountId ?? "unknown";
-      return {
-        snapshots: mapResponseToSnapshots(data, accountKey),
-        accountKey,
+
+      const fallbackAccountKey = auth.tokens?.accountId ?? auth.accountId ?? null;
+      const headers: Record<string, string> = {
+        authorization: `Bearer ${token}`,
+        accept: "application/json",
+        "user-agent": `tokenizer-cli/${process.env.TOKENIZER_VERSION ?? "dev"}`,
       };
-    } catch (err) {
-      return {
-        snapshots: [],
-        accountKey: auth.accountId ?? null,
-        error: { code: "fetch_error", message: err instanceof Error ? err.message : String(err) },
-      };
-    }
-  },
-};
+      if (fallbackAccountKey) headers["chatgpt-account-id"] = fallbackAccountKey;
+
+      try {
+        const response = await fetchFn(CHATGPT_USAGE_URL, {
+          headers,
+          signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+        });
+        if (!response.ok) {
+          const text = await response.text().catch(() => "");
+          return {
+            snapshots: [],
+            accountKey: fallbackAccountKey,
+            error: {
+              code: response.status,
+              message: sanitizeMessage(text, token).slice(0, 300),
+            },
+          };
+        }
+        const data = (await response.json()) as ChatGptUsageResponse;
+        const accountKey = data.account_id ?? fallbackAccountKey ?? "unknown";
+        const snapshots = mapResponseToSnapshots(data, accountKey);
+        if (snapshots.length === 0) {
+          return {
+            snapshots: [],
+            accountKey,
+            error: {
+              code: "invalid_payload",
+              message: "ChatGPT usage response contained no usable quota fields",
+            },
+          };
+        }
+        return {
+          snapshots,
+          accountKey,
+        };
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        return {
+          snapshots: [],
+          accountKey: fallbackAccountKey,
+          error: { code: "fetch_error", message: sanitizeMessage(msg, token) },
+        };
+      }
+    },
+  };
+}
+
+export const codexChatgptProvider: QuotaProvider = createCodexChatgptProvider();
 
 function mapResponseToSnapshots(data: ChatGptUsageResponse, accountKey: string): QuotaSnapshotInput[] {
   const rows: QuotaSnapshotInput[] = [];

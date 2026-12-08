@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
+import { agentFetch } from "@/cli/fetch";
 import { resolveGrokHome } from "@/parsers/grok-build";
 import type { QuotaProvider, QuotaProviderResult, QuotaSnapshotInput } from "./types";
 
@@ -271,7 +272,7 @@ export function mapGrokBillingToSnapshots(payload: unknown, accountKey: string):
 }
 
 export function createGrokBuildProvider(deps?: GrokBuildProviderDeps): QuotaProvider {
-  const fetchFn = deps?.fetchImpl ?? fetch;
+  const fetchFn = deps?.fetchImpl ?? agentFetch;
   const getAuth = () =>
     readGrokAuthFile(deps?.homeDir, deps?.env, {
       exists: deps?.exists,
