@@ -321,9 +321,15 @@ describe("BL-HOMEPAGE-REALTIME-SYNC Evaluator Suite", () => {
         const lastArg = sqlCalls[sqlCalls.length - 1]?.[0] as { strings?: string[] } | undefined;
         const sqlText = Array.isArray(lastArg?.strings) ? lastArg.strings.join(" ") : "";
         if (sqlText.includes("WITH buckets")) {
+          const todayShanghai = new Intl.DateTimeFormat("en-CA", {
+            timeZone: "Asia/Shanghai",
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit"
+          }).format(new Date());
           return [
             {
-              date: new Date("2026-12-07T00:00:00.000Z"),
+              date: new Date(`${todayShanghai}T00:00:00.000Z`),
               source: "codex",
               model: "gpt-5",
               totalTokens: BigInt(1000 * (round + 1)),

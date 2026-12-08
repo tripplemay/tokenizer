@@ -158,15 +158,5 @@
     ],
     "confirmed_at": "2026-10-10T18:35:00Z",
     "priority": "low"
-  },
-  {
-    "id": "BL-TEST-REALTIME-SYNC-DATE-PIN",
-    "title": "修复 tests/evaluator/bl-homepage-realtime-sync.test.ts 硬编码 2026-12-07 跨日失败",
-    "description": "tests/evaluator/bl-homepage-realtime-sync.test.ts:326 硬编码返回 date: new Date('2026-12-07T00:00:00.000Z') 且未固定系统时钟，当真实日期跨到 2026-12-08+ 时，第 468 行 .dailySummary.at(-1)?.totalTokens 取到当日零桶导致 expect(0).toBe(1000) 失败。该文件引入自 5f51b5e，与 BL-SUBSCRIPTION-EQUIV-MONTHLY 范围正交（Planner P5.2 裁决独立建条）。建议修法：使用 Asia/Shanghai 当日零点或 vi.useFakeTimers 锁定测试时钟。",
-    "decisions": [
-      "2026-12-08 Planner P5.2 正交裁决独立登记"
-    ],
-    "confirmed_at": "2026-12-08T06:55:41Z",
-    "priority": "medium"
   }
 ]
