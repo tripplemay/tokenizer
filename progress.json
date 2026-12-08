@@ -1,35 +1,29 @@
 {
-  "status": "done",
-  "user_goal": "Batch 5 前端评审剩余项分类清理（BL-FRONTEND-REVIEW-REMAINDER）：修复全部剩余 4 个 P1（F-03/F-09/F-24/F-25）与 11 个高价值 P2（F-10/F-11/F-15/F-16/F-18/F-19/F-20/F-26/F-27/F-30/F-34），零 DB 迁移零协议变更，并将 8 项结构性/迁移项拆为低优先级 BL-FRONTEND-TECH-DEBT。",
-  "total_features": 5,
-  "completed_features": 5,
+  "status": "building",
+  "user_goal": "Batch 6 Device/Harness 表解耦（BL-DEVICE-DECOUPLE）：将 Device 表上寄生的 lastHarnessSyncAt/harnessSyncStatus/harnessDiagnostics 三列拆至独立 HarnessDeviceSync（deviceId @id 1:1），完成单事务平移迁移、heartbeat 写入切换与全部读取点切换（getDeviceSummary 输出形状冻结），无 wire/CLI/AGENT_FEATURE_VERSION 改动。",
+  "total_features": 4,
+  "completed_features": 0,
   "fix_rounds": 0,
-  "current_sprint": "BL-FRONTEND-REVIEW-REMAINDER",
+  "current_sprint": "BL-DEVICE-DECOUPLE",
   "dashboard_url": null,
-  "last_updated": "2026-12-09T00:18:00Z",
+  "last_updated": "2026-12-09T00:31:00Z",
   "reference_docs": [
-    "docs/test-reports/frontend-code-review-2026-08-10.md",
-    "docs/specs/BL-FRONTEND-REVIEW-REMAINDER-spec.md"
+    "docs/analysis/2026-08-08-repo-strategy/batch-plans/BL-DEVICE-DECOUPLE.md",
+    "docs/specs/BL-DEVICE-DECOUPLE-spec.md"
   ],
   "docs": {
-    "spec": "docs/specs/BL-FRONTEND-REVIEW-REMAINDER-spec.md",
+    "spec": "docs/specs/BL-DEVICE-DECOUPLE-spec.md",
     "test_cases": null,
-    "signoff": "docs/test-reports/BL-FRONTEND-REVIEW-REMAINDER-signoff-2026-12-09.md",
+    "signoff": null,
     "framework_reviewed": false
   },
   "role_assignments": null,
-  "evaluator_feedback": {
-    "summary": "F001–F005 全部 PASS（fix_rounds=0）：独立隔离 Evaluator 审计 af3c2ad..627df95 全部 15 项修复与零迁移/零协议边界（零 prisma/framework/agent-feature-version 改动），messages/{en,zh-CN}.json 891 key 100% 对称且零 Asia/Shanghai；新增 shallow-clone 安全探针 tests/evaluator/bl-frontend-review-remainder.test.ts（34/34 passed），Batch 5 测试集 7 文件 93/93 passed；全量 L1（npm run lint 0/0、npm run verify exit 0、vitest 163 passed | 75 skipped (238) / 1935 passed | 221 skipped (2156)、env -u AUTH_SECRET npm run build exit 0）全绿。",
-    "pass_count": 5,
-    "partial_count": 0,
-    "fail_count": 0,
-    "issues": []
-  },
-  "generator_handoff": "已完成 F001–F004（基线 af3c2ad..HEAD）：(1) F001（415916b）：src/shared/url.ts 新增 buildReturnPath/buildLoginRedirectUrl，src/server/auth-session.ts 的 requireSession/requireAdmin 与全部 11 个受保护页面透传 callbackUrl，app/login/page.tsx 隐藏域持久化并在 signIn('resend') 捕获非 NEXT_REDIRECT 异常回落 ?error=Configuration，src/server/summaries.ts 新增 hasAnyUsageEvent 并在 app/page.tsx 为历史老用户在空 7d/30d 保留 RangeSelector 与空区间卡片，TimezoneReporter PATCH 成功后单次 router.refresh()；(2) F002（9005e68）：messages/{en,zh-CN}.json 清除全部硬编码 Asia/Shanghai 并保持 891 key 100% 对称，OnboardingCard 接入 next-intl，首页与设备页副标题展示动态 {tz}/{days} 与 range=all 180d 披露，summaries.ts 使用 localRangeStartUtc 对齐本地零点并在 getProjectSummaryImpl 先过滤 gitOnly 再取 Top 20，time-buckets.ts bucketKeys 按半开区间 [fromMs, toMs) 并新增 clampModelRange（366 天上限），model-range-picker.tsx 同步 props/preset；(3) F003（7506bba）：ScanButton 增加 try/catch 与 role='alert'，PricingRowActions/GateActions 补齐 aria-label 与 role='alert'，harness rejected 徽章改为语义红，mode-editor.tsx 修复 fieldset>legend 嵌套，/events 翻页态显示 subtitlePaged，events/devices/projects[id]/devices[id]/models[model] 补齐空态行、最近 100 条披露与全表格 overflow-x-auto；(4) F004：af3c2ad..HEAD 对 prisma/、framework/ 与 src/shared/agent-feature-version.ts 零改动，全量 L1：npm run lint（0/0）、npm run verify（exit 0）、env -u BACKEND_REVIEW_DB_URL -u EVAL_PERF_INDEX_DB_URL npm test（162 passed | 75 skipped / 1901 passed | 221 skipped）、env -u AUTH_SECRET npm run build（exit 0），移交独立隔离 Evaluator 执行 F005。",
+  "evaluator_feedback": null,
+  "generator_handoff": null,
   "session_notes": {
-    "planning": "【BL-FRONTEND-REVIEW-REMAINDER planning->building，2026-12-09，0/5】§0a docs/test-reports/user_report/ 为空；§0b 从 backlog.json 取出 BL-FRONTEND-REVIEW-REMAINDER，核查 40 条 finding（17 条已在前期修复，15 条纳入 Batch 5，8 条拆出为低优 BL-FRONTEND-TECH-DEBT）；§0c 默认快车道执行。BASE_SHA=af3c2ad104cad803a008510e4ed34f36623be2e0。用户回复「确认」锁盘进 building。",
-    "building": "【BL-FRONTEND-REVIEW-REMAINDER building->verifying，2026-12-09，4/5】F001–F004 全部完成，零 prisma/framework/agent-feature-version 改动，全量 L1（lint 0/0、verify exit 0、vitest 162 passed | 75 skipped / 1901 passed | 221 skipped、next build exit 0）通过，移交独立隔离 Evaluator 执行 F005 验收。",
-    "verifying": "【BL-FRONTEND-REVIEW-REMAINDER verifying->done，2026-12-09，5/5，fix_rounds=0】独立隔离 Evaluator 完成 15 项修复与边界不变量审计，新增 shallow-clone 安全探针 tests/evaluator/bl-frontend-review-remainder.test.ts（34/34 passed），全量 L1 复验（lint 0/0、verify exit 0、vitest 163 passed | 75 skipped / 1935 passed | 221 skipped、next build exit 0）全绿。F001–F005 全部 PASS，产出 verdict JSON 与 signoff 报告并收口 status=done（本地提交，未 git push）。"
+    "planning": "【BL-DEVICE-DECOUPLE planning->building，2026-12-09，0/4】§0a docs/test-reports/user_report/ 为空；§0b 从 backlog.json 取出 BL-DEVICE-DECOUPLE（剩余 8 条）；§0c 默认快车道执行。核清三处实仓校准（迁移时间戳 20261209000000、summaries.ts getUserDevicesListTracked 单一入口、seed.ts 同步迁移）。BASE_SHA=80ad8824f5aab10ccc21af70f71bd58319fa3168。用户回复「确认」锁盘进 building（破坏性删列迁移，全程本地提交不 push）。",
+    "building": null,
+    "verifying": null
   },
   "features": [],
   "pending_gate": null,

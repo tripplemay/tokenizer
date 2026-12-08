@@ -1,46 +1,38 @@
 {
-  "batch": "BL-FRONTEND-REVIEW-REMAINDER",
-  "spec": "docs/specs/BL-FRONTEND-REVIEW-REMAINDER-spec.md",
+  "batch": "BL-DEVICE-DECOUPLE",
+  "spec": "docs/specs/BL-DEVICE-DECOUPLE-spec.md",
   "features": [
     {
       "id": "F001",
-      "title": "登录深链保留、登录配置异常兜底、历史空区间提示与首访时区刷新（F-03/F-16/F-24/F-25）",
+      "title": "HarnessDeviceSync 表模型与单事务数据平移迁移",
       "priority": "high",
       "executor": "generator",
-      "status": "completed",
-      "acceptance": "src/shared/url.ts 新增 buildReturnPath 与 buildLoginRedirectUrl；src/server/auth-session.ts 的 requireSession/requireAdmin 透传校验后的 callbackUrl 并覆盖全部 11 个受保护页面；app/login/page.tsx 隐藏域透传并在 signIn('resend') 使用安全 callbackPath 且 catch 非重定向错误跳转 ?error=Configuration；app/page.tsx 对有历史数据的租户在 7d/30d 零事件时保留 RangeSelector 展示空区间卡；app/_components/timezone-reporter.tsx PATCH 成功后调用一次 router.refresh()。"
+      "status": "pending",
+      "acceptance": "prisma/schema.prisma 移除 Device.lastHarnessSyncAt/harnessSyncStatus/harnessDiagnostics 并新增 HarnessDeviceSync 模型及 User/Device 关系；新建 prisma/migrations/20261209000000_add_harness_device_sync/migration.sql（1 条 CREATE TABLE、1 条 INSERT INTO \"HarnessDeviceSync\" ... SELECT ... FROM \"Device\" WHERE \"lastHarnessSyncAt\" IS NOT NULL AND \"harnessSyncStatus\" IS NOT NULL、3 条 ALTER TABLE \"Device\" DROP COLUMN）；prisma validate 与 prisma generate 通过。"
     },
     {
       "id": "F002",
-      "title": "统计口径、本地零点下界、时间桶边界、模型跨度限制与 i18n 清理（F-09/F-10/F-11/F-20/F-26/F-34）",
+      "title": "heartbeat 唯一写入点切换与测试适配",
       "priority": "high",
       "executor": "generator",
-      "status": "completed",
-      "acceptance": "messages/{en,zh-CN}.json 清除全部硬编码 Asia/Shanghai，补齐 onboarding.*、home.emptyRange.*、home.daily.allRangeNote、devices.dailyByDevice.allRangeNote、modelDetail.range.clampedNotice 与表格空态/分页词条；OnboardingCard 接入 next-intl；src/server/summaries.ts 使用 localRangeStartUtc 将日聚合下界对齐本地零点，并在 getProjectSummaryImpl 先过滤 gitOnly 再取 Top 20；src/server/time-buckets.ts bucketKeys 按半开区间 [fromMs, toMs) 对齐且新增 clampModelRange（上限 366 天）；model-range-picker.tsx 同步 props 与 preset 输入值。"
+      "status": "pending",
+      "acceptance": "app/api/devices/heartbeat/route.ts 在 SERIALIZABLE 事务（锁序 Device -> DeviceToken -> HarnessDeviceSync）的 accepted && harness 守卫内改用 tx.harnessDeviceSync.upsert，tx.device.update 不写旧三列；tests/server/heartbeat-harness.test.ts 适配新表 upsert、零回归/防降级/400 校验与新迁移 SQL 断言，与 tests/shared/harness-health.test.ts 全绿。"
     },
     {
       "id": "F003",
-      "title": "定价扫描异常兜底、表格空态、移动端横滑与无障碍修复（F-15/F-18/F-19/F-27/F-30）",
-      "priority": "medium",
+      "title": "全量读取点切换（输出形状冻结）、种子适配与 L1 验证",
+      "priority": "high",
       "executor": "generator",
-      "status": "completed",
-      "acceptance": "ScanButton 增加 try/catch 网络错误处理；/events 翻页态显示 events.subtitlePaged 并为 events/devices/detail 页空表格添加空态行与最近 100 条披露；projects/[id]、devices/[id]、models/[model] 全部分项表格包裹 overflow-x-auto；harness 驳回徽章改为语义红，login/gate-actions/pricing-actions 补齐 role='alert' 与输入框 aria-label，mode-editor.tsx 修复 fieldset>legend 嵌套结构。"
+      "status": "pending",
+      "acceptance": "src/server/summaries.ts（getUserDevicesListTracked 与 getDeviceDetail）加 include: { harnessSync: true } 并由 mergeDevicesWithUsage 保持 lastHarnessSyncAt/harnessSyncStatus/harnessDiagnostics 三键冻结；app/devices/[id]/page.tsx 与 app/harness/page.tsx 改读 device.harnessSync；tests/evaluator/backend-review/seed.ts 迁入 HarnessDeviceSync；新增 tests/server/harness-device-sync.test.ts；全量 lint/verify/npm test/next build 通过。"
     },
     {
       "id": "F004",
-      "title": "全量 L1 验证与零迁移/零协议变更门禁收口",
-      "priority": "high",
-      "executor": "generator",
-      "status": "completed",
-      "acceptance": "确认 af3c2ad..HEAD 对 prisma/、framework/ 与 src/shared/agent-feature-version.ts 零改动；npm run lint（0/0）、npm run verify（0 errors）、env -u BACKEND_REVIEW_DB_URL -u EVAL_PERF_INDEX_DB_URL npm test 与 env -u AUTH_SECRET npm run build 全绿并移交 verifying。"
-    },
-    {
-      "id": "F005",
-      "title": "独立隔离 Evaluator 审计、浅克隆安全探针与 L1 复验收口",
+      "title": "独立 Evaluator 真实 Postgres 迁移演练与零回归验收",
       "priority": "high",
       "executor": "evaluator",
-      "status": "completed",
-      "acceptance": "独立隔离上下文 Evaluator 审计 15 项修复与边界不变量；新增 shallow-clone 安全的 tests/evaluator/bl-frontend-review-remainder.test.ts 并全过；全量 L1 复验通过；产出 verdict JSON 与 signoff 报告并收口 status=done。"
+      "status": "pending",
+      "acceptance": "独立隔离 Evaluator 启动临时 Postgres 16 容器执行真实迁移演练（全非空/无 diagnostics/全空/部分空边界行、migrate deploy、行数与逐列值守恒、级联删除、prisma migrate diff 零漂移、回滚 SQL 验证）；新增 shallow-clone 安全探针 tests/evaluator/bl-device-decouple.test.ts（含 /devices、/devices/[id]、/harness SSR 零回归）；全量 L1 复验通过，产出 test-cases、verdict JSON 与 signoff 报告并收口 status=done。"
     }
   ]
 }

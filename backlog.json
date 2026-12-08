@@ -1,15 +1,5 @@
 [
   {
-    "id": "BL-DEVICE-DECOUPLE",
-    "title": "Device 表 harness 三列拆 HarnessDeviceSync（两域最强耦合点解耦）",
-    "description": "lastHarnessSyncAt/harnessSyncStatus/harnessDiagnostics 拆新表（deviceId 主键 1:1），migration 单事务：CREATE + INSERT...SELECT 平移 + DROP COLUMN ×3；heartbeat 写入点与全部读取点切换（已 grep 全量核对）；getDeviceSummary 输出形状冻结（三键名不变）。⚠️ 破坏性删列：F001-F003 必须一次 push；F004 evaluator 迁移演练报告。必须先于 BL-LIVE-SESSION。详细方案：batch-plans/BL-DEVICE-DECOUPLE.md。执行序：中期 #7。",
-    "decisions": [
-      "用户 2026-08-09 确认三阶段路线图。"
-    ],
-    "confirmed_at": "2026-08-09T04:21:08Z",
-    "priority": "medium"
-  },
-  {
     "id": "BL-LIVE-SESSION",
     "title": "P3 兑现 v1：结构化会话事件上报（opt-in 默认关）+ live tab",
     "description": "v1 做 harness 结构化事件不做日志 tail（复用 RAW_CHANNEL/CREDENTIAL pattern 既有拒收防线；raw tail 的 §6 隐私义务清单写进 spec 留 v2）：agent 每 tick diff 派生白名单事件（feature/gate/HEAD/halt/batch，status_change 读 HarnessTransition 不重复存）→ POST /api/harness/session-events（环形 200 条/项目 + 14 天保留）→ live tab + LIVE 徽章三态区分。fv 9→10、MIN 保持 9（opt-in 不强推）；F005 隐私防注入审计（executor:evaluator）。依赖 BL-DEVICE-DECOUPLE 先行。详细方案：batch-plans/BL-LIVE-SESSION.md。执行序：中期 #10。",
