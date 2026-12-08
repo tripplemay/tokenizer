@@ -1,0 +1,38 @@
+{
+  "batch_id": "BL-MODE-INTENT-DELIVERY",
+  "fix_round": 0,
+  "created_at": "2026-12-08T11:31:15Z",
+  "waiting": null,
+  "verdicts": [
+    {
+      "feature_id": "F001",
+      "result": "PASS",
+      "evidence": "独立源码审计 src/cli/harness-mode-intents.ts 与 diff (4ec26a3..08e438f) 确认：withFileLock 内优先校验 harness.json.project.consumed_mode_intents 与 progress.json.mode_intent.intent_id（位于 exactStoredIntent 之前，命中立即返回 terminal status='failed', failureCode='intent_already_consumed'）；当 HEAD !== expected_head_sha 时通过 canFastForwardStage (merge-base --is-ancestor + diff --name-only -- harness.json) 判定线性快进且 harness.json 未变更则同轮直接暂存提交，否则对分叉/harness.json 变更/harness_dirty/head_unavailable/git_status_failed/stage_lock_failed 返回非终态 status='retry'；intent 自身失效与写盘失败仍返回终态 status='failed'。实测 tests/cli/harness-mode-intents.test.ts 23/23 passed、tests/evaluator/bl-mode-intent-delivery.test.ts F001 组 6/6 passed（真实临时 git 仓库快进/touch harness.json/orphan 分叉/dirty/ledger 先于幂等/progress 锚点探针全过），npm run verify 0 errors。",
+      "steps_to_reproduce": "npx vitest run tests/cli/harness-mode-intents.test.ts tests/evaluator/bl-mode-intent-delivery.test.ts && npm run verify"
+    },
+    {
+      "feature_id": "F002",
+      "result": "PASS",
+      "evidence": "独立源码审计 src/cli/harness-mode-intent-trace.ts、src/cli/config.ts、src/cli/harness.ts、src/cli/harness-command.ts 与 src/cli/index.ts 确认：实现 MODE_INTENT_MAX_RETRY_ATTEMPTS=5 与 MODE_INTENT_MAX_RETRY_WINDOW_MS=15*60*1000 双封顶有界重试宽限，宽限内 emit retryable=true 且不发 failed ACK，超限升级终态 failed ACK（含 retry grace exhausted after <N> attempts，网络 ACK 失败保留 retries 已耗尽计数不重置）；被拒/重试 intent 持久化写入 state.json 顶层兄弟键 modeIntentDelivery（retries 字典 + failures 环形缓冲上限 50 条，safeRepoKey/safeId/safeHarnessProject/safeHarnessCode 拦截绝对路径/Bearer/token/控制字符，零签名/密钥落盘）；state.harness 严格维持 7 键（attemptedAt/status/reported/failed/relayed/modeIntents/issues）且清洁轮不擦除 failures；tokenizer harness --intents [--json] 零配置/零网络只读输出。实测 tests/cli/harness.test.ts 32/32、tests/cli/harness-command.test.ts 5/5、tests/evaluator/bl-mode-intent-delivery.test.ts F002 组 5/5 passed。",
+      "steps_to_reproduce": "npx vitest run tests/cli/harness.test.ts tests/cli/harness-command.test.ts tests/evaluator/bl-mode-intent-delivery.test.ts"
+    },
+    {
+      "feature_id": "F003",
+      "result": "PASS",
+      "evidence": "独立源码审计 prisma/schema.prisma、prisma/migrations/20261208100000_harness_mode_intent_notified_at/migration.sql 与 src/server/harness-gate-notify.ts 确认：HarnessModeIntent 新增可空 notifiedAt DateTime? 及纯增量 SQL（ALTER TABLE \"HarnessModeIntent\" ADD COLUMN \"notifiedAt\" TIMESTAMP(3);，零破坏性 DDL）；DATABASE_URL=... npx prisma validate 通过；harness-gate-notify.ts 抽出共用 sendResendEmail（8s AbortSignal.timeout）并导出 renderFailedModeIntentEmail 与 notifyFailedModeIntent，通过 atomic updateMany(notifiedAt: null) 恰一次 claim，仅在 claimedId 非 null 且发送失败时复位 notifiedAt: null，AUTH_RESEND_KEY 缺失/收件人为空/异常全路径 fail-open 永不 throw，邮件内容不含密钥/签名/本机路径。实测 tests/server/harness-gate-notify.test.ts 14/14、tests/evaluator/bl-mode-intent-delivery.test.ts F003/F004 组 6/6 passed。",
+      "steps_to_reproduce": "DATABASE_URL=postgresql://user:pass@localhost:5432/db npx prisma validate && npx vitest run tests/server/harness-gate-notify.test.ts tests/evaluator/bl-mode-intent-delivery.test.ts"
+    },
+    {
+      "feature_id": "F004",
+      "result": "PASS",
+      "evidence": "独立源码审计 app/api/harness/mode-intents/relay/route.ts 确认：POST 仅在 result.status === 200 && ack.status === \"failed\" 时于 withHarnessRelayIdentity 事务外调用 notifyFailedModeIntent（staged/applied/4xx 均不触发），且通知内部异常不影响 HTTP 200 返回；全量 L1 独立复验全部通过：npm run lint 0 errors / 0 warnings，npm run verify 0 errors，env -u BACKEND_REVIEW_DB_URL -u EVAL_PERF_INDEX_DB_URL npm test 155 passed | 75 skipped (230 files) / 1865 passed | 221 skipped (2086 tests, 15.39s)，env -u AUTH_SECRET npm run build 22s exit 0。实测 tests/server/harness-mode-intents-relay-route.test.ts 30/30 passed。",
+      "steps_to_reproduce": "npx vitest run tests/server/harness-mode-intents-relay-route.test.ts && npm run lint && npm run verify && env -u BACKEND_REVIEW_DB_URL -u EVAL_PERF_INDEX_DB_URL npm test && env -u AUTH_SECRET npm run build"
+    },
+    {
+      "feature_id": "F005",
+      "result": "PASS",
+      "evidence": "独立隔离上下文 Evaluator 完成 4ec26a3fadd75fd874afb57c36f08a03ac60813f..08e438fd3f9d89af70e6061449f156f7927aa7bc 全部 diff 审计：确认零 framework/ 修改、零 AGENT_FEATURE_VERSION（保持 9）修改、纯增量可空 Prisma 迁移、HarnessSyncSnapshot 严格 7 键与 state.modeIntentDelivery 兄弟键隔离、trace 与邮件渲染零路径/凭据/签名泄漏；新增 shallow-clone 安全的 tests/evaluator/bl-mode-intent-delivery.test.ts（17/17 passed，全用 tmpdir() 临时 git 仓库）；全量 L1 复验（lint 0/0、verify 0 err、vitest 155 passed | 75 skipped / 1865 passed | 221 skipped、next build 22s exit 0）全绿，verdict JSON 校验合法，signoff 报告已落盘。",
+      "steps_to_reproduce": "git diff 4ec26a3fadd75fd874afb57c36f08a03ac60813f..08e438fd3f9d89af70e6061449f156f7927aa7bc -- framework/ src/shared/agent-feature-version.ts && npx vitest run tests/evaluator/bl-mode-intent-delivery.test.ts && npm run lint && npm run verify && env -u BACKEND_REVIEW_DB_URL -u EVAL_PERF_INDEX_DB_URL npm test && env -u AUTH_SECRET npm run build"
+    }
+  ]
+}

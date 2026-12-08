@@ -39,7 +39,7 @@
       "title": "独立隔离 Evaluator 审计、浅克隆安全对抗探针与 L1 复验",
       "priority": "high",
       "executor": "evaluator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "独立隔离上下文 Evaluator 审计 4ec26a3..HEAD 全部改动（确认零 framework/ 改动、零 AGENT_FEATURE_VERSION 改动、纯增量 migration、state.harness 7 键兼容与零密钥/路径泄漏）；新增 shallow-clone 安全的 tests/evaluator/bl-mode-intent-delivery.test.ts 并全过；全量 L1 复验通过；产出合法 verdict JSON 与 signoff 报告并收口 status=done。"
     }
   ]
