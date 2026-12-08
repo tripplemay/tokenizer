@@ -23,7 +23,7 @@
       "title": "详情页批次历史 tab（/harness/[id]?view=history）",
       "priority": "medium",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "src/server/harness-detail.ts ownedHarnessProjectDetailQuery 增加 userId 过滤、doneAt desc/reportedAt desc、take 50 的 batchArchives select；app/harness/[id]/page.tsx 与 views.tsx 新增 history tab 与共用同一纯口径的 HistoryView（含一次通过/返工/superseded/evaluator-only 徽章、fixRounds、features、signoff/dashboard 安全链接与时区归档时间），既有 4 tab 零回归；tests/server/harness-detail.test.ts 与 tests/shared/harness-detail-history.test.ts 全绿。"
     },
     {

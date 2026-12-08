@@ -5,8 +5,11 @@ import {
   MdComputer,
   MdDeviceHub,
   MdErrorOutline,
+  MdFactCheck,
+  MdInsights,
   MdLock,
   MdMemory,
+  MdOpenInNew,
   MdOutlineShield,
   MdPaid,
   MdPendingActions,
@@ -14,6 +17,7 @@ import {
 } from "react-icons/md";
 import Card from "@/components/card";
 import type { OwnedHarnessProjectDetail } from "@/server/harness-detail";
+import { buildHarnessAnalyticsReport } from "@/shared/harness-analytics";
 import {
   currentHarnessModeSummary,
   modeIssuanceBlocker,
@@ -24,7 +28,7 @@ import {
   type HarnessDetailModes
 } from "@/shared/harness-detail";
 import { HARNESS_MODE_ROLES, type HarnessModeRole } from "@/shared/harness-mode-intent";
-import { formatDateTimeSeconds, formatRelativeTime, formatTokens, formatUsd } from "@/shared/format";
+import { formatDateTimeSeconds, formatPercent, formatRelativeTime, formatTokens, formatUsd } from "@/shared/format";
 import type { BatchCost } from "@/server/harness-cost";
 import { isFreshHarnessProjectReport } from "@/shared/device-status";
 import { buildTransitionTimeline } from "@/shared/harness-transitions";
@@ -896,6 +900,150 @@ export async function TimelineView({ project, timezone }: { project: OwnedHarnes
           </ol>
         </Card>
       ))}
+    </div>
+  );
+}
+
+// ---- Batch history（BL-PERF-ANALYTICS F003）----------------------------------
+
+export async function HistoryView({
+  project,
+  timezone
+}: {
+  project: OwnedHarnessProjectDetail;
+  timezone: string;
+}) {
+  const t = await getTranslations("harness.detail.history");
+  const archives = project.batchArchives ?? [];
+  const report = buildHarnessAnalyticsReport(
+    archives.map((row) => ({
+      id: row.id,
+      harnessProjectId: project.id,
+      projectName: project.name,
+      repoKey: project.repoKey,
+      linkedProjectId: project.project?.id ?? null,
+      batch: row.batch,
+      status: row.status,
+      fixRounds: row.fixRounds,
+      completedCount: row.completedCount,
+      totalCount: row.totalCount,
+      headSha: row.headSha,
+      signoff: row.signoff,
+      dashboardUrl: row.dashboardUrl,
+      features: row.features,
+      firstPass: row.firstPass,
+      archivedReason: row.archivedReason,
+      doneAt: row.doneAt,
+      reportedAt: row.reportedAt
+    }))
+  );
+  const { summary } = report;
+  const rows = report.projects[0]?.batches ?? [];
+  const firstPassLabel =
+    summary.firstPassRate !== null && summary.eligibleDoneCount > 0
+      ? formatPercent(summary.firstPassCount, summary.eligibleDoneCount)
+      : "—";
+  const avgFixLabel = summary.avgFixRounds !== null ? summary.avgFixRounds.toFixed(2) : "—";
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <SectionTitle icon={MdFactCheck}>{t("title")}</SectionTitle>
+          <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{t("subtitle")}</p>
+        </div>
+        <Link
+          href="/harness/analytics"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 px-2.5 py-1 text-xs font-semibold text-navy-700 hover:border-brand-500 hover:text-brand-500 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 dark:border-white/10 dark:text-white"
+        >
+          <MdInsights className="h-4 w-4 text-brand-500" />
+          {t("analyticsCta")}
+        </Link>
+      </div>
+
+      {rows.length === 0 ? (
+        <Empty text={t("empty")} />
+      ) : (
+        <Card extra="!p-5">
+          <p className="mb-3 text-xs text-gray-600 dark:text-gray-300">
+            {t("summary", {
+              eligible: summary.eligibleDoneCount,
+              firstPassRate: firstPassLabel,
+              avgFixRounds: avgFixLabel,
+              evaluatorOnly: summary.evaluatorOnlyCount,
+              superseded: summary.supersededCount
+            })}
+          </p>
+          <div className="max-w-full overflow-x-auto">
+            <table className="w-full min-w-[640px] text-left text-xs">
+              <thead className="uppercase text-gray-500 dark:text-gray-400">
+                <tr>
+                  <th className="py-2 pr-3">{t("colBatch")}</th>
+                  <th className="py-2 pr-3">{t("colOutcome")}</th>
+                  <th className="py-2 pr-3">{t("colFixRounds")}</th>
+                  <th className="py-2 pr-3">{t("colFeatures")}</th>
+                  <th className="py-2 pr-3">{t("colSignoff")}</th>
+                  <th className="py-2 text-right">{t("colArchivedAt")}</th>
+                </tr>
+              </thead>
+              <tbody className="text-navy-700 dark:text-white">
+                {rows.map((row) => {
+                  const safeDash = safeHttpUrl(row.dashboardUrl);
+                  return (
+                    <tr key={row.id} className="border-t border-gray-200 dark:border-white/10">
+                      <td className="py-2.5 pr-3 font-mono font-semibold">{row.batch}</td>
+                      <td className="py-2.5 pr-3">
+                        {row.isSuperseded ? (
+                          <span className="inline-flex rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600 dark:bg-white/10 dark:text-gray-300">
+                            {t("badgeSuperseded")}
+                          </span>
+                        ) : row.isEvaluatorOnly ? (
+                          <span className="inline-flex rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700 dark:bg-indigo-500/15 dark:text-indigo-300">
+                            {t("badgeEvaluatorOnly")}
+                          </span>
+                        ) : row.isFirstPass ? (
+                          <span className="inline-flex rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-700 dark:bg-green-500/15 dark:text-green-300">
+                            {t("badgeFirstPass")}
+                          </span>
+                        ) : (
+                          <span className="inline-flex rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-700 dark:bg-amber-500/15 dark:text-amber-300">
+                            {t("badgeReworked")}
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-2.5 pr-3 font-mono">{t("fixCount", { count: row.fixRounds })}</td>
+                      <td className="py-2.5 pr-3 font-mono">
+                        {row.completedCount}/{row.totalCount}
+                      </td>
+                      <td className="py-2.5 pr-3">
+                        <span
+                          className={row.hasSignoff ? "text-green-700 dark:text-green-300" : "text-gray-400"}
+                          title={row.signoff ?? undefined}
+                        >
+                          {row.hasSignoff ? t("signoffPresent") : t("signoffMissing")}
+                        </span>
+                        {safeDash ? (
+                          <a
+                            href={safeDash}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="ml-1.5 inline-flex align-middle text-brand-500 hover:underline"
+                          >
+                            <MdOpenInNew className="h-3.5 w-3.5" />
+                          </a>
+                        ) : null}
+                      </td>
+                      <td className="whitespace-nowrap py-2.5 text-right font-mono text-gray-500 dark:text-gray-400">
+                        {formatDateTimeSeconds(row.archivedAtIso, timezone)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </Card>
+      )}
     </div>
   );
 }

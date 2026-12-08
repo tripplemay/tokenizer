@@ -125,6 +125,27 @@ export function ownedHarnessProjectDetailQuery(id: string, userId: string) {
           usageOutputTokens: true,
           usageCapture: true
         }
+      },
+      batchArchives: {
+        where: { userId },
+        orderBy: [{ doneAt: "desc" as const }, { reportedAt: "desc" as const }],
+        take: 50,
+        select: {
+          id: true,
+          batch: true,
+          status: true,
+          fixRounds: true,
+          completedCount: true,
+          totalCount: true,
+          headSha: true,
+          signoff: true,
+          dashboardUrl: true,
+          features: true,
+          firstPass: true,
+          archivedReason: true,
+          doneAt: true,
+          reportedAt: true
+        }
       }
     }
   } satisfies Prisma.HarnessProjectFindFirstArgs;

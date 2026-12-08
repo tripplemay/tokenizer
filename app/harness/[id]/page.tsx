@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { MdArrowBack, MdHistory, MdSettingsSuggest, MdSpaceDashboard, MdTimeline } from "react-icons/md";
+import { MdArrowBack, MdFactCheck, MdHistory, MdSettingsSuggest, MdSpaceDashboard, MdTimeline } from "react-icons/md";
 import { prisma } from "@/server/db";
 import { requireSession } from "@/server/auth-session";
 import { getBatchCost, quantizedNowMs, type BatchCost } from "@/server/harness-cost";
@@ -10,11 +10,11 @@ import { signingKeyReady } from "@/server/harness-sign";
 import { getUserTimezone } from "@/server/timezone";
 import { AutoRefresh } from "../../_components/auto-refresh";
 import { modeDrilldownTarget } from "./mode-drilldown";
-import { ActivityView, ModesAndAgentsView, OverviewView, TimelineView } from "./views";
+import { ActivityView, HistoryView, ModesAndAgentsView, OverviewView, TimelineView } from "./views";
 
 export const dynamic = "force-dynamic";
 
-const VIEWS = ["overview", "timeline", "modes", "activity"] as const;
+const VIEWS = ["overview", "timeline", "history", "modes", "activity"] as const;
 type DetailView = (typeof VIEWS)[number];
 
 function selectedView(value: string | string[] | undefined): DetailView {
@@ -64,6 +64,7 @@ export default async function HarnessProjectDetailPage({
   const icons = {
     overview: MdSpaceDashboard,
     timeline: MdTimeline,
+    history: MdFactCheck,
     modes: MdSettingsSuggest,
     activity: MdHistory
   };
@@ -117,6 +118,7 @@ export default async function HarnessProjectDetailPage({
         <OverviewView project={project} timezone={timezone} batchCost={batchCost} costLinked={costLinked} />
       ) : null}
       {view === "timeline" ? <TimelineView project={project} timezone={timezone} /> : null}
+      {view === "history" ? <HistoryView project={project} timezone={timezone} /> : null}
       {view === "modes" ? (
         <ModesAndAgentsView
           project={project}
