@@ -5,14 +5,15 @@ type: project
 ---
 ## 当前批次与近期交付
 
-- **BL-QUOTA-PROVIDERS：done & 已部署生产（2026-12-08，5/5 PASS，`fix_rounds=0`，commit `f24432e`，`Deploy VPS` `#48044658164`）**。
-  - **F001（Kimi Provider & `agentFetch`）**：新增只读 `src/quota/kimi-code.ts` 并接入 `registry.ts`（零刷新、900s 过期静默跳过、`oauth.key` 路径穿越防护、非 PII JWT `accountKey`、四窗口 + `boosterWallet`、`agentFetch` + token 脱敏）；`codex-chatgpt` / `grok-build` / `cursor` 默认切至 `agentFetch` 且 `codex` 补 `{}` `invalid_payload` 与 300 字符脱敏。
-  - **F002（`/api/quota/snapshots/batch` F-38）**：新增 `src/shared/quota-batch.ts` 加固运行时 schema 与边界（`<=100` 条、`utilization∈[0,1]`、`BigInt` 安全整数、有效日期、`rawJson<=16KiB`），非法负载 400 不写库。
-  - **F003–F004（呈现 / 等效月用量 / UI）**：`quota-presentation`、`subscription-equivalent`（`source="kimicode"`、`limit_month_code` 优先）与 `SubscriptionCard`（`KimiSubscriptionCard` + fresh/stale `booster_wallet` + `EquivalentMonthlyCallout` + 对称 i18n）全线打通；零 DB 迁移、零 `AGENT_FEATURE_VERSION` 变动。
-  - **F005 / Deploy**：隔离 Evaluator 新增 `tests/evaluator/bl-quota-providers.test.ts`（`17 passed`），`Deploy VPS` `#48044658164` Linux/Windows/Deploy 全绿，`/api/health` 返回 `ok:true`（`f24432ed20c4e05804eb0905e05978319e998e6a`）。
-- **近期已部署生产**：`BL-CI-SIGTERM-HYGIENE`（5/5 PASS，`#48029753423`）；`BL-SUBSCRIPTION-EQUIV-MONTHLY`（5/5 PASS，`#48008826486`）。
+- **BL-PERF-ANALYTICS：done & 已部署生产（2026-12-08，5/5 PASS，`fix_rounds=0`，commit `1d2e0a2`，`Deploy VPS` `#48057777278`）**。
+  - **纯口径与服务端聚合**：新增 `src/shared/harness-analytics.ts`（零 prisma/next/react）与 `src/server/harness-analytics.ts`（`userId` 隔离、`200+1` 截断、`evaluator-only` 与 `superseded` 剔除通过率/返工分母、仅闭合非零宽 `done` 批查价），裁剪可选 `evaluator_feedback` 协议项（零迁移/零 CLI/零 fv 变动）。
+  - **页面交付**：新增 `/harness/analytics` 成本×质量页（缺成本/耗时自动隐藏列）与 `/harness` 入口、`/harness/[id]?view=history` 批次历史 tab 及对称双语 i18n；Evaluator 探针 `tests/evaluator/bl-perf-analytics.test.ts`（11/11 PASS）。
+- **BL-MODE-INTENT-DELIVERY：done & 已部署生产（2026-12-08，5/5 PASS，`fix_rounds=0`，commit `5e0af5a`，同单 `#48057777278`）**。
+  - **§3.5 投递可靠性**：`head_mismatch` 线性快进重求值 + 5 轮/15 分钟有界重试 + `consumed_mode_intents` 防重放；`state.modeIntentDelivery` 跨轮留痕与 `tokenizer harness --intents`；`HarnessModeIntent.notifiedAt` 纯增量迁移与 `POST /api/harness/mode-intents/relay` 复用闸门 Resend 通道恰一次 fail-open 通知；Evaluator 探针 `tests/evaluator/bl-mode-intent-delivery.test.ts`（17/17 PASS）。
+- **近期已部署生产**：`BL-QUOTA-PROVIDERS`（5/5 PASS，`#48044658164`）；`BL-CI-SIGTERM-HYGIENE`（5/5 PASS，`#48029753423`）；`BL-SUBSCRIPTION-EQUIV-MONTHLY`（5/5 PASS，`#48008826486`）。
+- **线上验证**：`Deploy VPS` `#48057777278` Linux/Windows/Deploy 全绿，`/api/health` 返回 `ok:true`（`1d2e0a2c022c2c04acf2c1dd719df4f1a9c8d5b1`），`/harness/analytics` HTTP 200。
 
 ## 已知边界与待办队列
 
-- `[L2]` 待用户在活跃 Kimi 会话窗口实测 1 次 live `GET /usages` HTTP 200 及线上首页渲染核查；`backlog.json` 剩余 11 条（下批候选：`BL-MODE-INTENT-DELIVERY` / `BL-PERF-ANALYTICS`）。
+- `[L2]` 待用 Resend 实网触发 1 次 failed mode intent 邮件与 Kimi 活跃会话 `GET /usages` 核查；`backlog.json` 剩余 9 条（下批路线图候选：Batch 5 `BL-FRONTEND-REVIEW-REMAINDER`）。
 - `BACKEND_REVIEW_DB_URL` / `EVAL_PERF_INDEX_DB_URL` 为 scratch Postgres 门控探针。
