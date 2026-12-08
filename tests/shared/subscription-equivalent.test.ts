@@ -6,6 +6,8 @@ import {
   computePoolEquivalentEstimate,
   detectMultiAccountAttribution,
   EQUIVALENT_MONTH_SECONDS,
+  EQUIVALENT_PROVIDER_ORDER,
+  EQUIVALENT_PROVIDER_SPECS,
   extractGrokProductUtilization,
   extractQuotaWindowSeconds,
   findEarliestPriorCheckWindowStartMs,
@@ -815,5 +817,90 @@ describe("subscription-equivalent pure estimation kernel (F001)", () => {
         minObservedCapturedAtMs: Date.parse("2026-12-06T00:00:00.000Z")
       })
     ).toBe(Date.parse("2026-12-03T00:00:00.000Z"));
+  });
+
+  it("configures kimi-code mapped to source 'kimicode' and prefers limit_month_code down to limit_5h", () => {
+    const spec = EQUIVALENT_PROVIDER_SPECS["kimi-code"];
+    expect(EQUIVALENT_PROVIDER_ORDER).toContain("kimi-code");
+    expect(spec).toEqual({
+      provider: "kimi-code",
+      source: "kimicode",
+      supportsPlanScoping: false,
+      preferredWindowOrder: ["limit_month_code", "limit_month_total", "limit_7d", "limit_5h"],
+      grokProductKey: null
+    });
+
+    const candidate = selectPoolCandidateIntervals({
+      provider: "kimi-code",
+      poolKey: "default",
+      accountKey: "kimi-acct-1",
+      pointsByWindow: new Map([
+        [
+          "limit_month_code",
+          [
+            point({
+              provider: "kimi-code",
+              accountKey: "kimi-acct-1",
+              windowKey: "limit_month_code",
+              utilization: 0,
+              resetsAt: "2026-12-31T00:00:00.000Z",
+              capturedAt: "2026-12-02T00:00:00.000Z",
+              rawJson: { limit_window_seconds: 2_592_000 }
+            }),
+            point({
+              provider: "kimi-code",
+              accountKey: "kimi-acct-1",
+              windowKey: "limit_month_code",
+              utilization: 0.5,
+              resetsAt: "2026-12-31T00:00:00.000Z",
+              capturedAt: "2026-12-07T00:00:00.000Z",
+              rawJson: { limit_window_seconds: 2_592_000 }
+            })
+          ]
+        ],
+        [
+          "limit_7d",
+          [
+            point({
+              provider: "kimi-code",
+              accountKey: "kimi-acct-1",
+              windowKey: "limit_7d",
+              utilization: 0,
+              resetsAt: "2026-12-09T00:00:00.000Z",
+              capturedAt: "2026-12-03T00:00:00.000Z",
+              rawJson: { limit_window_seconds: 604_800 }
+            }),
+            point({
+              provider: "kimi-code",
+              accountKey: "kimi-acct-1",
+              windowKey: "limit_7d",
+              utilization: 0.8,
+              resetsAt: "2026-12-09T00:00:00.000Z",
+              capturedAt: "2026-12-07T00:00:00.000Z",
+              rawJson: { limit_window_seconds: 604_800 }
+            })
+          ]
+        ]
+      ]),
+      candidateWindowOrder: [...spec.preferredWindowOrder!],
+      lookbackStartMs: LOOKBACK_START_MS,
+      planCutoffMs: null,
+      nowMs: NOW_MS
+    });
+
+    expect(candidate.windowKey).toBe("limit_month_code");
+    expect(candidate.intervals).toHaveLength(1);
+    expect(candidate.intervals[0].source).toBe("kimicode");
+    expect(candidate.intervals[0].monthQuotaShare).toBeCloseTo(0.5);
+
+    const est = computePoolEquivalentEstimate({
+      candidate,
+      usageByIntervalId: new Map([
+        [candidate.intervals[0].intervalId, { costUsd: 75, unpricedTokens: 0, totalTokens: 1_000, unattributedTokens: 0 }]
+      ]),
+      multiAccountCaveat: false
+    });
+    expect(est.status).toBe("ok");
+    expect(est.equivalentMonthlyUsd).toBeCloseTo(150);
   });
 });

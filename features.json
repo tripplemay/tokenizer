@@ -23,7 +23,7 @@
       "title": "共享配额呈现与订阅等效月用量估值接入 kimi-code",
       "priority": "medium",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "src/shared/quota-presentation.ts 扩展 QuotaProviderId 含 'kimi-code' 并排除 booster_wallet 参与百分比瓶颈汇总；src/shared/subscription-equivalent.ts 与 src/server/subscription-equivalent.ts 接入 'kimi-code'（绑定 source:'kimicode'、优先序 limit_month_code > limit_month_total > limit_7d > limit_5h）；src/server/quota.ts 与 app/page.tsx 零修改；相关共享与服务端测试全绿。"
     },
     {

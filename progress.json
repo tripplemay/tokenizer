@@ -2,7 +2,7 @@
   "status": "building",
   "user_goal": "Batch 2b 订阅配额扩展与加固（BL-QUOTA-PROVIDERS）：基于 PROBE 结论实现 Kimi Code 配额采集、等效月用量估值与首页展示（剔除 NO-GO 的 Claude），协同统一 agentFetch、加固 Codex 空载荷防护与 /api/quota/snapshots/batch 运行时校验（F-36/F-38）。",
   "total_features": 5,
-  "completed_features": 2,
+  "completed_features": 3,
   "fix_rounds": 0,
   "current_sprint": "BL-QUOTA-PROVIDERS",
   "dashboard_url": null,

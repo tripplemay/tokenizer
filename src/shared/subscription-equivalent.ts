@@ -149,6 +149,13 @@ export const EQUIVALENT_PROVIDER_SPECS: Record<QuotaProviderId, EquivalentProvid
     supportsPlanScoping: true,
     preferredWindowOrder: ["plan_included"],
     grokProductKey: null
+  },
+  "kimi-code": {
+    provider: "kimi-code",
+    source: "kimicode",
+    supportsPlanScoping: false,
+    preferredWindowOrder: ["limit_month_code", "limit_month_total", "limit_7d", "limit_5h"],
+    grokProductKey: null
   }
 };
 
@@ -156,7 +163,8 @@ export const EQUIVALENT_PROVIDER_ORDER: readonly QuotaProviderId[] = [
   "codex-chatgpt",
   "antigravity",
   "grok-build",
-  "cursor"
+  "cursor",
+  "kimi-code"
 ];
 
 type ParsedPoint = QuotaHistoryPoint & {

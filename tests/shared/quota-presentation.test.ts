@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { getQuotaFreshness, getQuotaRemaining, getQuotaWindowDuration, parseQuotaTimestamp, QUOTA_FRESHNESS_MS } from "@/shared/quota-presentation";
+import {
+  getQuotaFreshness,
+  getQuotaRemaining,
+  getQuotaWindowDuration,
+  parseQuotaTimestamp,
+  QUOTA_FRESHNESS_MS,
+  summarizeProviderQuota
+} from "@/shared/quota-presentation";
 
 const now = Date.parse("2026-09-11T00:00:00.000Z");
 const timestamp = (age: number) => new Date(now - age).toISOString();
@@ -78,5 +85,37 @@ describe("quota remaining values", () => {
   it.each([[0, 100], [0.25, 75], [1, 0]])("renders utilization %s only while fresh", (utilization, remaining) => {
     expect(getQuotaRemaining(utilization, false)).toBe(remaining);
     expect(getQuotaRemaining(utilization, true)).toBeNull();
+  });
+});
+
+describe("kimi-code provider quota summary", () => {
+  it("takes minimum remaining across rate windows and excludes booster_wallet", () => {
+    const capturedAt = timestamp(0);
+    const futureReset = timestamp(-3_600_000);
+    const summary = summarizeProviderQuota(
+      "kimi-code",
+      [
+        {
+          accountKey: "kimi-user-1",
+          capturedAt,
+          capturedBy: null,
+          windows: [
+            { windowKey: "limit_5h", utilization: 0.1, usedRaw: null, limitRaw: null, unit: "percent", resetsAt: futureReset, capturedAt, rawJson: null },
+            { windowKey: "limit_7d", utilization: 0.4, usedRaw: null, limitRaw: null, unit: "percent", resetsAt: futureReset, capturedAt, rawJson: null },
+            { windowKey: "limit_month_total", utilization: 0.65, usedRaw: null, limitRaw: null, unit: "percent", resetsAt: futureReset, capturedAt, rawJson: null },
+            { windowKey: "limit_month_code", utilization: 0.72, usedRaw: null, limitRaw: null, unit: "percent", resetsAt: futureReset, capturedAt, rawJson: null },
+            { windowKey: "booster_wallet", utilization: 0.95, usedRaw: 95, limitRaw: 100, unit: "cents", resetsAt: null, capturedAt, rawJson: null },
+          ],
+        },
+      ],
+      now
+    );
+
+    expect(summary).toEqual({
+      provider: "kimi-code",
+      remaining: 28,
+      tone: "warning",
+      accountCount: 1,
+    });
   });
 });

@@ -511,4 +511,74 @@ describe("server subscription equivalent monthly service & API (F002)", () => {
     expect(mocks.queryRaw).toHaveBeenCalledTimes(2);
     expect(zeroStart.byProvider["codex-chatgpt"]?.status).toBe("ok");
   });
+
+  it("queries kimi-code snapshots and attributes UsageEvent source='kimicode'", async () => {
+    mocks.findManyPrices.mockResolvedValue([
+      {
+        modelKey: "kimi-for-coding",
+        input: 1,
+        cacheRead: 0.1,
+        cacheWrite: 1,
+        output: 10
+      }
+    ]);
+
+    mocks.queryRaw.mockImplementation(async (sql: unknown) => {
+      const text = Array.isArray(sql)
+        ? sql.join(" ")
+        : Array.isArray((sql as { strings?: string[] })?.strings)
+          ? (sql as { strings: string[] }).strings.join(" ")
+          : "";
+      if (text.includes("WITH windowed AS")) {
+        expect(text).toContain("'kimi-code'");
+        expect(text).toContain("'limit_month_code'");
+        return [
+          {
+            provider: "kimi-code",
+            accountKey: "kimi-user-42",
+            windowKey: "limit_month_code",
+            utilization: "0.0000",
+            resetsAt: new Date("2026-12-31T00:00:00.000Z"),
+            capturedAt: new Date("2026-12-01T00:00:00.000Z"),
+            capturedBy: "dev-1",
+            rawJson: { limit_window_seconds: 2_592_000 }
+          },
+          {
+            provider: "kimi-code",
+            accountKey: "kimi-user-42",
+            windowKey: "limit_month_code",
+            utilization: "0.4000",
+            resetsAt: new Date("2026-12-31T00:00:00.000Z"),
+            capturedAt: new Date("2026-12-07T00:00:00.000Z"),
+            capturedBy: "dev-1",
+            rawJson: { limit_window_seconds: 2_592_000 }
+          }
+        ];
+      }
+      if (text.includes('INNER JOIN "UsageEvent"')) {
+        return [
+          {
+            intervalId: "kimi-code:default:limit_month_code:0:0",
+            source: "kimicode",
+            model: "kimi-for-coding",
+            inputTokens: 0n,
+            cachedInputTokens: 0n,
+            cacheWriteTokens: 0n,
+            outputTokens: 6_000_000n
+          }
+        ];
+      }
+      throw new Error(`Unexpected SQL: ${text}`);
+    });
+
+    const summary = await computeSubscriptionEquivalentMonthly("user-kimi", NOW_MS);
+    const kimi = summary.byProvider["kimi-code"]!;
+    expect(kimi).toBeDefined();
+    expect(kimi.status).toBe("ok");
+    expect(kimi.source).toBe("kimicode");
+    expect(kimi.windowKey).toBe("limit_month_code");
+    expect(kimi.observedCostUsd).toBeCloseTo(60, 4);
+    expect(kimi.equivalentMonthlyUsd).toBeCloseTo(150, 4);
+    expect(summary.totals.totalEquivalentMonthlyUsd).toBeCloseTo(150, 4);
+  });
 });

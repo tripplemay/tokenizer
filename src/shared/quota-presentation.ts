@@ -79,7 +79,7 @@ export function formatQuotaTimestamp(timestamp: number, locale: string, timeZone
   }).format(timestamp);
 }
 
-export type QuotaProviderId = "codex-chatgpt" | "antigravity" | "grok-build" | "cursor";
+export type QuotaProviderId = "codex-chatgpt" | "antigravity" | "grok-build" | "cursor" | "kimi-code";
 export type QuotaSummaryTone = "healthy" | "warning" | "danger" | "pending" | "unknown";
 export type AntigravityBucketKey = "gemini" | "thirdParty";
 
@@ -107,7 +107,8 @@ const PROVIDER_RATE_WINDOW_KEYS: Record<QuotaProviderId, ReadonlySet<string> | n
   ]),
   antigravity: null,
   "grok-build": new Set(["credits_pool", "on_demand"]),
-  cursor: new Set(["plan_included", "plan_auto", "plan_api", "on_demand"])
+  cursor: new Set(["plan_included", "plan_auto", "plan_api", "on_demand"]),
+  "kimi-code": new Set(["limit_5h", "limit_7d", "limit_month_total", "limit_month_code"])
 };
 
 function toneForRemaining(remaining: number): QuotaSummaryTone {

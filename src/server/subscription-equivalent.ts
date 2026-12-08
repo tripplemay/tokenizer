@@ -76,7 +76,8 @@ function isQuotaProviderId(value: string): value is QuotaProviderId {
     value === "codex-chatgpt" ||
     value === "antigravity" ||
     value === "grok-build" ||
-    value === "cursor"
+    value === "cursor" ||
+    value === "kimi-code"
   );
 }
 
@@ -241,6 +242,10 @@ export async function computeSubscriptionEquivalentMonthly(
           OR (
             q."provider" IN ('codex-chatgpt', 'grok-build', 'cursor')
             AND q."windowKey" IN ('plan', 'rate_limit_primary', 'rate_limit_secondary', 'credits_pool', 'plan_included')
+          )
+          OR (
+            q."provider" = 'kimi-code'
+            AND q."windowKey" IN ('limit_month_code', 'limit_month_total', 'limit_7d', 'limit_5h')
           )
         )
       WINDOW w AS (PARTITION BY q."provider", q."accountKey", q."windowKey" ORDER BY q."capturedAt" ASC)
