@@ -21,6 +21,7 @@ export function ownedHarnessProjectDetailQuery(id: string, userId: string) {
       features: true,
       modes: true,
       reportedAt: true,
+      liveSessionAt: true,
       createdAt: true,
       updatedAt: true,
       device: {
@@ -145,6 +146,22 @@ export function ownedHarnessProjectDetailQuery(id: string, userId: string) {
           archivedReason: true,
           doneAt: true,
           reportedAt: true
+        }
+      },
+      sessionEvents: {
+        where: { userId },
+        orderBy: [{ occurredAt: "desc" as const }, { seq: "desc" as const }],
+        take: 50,
+        select: {
+          id: true,
+          seq: true,
+          kind: true,
+          batch: true,
+          feature: true,
+          fromValue: true,
+          toValue: true,
+          detail: true,
+          occurredAt: true
         }
       }
     }

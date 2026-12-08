@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
-import { MdArrowBack, MdFactCheck, MdHistory, MdSettingsSuggest, MdSpaceDashboard, MdTimeline } from "react-icons/md";
+import { MdArrowBack, MdFactCheck, MdHistory, MdSensors, MdSettingsSuggest, MdSpaceDashboard, MdTimeline } from "react-icons/md";
 import { prisma } from "@/server/db";
 import { requireSession } from "@/server/auth-session";
 import { buildReturnPath } from "@/shared/url";
@@ -11,11 +11,11 @@ import { signingKeyReady } from "@/server/harness-sign";
 import { getUserTimezone } from "@/server/timezone";
 import { AutoRefresh } from "../../_components/auto-refresh";
 import { modeDrilldownTarget } from "./mode-drilldown";
-import { ActivityView, HistoryView, ModesAndAgentsView, OverviewView, TimelineView } from "./views";
+import { ActivityView, HistoryView, LiveView, ModesAndAgentsView, OverviewView, TimelineView } from "./views";
 
 export const dynamic = "force-dynamic";
 
-const VIEWS = ["overview", "timeline", "history", "modes", "activity"] as const;
+const VIEWS = ["overview", "live", "timeline", "history", "modes", "activity"] as const;
 type DetailView = (typeof VIEWS)[number];
 
 function selectedView(value: string | string[] | undefined): DetailView {
@@ -65,6 +65,7 @@ export default async function HarnessProjectDetailPage({
   }
   const icons = {
     overview: MdSpaceDashboard,
+    live: MdSensors,
     timeline: MdTimeline,
     history: MdFactCheck,
     modes: MdSettingsSuggest,
@@ -119,6 +120,7 @@ export default async function HarnessProjectDetailPage({
       {view === "overview" ? (
         <OverviewView project={project} timezone={timezone} batchCost={batchCost} costLinked={costLinked} />
       ) : null}
+      {view === "live" ? <LiveView project={project} timezone={timezone} /> : null}
       {view === "timeline" ? <TimelineView project={project} timezone={timezone} /> : null}
       {view === "history" ? <HistoryView project={project} timezone={timezone} /> : null}
       {view === "modes" ? (

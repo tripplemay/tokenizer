@@ -1,20 +1,6 @@
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
-import {
-  MdCheckCircle,
-  MdComputer,
-  MdDeviceHub,
-  MdErrorOutline,
-  MdFactCheck,
-  MdInsights,
-  MdLock,
-  MdMemory,
-  MdOpenInNew,
-  MdOutlineShield,
-  MdPaid,
-  MdPendingActions,
-  MdSmartToy
-} from "react-icons/md";
+import { MdCheckCircle, MdComputer, MdDeviceHub, MdErrorOutline, MdFactCheck, MdInsights, MdLock, MdMemory, MdOpenInNew, MdOutlineShield, MdPaid, MdPendingActions, MdSensors, MdSmartToy } from "react-icons/md";
 import Card from "@/components/card";
 import type { OwnedHarnessProjectDetail } from "@/server/harness-detail";
 import { buildHarnessAnalyticsReport } from "@/shared/harness-analytics";
@@ -32,6 +18,7 @@ import { formatDateTimeSeconds, formatPercent, formatRelativeTime, formatTokens,
 import type { BatchCost } from "@/server/harness-cost";
 import { isFreshHarnessProjectReport } from "@/shared/device-status";
 import { buildTransitionTimeline } from "@/shared/harness-transitions";
+import { classifyLiveSessionState, mergeLiveTimeline } from "@/shared/harness-live";
 import { EvidenceList } from "../evidence-list";
 import { safeHttpUrl } from "@/shared/url";
 import {
@@ -1044,6 +1031,138 @@ export async function HistoryView({
           </div>
         </Card>
       )}
+    </div>
+  );
+}
+
+const LIVE_BADGE_STYLE = {
+  live: "bg-green-100 text-green-700 dark:bg-green-500/20 dark:text-green-300",
+  idle: "bg-gray-100 text-gray-600 dark:bg-white/10 dark:text-gray-300",
+  not_enabled: "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-200",
+  upgrade_required: "bg-amber-100 text-amber-800 dark:bg-amber-500/15 dark:text-amber-200"
+} as const;
+
+export async function LiveView({
+  project,
+  timezone,
+  nowMs = Date.now()
+}: {
+  project: OwnedHarnessProjectDetail;
+  timezone: string;
+  nowMs?: number;
+}) {
+  const t = await getTranslations("harness.detail.live");
+  const liveState = classifyLiveSessionState({
+    agentFeatureVersion: project.device.agentFeatureVersion,
+    liveSessionAt: project.liveSessionAt,
+    nowMs
+  });
+  const badgeText =
+    liveState === "live"
+      ? t("badgeLive")
+      : liveState === "idle"
+        ? t("badgeIdle")
+        : liveState === "not_enabled"
+          ? t("badgeNotEnabled")
+          : t("badgeUpgradeRequired");
+
+  const entries = mergeLiveTimeline(project.sessionEvents, project.transitions);
+  const kindLabel = (kind: string) => (t.has(`kinds.${kind}`) ? t(`kinds.${kind}`) : kind);
+
+  return (
+    <div className="min-w-0 space-y-5">
+      <Card extra="!p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <SectionTitle icon={MdSensors}>{t("title")}</SectionTitle>
+              <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ${LIVE_BADGE_STYLE[liveState]}`}>
+                {liveState === "live" ? (
+                  <span className="h-2 w-2 rounded-full bg-green-500" aria-hidden="true" />
+                ) : null}
+                {badgeText}
+              </span>
+            </div>
+            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{t("subtitle")}</p>
+          </div>
+          {project.liveSessionAt ? (
+            <p className="font-mono text-xs text-gray-500 dark:text-gray-400">
+              {t("lastPulse")}: {formatDateTimeSeconds(project.liveSessionAt, timezone)}
+            </p>
+          ) : null}
+        </div>
+
+        {liveState === "upgrade_required" ? (
+          <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50/70 p-4 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200">
+            <p className="font-semibold">{t("upgradeRequiredTitle")}</p>
+            <p className="mt-1">{t("upgradeRequiredBody")}</p>
+            <pre className="mt-2 overflow-x-auto rounded bg-white/80 px-3 py-1.5 font-mono text-[11px] text-navy-700 dark:bg-navy-900 dark:text-gray-200">
+              tokenizer configure --live-session
+            </pre>
+          </div>
+        ) : null}
+
+        {liveState === "not_enabled" ? (
+          <div className="mt-4 rounded-xl border border-gray-200 bg-gray-50 p-4 text-xs text-gray-700 dark:border-white/10 dark:bg-navy-900/50 dark:text-gray-300">
+            <p className="font-semibold">{t("notEnabledTitle")}</p>
+            <p className="mt-1">{t("notEnabledBody")}</p>
+            <pre className="mt-2 overflow-x-auto rounded bg-white px-3 py-1.5 font-mono text-[11px] text-navy-700 dark:bg-navy-900 dark:text-gray-200">
+              tokenizer configure --live-session
+            </pre>
+          </div>
+        ) : null}
+      </Card>
+
+      {entries.length === 0 ? (
+        <Empty text={t("empty")} />
+      ) : (
+        <Card extra="!p-5">
+          <ol className="space-y-0 border-l border-gray-200 pl-4 dark:border-white/10">
+            {entries.map((entry) => (
+              <li key={entry.id} className="relative border-b border-gray-200 py-3.5 last:border-b-0 dark:border-white/10">
+                <span
+                  className={`absolute -left-[1.28rem] top-4 h-2.5 w-2.5 rounded-full border-2 border-white dark:border-navy-900 ${
+                    entry.kind === "autonomy_halt"
+                      ? "bg-red-500"
+                      : entry.source === "session"
+                        ? "bg-brand-500"
+                        : "bg-gray-400"
+                  }`}
+                />
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">
+                      {kindLabel(entry.kind)}
+                    </span>
+                    <span className="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-medium text-gray-500 dark:bg-white/10 dark:text-gray-400">
+                      {entry.source === "session" ? t("sourceSession") : t("sourceTransition")}
+                    </span>
+                    {entry.feature ? (
+                      <span className="font-mono text-xs font-semibold text-navy-700 dark:text-white">{entry.feature}</span>
+                    ) : null}
+                    {entry.batch ? (
+                      <span className="font-mono text-xs text-gray-400">{entry.batch}</span>
+                    ) : null}
+                  </div>
+                  <time className="font-mono text-xs text-gray-400">
+                    {formatDateTimeSeconds(entry.occurredAt, timezone)}
+                  </time>
+                </div>
+                {entry.fromValue || entry.toValue ? (
+                  <p className="mt-1.5 font-mono text-xs text-gray-600 dark:text-gray-300">
+                    {entry.fromValue ?? "—"} → {entry.toValue ?? "—"}
+                  </p>
+                ) : null}
+                {entry.detail ? (
+                  <p className="mt-1 break-words text-xs text-gray-500 dark:text-gray-400">{entry.detail}</p>
+                ) : null}
+              </li>
+            ))}
+          </ol>
+        </Card>
+      )}
+
+      <p className="text-xs text-gray-400 dark:text-gray-500">{t("privacyNote")}</p>
     </div>
   );
 }

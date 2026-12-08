@@ -318,7 +318,8 @@
           "report": "report",
           "applied_ack": "applied ACK",
           "mode_intent": "mode intent",
-          "relay": "gate relay"
+          "relay": "gate relay",
+          "live_session": "live session"
         }
       }
     },
@@ -696,6 +697,7 @@
       "tabsLabel": "Harness project views",
       "tabs": {
         "overview": "Overview",
+        "live": "Live",
         "modes": "Modes & CLI",
         "activity": "Activity",
         "timeline": "Timeline",
@@ -830,6 +832,32 @@
         "unlinked": "Not linked to a usage project, so no usage can be attributed.",
         "precisionNote": "Time-window approximation: usage from the same project in the same window that is not part of this batch is also counted (over-counting direction). Under-counting paths are disclosed, not silent: unpriced models are shown as unpriced tokens, and batches with over 100 recorded transitions truncate the oldest windows. Phase boundaries are mirror observations (≤2 min lag). A completed batch stops accruing at done. Exact per-batch attribution arrives in v2.",
         "unpriced": "{tokens} compute tokens from unpriced models are excluded from the cost figures above."
+      },
+      "live": {
+        "title": "Live session activity",
+        "subtitle": "Structured session events merged chronologically with phase transitions (ring buffer capped at 200 events / 14 days; zero raw logs).",
+        "lastPulse": "Last session pulse",
+        "badgeLive": "LIVE",
+        "badgeIdle": "Idle",
+        "badgeNotEnabled": "Opt-in disabled",
+        "badgeUpgradeRequired": "Agent upgrade required",
+        "upgradeRequiredTitle": "Device agent does not support live session reporting",
+        "upgradeRequiredBody": "Upgrade this machine's Tokenizer agent to capability level 10 or newer, then opt in locally via:",
+        "notEnabledTitle": "Live session reporting is not enabled on this machine",
+        "notEnabledBody": "Live event reporting is opt-in and disabled by default. Enable it on the machine via:",
+        "empty": "No recent live activity recorded yet — structured events appear here within 60 seconds of local progress changes.",
+        "kinds": {
+          "status_change": "Phase transition",
+          "feature_status_change": "Feature updated",
+          "gate_raised": "Gate raised",
+          "gate_cleared": "Gate cleared",
+          "head_advance": "Commit advanced",
+          "autonomy_halt": "Autonomy halted",
+          "batch_change": "Batch switched"
+        },
+        "sourceTransition": "Phase mirror",
+        "sourceSession": "Live event",
+        "privacyNote": "Only whitelisted metadata (status, features, gates, commit SHA/subject, halts) is persisted; prompts, stdout, stderr, paths, and credentials are scrubbed or rejected."
       },
       "history": {
         "title": "Archived batch history",

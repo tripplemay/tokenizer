@@ -318,7 +318,8 @@
           "report": "项目上报",
           "applied_ack": "应用确认",
           "mode_intent": "模式意图",
-          "relay": "闸门中继"
+          "relay": "闸门中继",
+          "live_session": "实时会话"
         }
       }
     },
@@ -696,6 +697,7 @@
       "tabsLabel": "Harness 项目视图",
       "tabs": {
         "overview": "概览",
+        "live": "实时",
         "modes": "模式与 CLI",
         "activity": "活动",
         "timeline": "时间线",
@@ -830,6 +832,32 @@
         "unlinked": "未关联用量项目，无法归因用量。",
         "precisionNote": "时间窗近似：同项目同时段的非本批次用量也会计入（多算方向）。少算路径均显式披露而非静默：未定价模型以 unpriced tokens 单独标出；流转记录超过 100 条时最早窗口被截断。阶段边界为镜像观测时刻（延迟 ≤2 分钟）。批次 done 后停止计费。v2 将提供精确到批次的归因。",
         "unpriced": "上方成本金额未包含来自未定价模型的 {tokens} compute tokens。"
+      },
+      "live": {
+        "title": "实时会话活动",
+        "subtitle": "结构化会话事件与阶段流转按时间倒序合并展示（每项目环形保留上限 200 条 / 14 天；不采集原始日志）。",
+        "lastPulse": "最近会话心跳",
+        "badgeLive": "LIVE",
+        "badgeIdle": "空闲",
+        "badgeNotEnabled": "未开启上报",
+        "badgeUpgradeRequired": "需升级 Agent",
+        "upgradeRequiredTitle": "该设备上的 Agent 暂不支持实时会话上报",
+        "upgradeRequiredBody": "请将该机器的 Tokenizer Agent 升级至能力级 ≥ 10 后，再在本机手动开启 opt-in：",
+        "notEnabledTitle": "该机器尚未开启实时会话上报",
+        "notEnabledBody": "实时会话上报为本地 opt-in 特性（默认关闭）。可在这台机器运行以下命令开启：",
+        "empty": "暂未采集到实时会话事件——开启后本地发生进度变化约 60 秒内会出现在此处。",
+        "kinds": {
+          "status_change": "阶段流转",
+          "feature_status_change": "Feature 变更",
+          "gate_raised": "闸门举起",
+          "gate_cleared": "闸门已消费",
+          "head_advance": "提交推进",
+          "autonomy_halt": "自主暂停",
+          "batch_change": "批次切换"
+        },
+        "sourceTransition": "阶段镜像",
+        "sourceSession": "会话事件",
+        "privacyNote": "仅持久化白名单元数据（阶段、feature、闸门、commit SHA/标题、halt）；原始日志、stdout/stderr、绝对路径与凭据一律置空或拒收。"
       },
       "history": {
         "title": "归档批次历史",
