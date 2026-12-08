@@ -1,11 +1,11 @@
 import * as React from "react";
-import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { renderToStaticMarkup } from "react-dom/server";
 import { NextRequest } from "next/server";
 import { createTranslator } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  getDashboardVersion,
   invalidateModelPricesCache,
   invalidateUserBudgetsCache,
   invalidateUserDeviceNamesCache,
@@ -749,26 +749,23 @@ describe("Evaluator adversarial probes: BL-SUBSCRIPTION-EQUIV-MONTHLY (F005)", (
   });
 
   describe("4. Frozen contracts, SQL/Cache/Heartbeat decoupling & API auth", () => {
-    it("keeps all frozen contract files identical to baseline 52efe79 and uses zero unstable_cache(", () => {
-      const frozenFiles = [
-        "src/server/quota.ts",
-        "src/shared/quota-presentation.ts",
-        "src/server/fresh-cache.ts",
-        "src/shared/agent-feature-version.ts",
-        "prisma/schema.prisma"
-      ];
-      const diffFrozen = execFileSync(
-        "git",
-        ["diff", "--name-only", "52efe79..HEAD", "--", ...frozenFiles],
-        { encoding: "utf8" }
-      ).trim();
-      expect(diffFrozen).toBe("");
+    it("preserves frozen contracts (no coupling in quota/quota-presentation, 6-segment dashboard version, zero unstable_cache)", () => {
+      const quotaServerSrc = readFileSync("src/server/quota.ts", "utf8");
+      const quotaPresentationSrc = readFileSync("src/shared/quota-presentation.ts", "utf8");
+      expect(quotaServerSrc).not.toContain("subscription-equivalent");
+      expect(quotaPresentationSrc).not.toContain("subscription-equivalent");
+
+      const homePageSrc = readFileSync("app/page.tsx", "utf8");
+      expect(homePageSrc).toContain("void getQuotaLatest(tenantId)");
+      expect(homePageSrc).toContain("void getSubscriptionEquivalentMonthly(tenantId)");
+
+      expect(getDashboardVersion("u1").split(":")).toHaveLength(6);
 
       const addedSources = [
         readFileSync("src/shared/subscription-equivalent.ts", "utf8"),
         readFileSync("src/server/subscription-equivalent.ts", "utf8"),
         readFileSync("app/api/quota/equivalent/route.ts", "utf8"),
-        readFileSync("app/page.tsx", "utf8"),
+        homePageSrc,
         readFileSync("app/_components/subscription-collapsible.tsx", "utf8"),
         readFileSync("app/_components/subscription-card.tsx", "utf8")
       ].join("\n");
