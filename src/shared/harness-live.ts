@@ -24,7 +24,7 @@ export const LIVE_SESSION_ACTIVE_MS = HARNESS_SYNC_STALE_MS;
 const LIVE_RAW_CHANNEL_PATTERN =
   /(?:^|[^A-Za-z0-9_])(?:prompt|stdout|stderr|logs?|env(?:ironment)?|worktrees?|source)\s*[:=]/i;
 const LIVE_CREDENTIAL_PATTERN =
-  /-----BEGIN [^-]*PRIVATE KEY-----|\b(?:Bearer|Basic)\s+\S+|(?:api[_-]?key|(?:(?:access|auth|refresh|id)[_-]?)?token|auth(?:orization)?|password|passwd|secrets?|credentials?|client[_-]?secret)\s*[:=]\s*\S+|\b(?:gh[pousr]_[A-Za-z0-9]{20,}|AKIA[A-Z0-9]{16}|sk-[A-Za-z0-9_-]{20,}|xox[baprs]-[A-Za-z0-9-]{10,})\b/i;
+  /-----BEGIN [^-]*PRIVATE KEY-----|\b(?:Bearer|Basic)\s+\S+|(?:api[_-]?key|(?:(?:access|auth|refresh|id)[_-]?)?token|auth(?:orization)?|password|passwd|secrets?|credentials?|client[_-]?secret)\s*[:=]\s*\S+|\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[A-Z0-9]{16}|sk-[A-Za-z0-9_-]{20,}|xox[baprs]-[A-Za-z0-9-]{10,})\b/i;
 const LIVE_PATH_PATTERN =
   /(?:^|[^A-Za-z0-9_/])\/[^\s,;)\]}"']*|\b[A-Za-z]:[\\/][^\s]*|(?:^|[^A-Za-z0-9_\\])\\\\[^\\\s]+\\[^\\\s]+|\bfile:\/\//i;
 

@@ -13,7 +13,12 @@ import {
 } from "@/cli/harness-live";
 import { defaultConfig, type TokenizerConfig } from "@/cli/config";
 import { runHarnessCommand } from "@/cli/harness-command";
-import { MAX_LIVE_DETAIL_LENGTH, MAX_LIVE_EVENTS_PER_PROJECT, sanitizeLiveEventDetail } from "@/shared/harness-live";
+import {
+  MAX_LIVE_DETAIL_LENGTH,
+  MAX_LIVE_EVENTS_PER_PROJECT,
+  sanitizeLiveEventDetail,
+  sanitizeLiveEventValue
+} from "@/shared/harness-live";
 
 const tempDirs: string[] = [];
 
@@ -156,6 +161,12 @@ describe("BL-LIVE-SESSION F001: opt-in guard, diff engine & scrubbing", () => {
     expect(sanitizeLiveEventDetail("-----BEGIN RSA PRIVATE KEY-----")).toBeNull();
     expect(sanitizeLiveEventDetail("leak /Users/alice/.ssh/id_ed25519")).toBeNull();
     expect(sanitizeLiveEventDetail("line1\nline2")).toBeNull();
+    expect(
+      sanitizeLiveEventDetail("pushed with github_pat_11ABCDEF1234567890_abcdefghijklmnopqrstuvwxyz123456")
+    ).toBeNull();
+    expect(
+      sanitizeLiveEventValue("github_pat_11ABCDEF1234567890_abcdefghijklmnopqrstuvwxyz123456")
+    ).toBeNull();
   });
 
   it("degrades cleanly on 404/network error without corrupting cursors and tolerates missing/corrupt state", async () => {

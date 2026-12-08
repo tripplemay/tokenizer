@@ -184,8 +184,10 @@ describe("BL-LIVE-SESSION F002: POST /api/harness/session-events", () => {
     ["stdout channel prefix", "stdout: secret output"],
     ["logs channel prefix", "logs=line"],
     ["github pat", `token ghp_${"a".repeat(24)}`],
+    ["github fine-grained pat", "pushed with github_pat_11ABCDEF1234567890_abcdefghijklmnopqrstuvwxyz123456"],
     ["unix path", "leaked /etc/passwd file"],
-    ["multiline string", "line1\nline2"]
+    ["multiline string", "line1\nline2"],
+    ["nul byte string", "hello\u0000world"]
   ])("rejects %s in event.detail with 400 sensitive_summary_data", async (_label, detail) => {
     const res = await POST(
       makeRequest({

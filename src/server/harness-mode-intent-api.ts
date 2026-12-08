@@ -34,7 +34,7 @@ export const HARNESS_MODE_INTENT_RELAY_STATUSES = ["issued", "relayed"] as const
 const RAW_CHANNEL_PATTERN =
   /(?:^|[^A-Za-z0-9_])(?:prompt|stdout|stderr|logs?|env(?:ironment)?|worktrees?|source)\s*[:=]/i;
 const CREDENTIAL_PATTERN =
-  /-----BEGIN [^-]*PRIVATE KEY-----|\b(?:Bearer|Basic)\s+\S+|(?:api[_-]?key|(?:(?:access|auth|refresh|id)[_-]?)?token|auth(?:orization)?|password|passwd|secrets?|credentials?|client[_-]?secret)\s*[:=]\s*\S+|\b(?:gh[pousr]_[A-Za-z0-9]{20,}|AKIA[A-Z0-9]{16}|sk-[A-Za-z0-9_-]{20,}|xox[baprs]-[A-Za-z0-9-]{10,})\b/i;
+  /-----BEGIN [^-]*PRIVATE KEY-----|\b(?:Bearer|Basic)\s+\S+|(?:api[_-]?key|(?:(?:access|auth|refresh|id)[_-]?)?token|auth(?:orization)?|password|passwd|secrets?|credentials?|client[_-]?secret)\s*[:=]\s*\S+|\b(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[A-Z0-9]{16}|sk-[A-Za-z0-9_-]{20,}|xox[baprs]-[A-Za-z0-9-]{10,})\b/i;
 const SENSITIVE_FIELD_PATTERN =
   /^(?:prompt|stdout|stderr|logs?|env(?:ironment)?|worktrees?|source|credentials?)$/i;
 const HARNESS_COMMAND_REFERENCE_LABELS = new Set(["feature.title"]);
@@ -194,7 +194,7 @@ export function parseUtcDate(value: unknown, label: string): Date {
 export function safePersistedSummary(value: unknown, label: string, max: number): string | null {
   if (value === undefined || value === null) return null;
   if (typeof value !== "string") return reject("invalid_string", `${label} must be a string`);
-  if (value.includes("\n") || value.includes("\r")) {
+  if (value.includes("\n") || value.includes("\r") || value.includes("\u0000")) {
     return reject("sensitive_summary_data", `${label} contains data that may not be persisted`);
   }
   const summary = value.trim();
