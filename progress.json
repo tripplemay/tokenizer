@@ -1,12 +1,12 @@
 {
-  "status": "building",
+  "status": "verifying",
   "user_goal": "新增订阅等效月用量金额功能：基于近 30 天多周期配额消耗占比与 API 估算成本对齐，推算各订阅 100% 满额等效月用量美元金额并集成至首页订阅摘要条与展开卡片（BL-SUBSCRIPTION-EQUIV-MONTHLY）。",
   "total_features": 5,
-  "completed_features": 3,
+  "completed_features": 4,
   "fix_rounds": 0,
   "current_sprint": "BL-SUBSCRIPTION-EQUIV-MONTHLY",
   "dashboard_url": null,
-  "last_updated": "2026-12-08T06:50:55Z",
+  "last_updated": "2026-12-08T06:55:41Z",
   "reference_docs": [
     "docs/specs/BL-SUBSCRIPTION-EQUIV-MONTHLY-spec.md",
     "docs/specs/BL-HOMEPAGE-CODEX-QUOTA-spec.md"
@@ -19,9 +19,10 @@
   },
   "role_assignments": null,
   "evaluator_feedback": null,
-  "generator_handoff": null,
+  "generator_handoff": "已完成 F001–F004（提交 7ed0383..da0195a）：(1) F001 纯函数推算内核 src/shared/subscription-equivalent.ts 与 tests/shared/subscription-equivalent.test.ts（14 passed）；(2) F002 服务端 LAG+LEAD 变更点压缩 CTE、按需 jsonb_to_recordset 前置探测与单次 UsageEvent 聚合、120s withFreshCache（不挂 devices/deviceNames）、GET /api/quota/equivalent 与 tests/server/subscription-equivalent.test.ts（5 passed）；(3) F003 首页并行预热与流式 SubscriptionSection、SubscriptionCollapsible 摘要胶囊、SubscriptionCard 内嵌 EquivalentMonthlyCallout 及 zh-CN/en 对称 i18n 与 tests/shared/subscription-equivalent-ui.test.ts（3 passed + 既有 6 套配额/UI 测试全过共 137 passed）；(4) F004 全量 L1：npm run lint 0 errors/0 warnings；npm run verify 0 errors；env -u BACKEND_REVIEW_DB_URL -u EVAL_PERF_INDEX_DB_URL npx vitest run --exclude tests/evaluator/bl-homepage-realtime-sync.test.ts 148 passed | 75 skipped (223), 1747 passed | 221 skipped (1968)（说明：tests/evaluator/bl-homepage-realtime-sync.test.ts:326 硬编码 2026-12-07 跨日失败，git log 52efe79..HEAD 零修改，已按 Planner P5.2 正交裁决记入 backlog BL-TEST-REALTIME-SYNC-DATE-PIN）；env -u AUTH_SECRET npm run build PASS（/api/quota/equivalent 已生成）；git diff --name-only 52efe79..HEAD 确认冻结文件 src/server/quota.ts、src/shared/quota-presentation.ts、src/server/fresh-cache.ts、src/shared/agent-feature-version.ts 与 prisma/schema.prisma 零改动。",
   "session_notes": {
-    "planning": "【BL-SUBSCRIPTION-EQUIV-MONTHLY planning->building，2026-12-08，0/5】完成现有 4 家订阅采集、QuotaSnapshot/UsageEvent 索引、缓存与首页 SubscriptionCard 兼容契约核查，用户已确认实施满额等效 API 月价值 + 近 30 天多周期聚合 + 首页订阅区直接集成方案（零 DB 迁移、零 Agent 协议改动、快车道）。"
+    "planning": "【BL-SUBSCRIPTION-EQUIV-MONTHLY planning->building，2026-12-08，0/5】完成现有 4 家订阅采集、QuotaSnapshot/UsageEvent 索引、缓存与首页 SubscriptionCard 兼容契约核查，用户已确认实施满额等效 API 月价值 + 近 30 天多周期聚合 + 首页订阅区直接集成方案（零 DB 迁移、零 Agent 协议改动、快车道）。",
+    "building": "【BL-SUBSCRIPTION-EQUIV-MONTHLY building->verifying，2026-12-08，4/5】F001–F004 全部完成（含 LEAD 循环末点保留与全窗口前置历史探测修复，da0195a），全量 L1（除 P5.2 正交日期锁失败 tests/evaluator/bl-homepage-realtime-sync.test.ts 外 148/148 非跳过文件 1747 tests 全绿，lint 0/0，verify 0 err，next build PASS），移交独立隔离 Evaluator 执行 F005 验收。"
   },
   "features": [],
   "pending_gate": null,
