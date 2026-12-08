@@ -39,7 +39,7 @@
       "title": "独立隔离 Evaluator 审计、10 轮 SIGTERM 压测与全量 L1 复验",
       "priority": "high",
       "executor": "evaluator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "独立隔离上下文 Evaluator 审计 047c062..HEAD 全部改动；新增 shallow-clone 安全的 tests/evaluator/bl-ci-sigterm-hygiene.test.ts 并通过；对 tests/cli/agent-lifecycle.test.ts 连续 10 轮压测全绿；独立复验全量 lint/verify/test/build 通过；产出合法 BL-CI-SIGTERM-HYGIENE-verdict-2026-12-08.json 与 signoff 报告并置 status=done。"
     }
   ]

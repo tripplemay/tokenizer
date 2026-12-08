@@ -1,0 +1,38 @@
+{
+  "batch_id": "BL-CI-SIGTERM-HYGIENE",
+  "fix_round": 0,
+  "created_at": "2026-12-08T09:25:08Z",
+  "waiting": null,
+  "verdicts": [
+    {
+      "feature_id": "F001",
+      "result": "PASS",
+      "evidence": "源码与 diff 审计 047c062..8aa7aad 确认：src/cli/agent.ts 的 runAgent 在 try/acquireAgentLock 前注册 SIGINT/SIGTERM/SIGBREAK/SIGHUP 信号处理器，shutdown 仅在 agentLock 已持有时写 state.json='stopped' 并释放锁后退出，finally 确保卸载全部 4 路监听器并释放锁；tests/cli/agent-lifecycle.test.ts 两处子进程调用均切换为 node --import tsx src/cli/index.ts（消除 tsx CLI 30ms SIGKILL 窗口），断言 lock.pid===agent.pid、退出 {code:0,signal:null}、agent.lock 删除且 state.agent.status==='stopped'，并含锁冲突不泄漏监听器单测。Evaluator 实测：tests/cli/agent-lifecycle.test.ts 连续 10 轮压测 10/10 PASS（每轮 7/7 passed，总耗时 24s）；Evaluator 独立测试 tests/evaluator/bl-ci-sigterm-hygiene.test.ts F001 3/3 passed（含加锁前信号顺序、加锁前信号到达不覆写 state.json 及无 tsx/dist/cli.mjs 结构校验）。",
+      "steps_to_reproduce": "for i in $(seq 1 10); do npx vitest run tests/cli/agent-lifecycle.test.ts || exit 1; done && npx vitest run tests/evaluator/bl-ci-sigterm-hygiene.test.ts"
+    },
+    {
+      "feature_id": "F002",
+      "result": "PASS",
+      "evidence": "确认 src/Fonts.tsx 已彻底删除（test -e src/Fonts.tsx 返回 DELETED）；全仓 rg -n \"Fonts|dm-sans|DMSans\" src/ app/ tests/ 零代码引用（仅既有测试注释提及 Google Fonts）；src/shared/agent-feature-version.ts 零修改（AGENT_FEATURE_VERSION=9 / MIN_AGENT_FEATURE_VERSION=9）；prisma/ 与 framework/ 零修改；Evaluator tests/evaluator/bl-ci-sigterm-hygiene.test.ts F002 2/2 passed；npm run verify 与 npm run lint 0 错误 0 警告。",
+      "steps_to_reproduce": "test ! -e src/Fonts.tsx && npx vitest run tests/evaluator/bl-ci-sigterm-hygiene.test.ts && npm run verify && npm run lint"
+    },
+    {
+      "feature_id": "F003",
+      "result": "PASS",
+      "evidence": "源码与 diff 审计确认：src/shared/enrollment-status.ts 导出 ClaimedEnrollmentDevice、resolveClaimedEnrollment 与 formatEnrollmentSuccessHeading；成功判据仅认 isEnrollmentClaimed(status)（usedById 非空字符串），deviceName 为 null/空/纯空白时仍判定成功且 name 归一化为 null，标题回落为『新设备已连接』（绝不回落 usedById）；app/_components/enroll-flow-card.tsx 已接入上述辅助函数；tests/shared/enrollment-status.test.ts 已删除原第 14 行恒真断言并补全行为单测（3/3 passed）；Evaluator tests/evaluator/bl-ci-sigterm-hygiene.test.ts F003 4/4 passed。",
+      "steps_to_reproduce": "npx vitest run tests/shared/enrollment-status.test.ts tests/evaluator/bl-ci-sigterm-hygiene.test.ts"
+    },
+    {
+      "feature_id": "F004",
+      "result": "PASS",
+      "evidence": "源码与 diff 审计确认：app/api/harness/gates/route.ts 200 JSON 响应移除 sig 字段（保留 prisma.harnessGate.updateMany 对 decisionSig 写入与单通道注释），唯一前端消费者 app/harness/gate-actions.tsx 无 .sig 读取，GET /api/harness/decisions 保持设备 token 鉴权的单通道 decision.sig 中继；全仓 5 个迁移测试文件（tests/server/harness-gates-route.test.ts、tests/server/harness-gates-route-db.probe.test.ts、tests/evaluator/bl-security-p1-f008-probes.test.ts、tests/evaluator/backend-review/s3-r2-gate-lifecycle.probe.test.ts、tests/evaluator/backend-review/falsify-s3-r2-01.probe.test.ts）均已迁移断言响应不含 sig 且校验持久化 decisionSig；Evaluator tests/evaluator/bl-ci-sigterm-hygiene.test.ts F004 2/2 passed；全量 L1 复验：npm run lint 0 errors / 0 warnings、npm run verify exit 0、env -u BACKEND_REVIEW_DB_URL -u EVAL_PERF_INDEX_DB_URL npm test 151 passed | 75 skipped (226) 文件 / 1784 passed | 221 skipped (2005) 用例、env -u AUTH_SECRET npm run build PASS。",
+      "steps_to_reproduce": "npm run lint && npm run verify && env -u BACKEND_REVIEW_DB_URL -u EVAL_PERF_INDEX_DB_URL npm test && env -u AUTH_SECRET npm run build"
+    },
+    {
+      "feature_id": "F005",
+      "result": "PASS",
+      "evidence": "隔离 fresh-context Evaluator 完成 047c062573ff5d08ca476d9eeb8284ce1ddde440..HEAD 逐文件审计（零 DB 迁移、零 AGENT_FEATURE_VERSION 变动、零 framework/ 修改、零产品代码越界改动），新增 shallow-clone 安全（无 git diff 调用）的 tests/evaluator/bl-ci-sigterm-hygiene.test.ts（11/11 passed），完成 tests/cli/agent-lifecycle.test.ts 10/10 轮连续压测全绿与全量 L1 复验（lint 0/0、verify 0 err、vitest 151 passed | 75 skipped (226) / 1784 passed | 221 skipped (2005)、next build PASS），生成本 verdict JSON（通过 verdict-artifact.schema.json 校验）与 signoff 报告并收口 status=done。[L2] 未执行，待推送 main 后由 GitHub Actions CI Linux+Windows Verify 及生产部署后按需走查。",
+      "steps_to_reproduce": "npx vitest run tests/evaluator/bl-ci-sigterm-hygiene.test.ts && python3 -c \"import json; d=json.load(open('docs/test-reports/BL-CI-SIGTERM-HYGIENE-verdict-2026-12-08.json')); assert len(d['verdicts'])==5\""
+    }
+  ]
+}

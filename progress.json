@@ -1,12 +1,12 @@
 {
-  "status": "verifying",
+  "status": "done",
   "user_goal": "Batch 1 稳固与微债集中清理（BL-CI-SIGTERM-HYGIENE）：根治 agent-lifecycle SIGTERM 锁释放 CI Flake（BL-CI-SIGTERM-FLAKE），同步清理 src/Fonts.tsx 死代码、注册成功判据解耦 deviceName 与 POST /api/harness/gates 冗余 sig 回显。",
   "total_features": 5,
-  "completed_features": 4,
+  "completed_features": 5,
   "fix_rounds": 0,
   "current_sprint": "BL-CI-SIGTERM-HYGIENE",
   "dashboard_url": null,
-  "last_updated": "2026-12-08T09:22:00Z",
+  "last_updated": "2026-12-08T09:25:08Z",
   "reference_docs": [
     "docs/specs/BL-CI-SIGTERM-HYGIENE-spec.md",
     "docs/specs/BL-SECURITY-P1-spec.md"
@@ -14,15 +14,22 @@
   "docs": {
     "spec": "docs/specs/BL-CI-SIGTERM-HYGIENE-spec.md",
     "test_cases": null,
-    "signoff": null,
+    "signoff": "docs/test-reports/BL-CI-SIGTERM-HYGIENE-signoff-2026-12-08.md",
     "framework_reviewed": false
   },
   "role_assignments": null,
-  "evaluator_feedback": null,
+  "evaluator_feedback": {
+    "summary": "F001–F005 全部 PASS（fix_rounds=0）：独立审计 047c062..8aa7aad 确认零 DB 迁移、零 AGENT_FEATURE_VERSION 变动、零 framework/ 修改；tests/evaluator/bl-ci-sigterm-hygiene.test.ts 11/11 passed；tests/cli/agent-lifecycle.test.ts 连续 10 轮压测 10/10 passed；全量 L1（lint 0/0、verify 0 err、vitest 151 passed | 75 skipped (226) / 1784 passed | 221 skipped (2005)、next build PASS）全部通过。",
+    "pass_count": 5,
+    "partial_count": 0,
+    "fail_count": 0,
+    "issues": []
+  },
   "generator_handoff": "已完成 F001–F004（提交 2656432..HEAD，基线 047c062）：(1) F001（3f24c34）：src/cli/agent.ts 的 runAgent 在 acquireAgentLock 前注册 4 路信号处理器，未持锁终止不覆写 state.json 且加锁抛错不泄漏监听器；tests/cli/agent-lifecycle.test.ts 切换 node --import tsx 消除 tsx CLI 30ms SIGKILL 窗口并严格断言 lock.pid===agent.pid / {code:0,signal:null} / agent.lock 删除 / state.agent.status=stopped，连续 10/10 轮 PASS（7/7 tests）；(2) F002（9b24aaa）：git rm -f src/Fonts.tsx，src/ app/ tests/ 零 Fonts/dm-sans/DMSans 引用，verify 与 lint 0 错误；(3) F003（388f5df）：src/shared/enrollment-status.ts 导出 ClaimedEnrollmentDevice / resolveClaimedEnrollment / formatEnrollmentSuccessHeading（deviceName 缺失回落『新设备已连接』，绝不回落 usedById），app/_components/enroll-flow-card.tsx 接入，tests/shared/enrollment-status.test.ts 删除第 14 行恒真断言并补行为测试，3 files 47 passed | 3 skipped；(4) F004：app/api/harness/gates/route.ts 200 响应移除 sig 回显（decisionSig 仍落库且单走 GET /api/harness/decisions），5 个测试文件已迁移；全量 L1 门禁：npm run lint 0/0，npm run verify 0 errors，env -u BACKEND_REVIEW_DB_URL -u EVAL_PERF_INDEX_DB_URL npm test 150 passed | 75 skipped (225)、1773 passed | 221 skipped (1994)，env -u AUTH_SECRET npm run build PASS。",
   "session_notes": {
     "planning": "【BL-CI-SIGTERM-HYGIENE planning->building，2026-12-08，0/5】§0a 无新增 user_report；§0b 从 backlog.json 取出 BL-CI-SIGTERM-FLAKE、BL-DEAD-FONTS-COMPONENT、BL-ENROLL-SUCCESS-PREDICATE、BL-GATE-SIG-ECHO-REVIEW 共 4 条（剩余 12 条保留）；§0c 实查 harness.json.project.mode_defaults 为 null（consumed_count=2）且 resolve-active-mode-role.sh --role planner 返回 {}，本批次无待消费 intent 按本机默认快车道（Coordinator 规划 + 主上下文串行 Generator + 隔离 Evaluator subagent）。BASE_SHA=047c062573ff5d08ca476d9eeb8284ce1ddde440。用户已明确回复「确认」锁盘进入 building。",
-    "building": "【BL-CI-SIGTERM-HYGIENE building->verifying，2026-12-08，4/5】F001–F004 全部完成（10/10 轮 agent-lifecycle 压测 PASS；全量 lint 0/0、verify 0 err、vitest 150/150 非跳过文件 1773 tests 全绿、next build PASS），移交独立隔离 Evaluator 执行 F005 验收。"
+    "building": "【BL-CI-SIGTERM-HYGIENE building->verifying，2026-12-08，4/5】F001–F004 全部完成（10/10 轮 agent-lifecycle 压测 PASS；全量 lint 0/0、verify 0 err、vitest 150/150 非跳过文件 1773 tests 全绿、next build PASS），移交独立隔离 Evaluator 执行 F005 验收。",
+    "verifying": "【BL-CI-SIGTERM-HYGIENE verifying->done，2026-12-08，5/5】隔离 fresh-context Evaluator 完成 047c062..8aa7aad 源码与 diff 审计，新增 shallow-clone 安全测试 tests/evaluator/bl-ci-sigterm-hygiene.test.ts（11/11 passed），实测 tests/cli/agent-lifecycle.test.ts 10/10 轮全绿，独立复验 lint 0/0、verify 0 err、vitest 151 passed | 75 skipped (226) / 1784 passed | 221 skipped (2005)、next build PASS，产出 verdict JSON 与 signoff 报告并收口为 done。"
   },
   "features": [],
   "pending_gate": null,
