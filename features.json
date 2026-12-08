@@ -7,7 +7,7 @@
       "title": "HarnessDeviceSync 表模型与单事务数据平移迁移",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "prisma/schema.prisma 移除 Device.lastHarnessSyncAt/harnessSyncStatus/harnessDiagnostics 并新增 HarnessDeviceSync 模型及 User/Device 关系；新建 prisma/migrations/20261209000000_add_harness_device_sync/migration.sql（1 条 CREATE TABLE、1 条 INSERT INTO \"HarnessDeviceSync\" ... SELECT ... FROM \"Device\" WHERE \"lastHarnessSyncAt\" IS NOT NULL AND \"harnessSyncStatus\" IS NOT NULL、3 条 ALTER TABLE \"Device\" DROP COLUMN）；prisma validate 与 prisma generate 通过。"
     },
     {
@@ -15,7 +15,7 @@
       "title": "heartbeat 唯一写入点切换与测试适配",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "app/api/devices/heartbeat/route.ts 在 SERIALIZABLE 事务（锁序 Device -> DeviceToken -> HarnessDeviceSync）的 accepted && harness 守卫内改用 tx.harnessDeviceSync.upsert，tx.device.update 不写旧三列；tests/server/heartbeat-harness.test.ts 适配新表 upsert、零回归/防降级/400 校验与新迁移 SQL 断言，与 tests/shared/harness-health.test.ts 全绿。"
     },
     {
@@ -23,7 +23,7 @@
       "title": "全量读取点切换（输出形状冻结）、种子适配与 L1 验证",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "src/server/summaries.ts（getUserDevicesListTracked 与 getDeviceDetail）加 include: { harnessSync: true } 并由 mergeDevicesWithUsage 保持 lastHarnessSyncAt/harnessSyncStatus/harnessDiagnostics 三键冻结；app/devices/[id]/page.tsx 与 app/harness/page.tsx 改读 device.harnessSync；tests/evaluator/backend-review/seed.ts 迁入 HarnessDeviceSync；新增 tests/server/harness-device-sync.test.ts；全量 lint/verify/npm test/next build 通过。"
     },
     {

@@ -1,12 +1,12 @@
 {
-  "status": "building",
+  "status": "verifying",
   "user_goal": "Batch 6 Device/Harness 表解耦（BL-DEVICE-DECOUPLE）：将 Device 表上寄生的 lastHarnessSyncAt/harnessSyncStatus/harnessDiagnostics 三列拆至独立 HarnessDeviceSync（deviceId @id 1:1），完成单事务平移迁移、heartbeat 写入切换与全部读取点切换（getDeviceSummary 输出形状冻结），无 wire/CLI/AGENT_FEATURE_VERSION 改动。",
   "total_features": 4,
-  "completed_features": 0,
+  "completed_features": 3,
   "fix_rounds": 0,
   "current_sprint": "BL-DEVICE-DECOUPLE",
   "dashboard_url": null,
-  "last_updated": "2026-12-09T00:31:00Z",
+  "last_updated": "2026-12-09T00:35:00Z",
   "reference_docs": [
     "docs/analysis/2026-08-08-repo-strategy/batch-plans/BL-DEVICE-DECOUPLE.md",
     "docs/specs/BL-DEVICE-DECOUPLE-spec.md"
@@ -19,10 +19,10 @@
   },
   "role_assignments": null,
   "evaluator_feedback": null,
-  "generator_handoff": null,
+  "generator_handoff": "已完成 F001–F003（基线 80ad882..HEAD）：(1) F001（0974ea3）：prisma/schema.prisma 从 Device 移除 lastHarnessSyncAt/harnessSyncStatus/harnessDiagnostics 并新增 1:1 表 HarnessDeviceSync（deviceId @id、userId、attemptedAt、status、diagnostics Json?、Device/User Cascade、@@index([userId])）；新建 prisma/migrations/20261209000000_add_harness_device_sync/migration.sql（单事务 CREATE TABLE + 索引外键 → INSERT INTO \"HarnessDeviceSync\" SELECT ... WHERE \"lastHarnessSyncAt\" IS NOT NULL AND \"harnessSyncStatus\" IS NOT NULL → DROP COLUMN ×3）；prisma validate/generate 通过且 schema 旧列零命中；(2) F002（cccad00）：app/api/devices/heartbeat/route.ts 在 SERIALIZABLE 事务内保留 Device -> DeviceToken -> HarnessDeviceSync 锁序，在 accepted && harness 守卫内改用 tx.harnessDeviceSync.upsert，device.update 不写旧三列；tests/server/heartbeat-harness.test.ts 与 tests/shared/harness-health.test.ts 全绿；(3) F003（1ca5bd6）：src/server/summaries.ts（getUserDevicesListTracked 与 getDeviceDetail）加 include: { harnessSync: true } 并于 mergeDevicesWithUsage 保持三键输出形状冻结；app/devices/[id]/page.tsx 与 app/harness/page.tsx 改读 device.harnessSync；tests/evaluator/backend-review/seed.ts 迁至 prisma.harnessDeviceSync.createMany；新增 tests/server/harness-device-sync.test.ts（2/2 passed）；全量 L1（npm run lint 0/0、npm run verify exit 0、npm test 164 passed | 75 skipped / 1937 passed | 221 skipped、env -u AUTH_SECRET npm run build exit 0）通过。全部本地提交，未 git push。",
   "session_notes": {
     "planning": "【BL-DEVICE-DECOUPLE planning->building，2026-12-09，0/4】§0a docs/test-reports/user_report/ 为空；§0b 从 backlog.json 取出 BL-DEVICE-DECOUPLE（剩余 8 条）；§0c 默认快车道执行。核清三处实仓校准（迁移时间戳 20261209000000、summaries.ts getUserDevicesListTracked 单一入口、seed.ts 同步迁移）。BASE_SHA=80ad8824f5aab10ccc21af70f71bd58319fa3168。用户回复「确认」锁盘进 building（破坏性删列迁移，全程本地提交不 push）。",
-    "building": null,
+    "building": "【BL-DEVICE-DECOUPLE building->verifying，2026-12-09，3/4】F001–F003 全部完成，零 CLI/wire/AGENT_FEATURE_VERSION/framework/历史迁移改动，全量 L1（lint 0/0、verify exit 0、vitest 164 passed | 75 skipped / 1937 passed | 221 skipped、next build exit 0）通过，移交独立隔离 Evaluator 执行 F004 真实 Postgres 迁移演练与零回归验收。",
     "verifying": null
   },
   "features": [],
