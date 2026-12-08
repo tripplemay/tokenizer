@@ -1,0 +1,38 @@
+{
+  "batch_id": "BL-PERF-ANALYTICS",
+  "fix_round": 0,
+  "created_at": "2026-12-08T11:57:49Z",
+  "waiting": null,
+  "verdicts": [
+    {
+      "feature_id": "F001",
+      "result": "PASS",
+      "evidence": "独立源码审计 src/shared/harness-analytics.ts（322 行）与 src/server/harness-analytics.ts（201 行）确认：(1) src/shared/harness-analytics.ts 及其传递依赖 src/shared/harness-detail.ts、src/shared/harness-transitions.ts 零 prisma/next/react 导入；isEvaluatorOnlyBatch 对空数组/null/混合/缺 executor 返回 false，仅全 executor==='evaluator' 返回 true；summarizeArchivedBatches 严格剔除 superseded 与 evaluator-only 出分母，计算 firstPassRate、avgFixRounds/maxFixRounds、四桶直方图（0/1/2/3+）、加权 avgCostPerFeatureUsd（totalCount===0 有价批计入 totalCostUsd 但不扭曲特征均价分母）与 unpricedComputeTokens 汇总；computeClosedBatchDurationMs 复用 buildTransitionTimeline({ now: new Date(0), reportIsFresh: false }) 仅统计 done 闭环耗时；(2) src/server/harness-analytics.ts 严格以 where:{userId} 隔离 harnessBatchArchive（take: 201 截断 200）与 harnessTransition（take: 5000），仅对 archivedReason==='done'、有 link、transitions 非空、allPhaseIntervalsClosed(..., CLOSED_BATCH_NOW_MS=0) 为 true 且存在 end>start 非零宽区间的批次（上限 60）并发注入调用 getBatchCost(CLOSED_BATCH_NOW_MS)，单批抛错 fail-soft 不中断其余批次且 getBatchCost:null 置 costAvailable:false；实测 tests/shared/harness-analytics.test.ts 5/5、tests/server/harness-analytics.test.ts 4/4 与 tests/evaluator/bl-perf-analytics.test.ts 独立口径+服务端对抗探针 6/6（合计 15/15）全绿。",
+      "steps_to_reproduce": "npx vitest run tests/shared/harness-analytics.test.ts tests/server/harness-analytics.test.ts tests/evaluator/bl-perf-analytics.test.ts"
+    },
+    {
+      "feature_id": "F002",
+      "result": "PASS",
+      "evidence": "独立源码审计 app/harness/analytics/{analytics-view.tsx,loading.tsx,page.tsx}、app/harness/page.tsx 与 messages/{en,zh-CN}.json 确认：(1) app/harness/analytics/page.tsx 导出 dynamic='force-dynamic' 并经 requireSession() 鉴权拉取 getHarnessAnalytics(userId) 与 getUserTimezone(userId)，analytics-view.tsx 导出 HarnessAnalyticsContent 供 SSR 验收；app/harness/page.tsx 顶部已加 href='/harness/analytics' 入口；(2) messages/en.json 与 messages/zh-CN.json 在 harness 命名空间下全部叶子键与 ICU 占位符 100% 对称（含 analyticsLink、analytics.*、detail.tabs.history、detail.history.*）；(3) 缺成本或耗时数据时 showCost/showDuration 为 false 自动整列隐藏，零归档/全 superseded/全 evaluator-only/totalCount=0 均无 NaN/Infinity，safeHttpUrl 拦截 javascript:/data: XSS 链接；实测 tests/shared/harness-analytics-page.test.ts 3/3 与 tests/evaluator/bl-perf-analytics.test.ts 双语 SSR+静态探针全绿，next build 成功产出动态路由 /harness/analytics（169 B / 106 kB）。",
+      "steps_to_reproduce": "npx vitest run tests/shared/harness-analytics-page.test.ts tests/evaluator/bl-perf-analytics.test.ts && env -u AUTH_SECRET npm run build"
+    },
+    {
+      "feature_id": "F003",
+      "result": "PASS",
+      "evidence": "独立源码审计 src/server/harness-detail.ts、app/harness/[id]/page.tsx 与 app/harness/[id]/views.tsx 确认：(1) ownedHarnessProjectDetailQuery 新增 batchArchives select（where:{userId}、orderBy:[{doneAt:'desc'},{reportedAt:'desc'}] 、take:50）；(2) app/harness/[id]/page.tsx 在 VIEWS 中新增 'history' tab 并保持 batchCost 仍钉在 view==='overview'；(3) views.tsx 新增 HistoryView 直接调用 buildHarnessAnalyticsReport 共用同一纯口径（一次通过/返工/superseded/evaluator-only 徽章、fixRounds、features、signoff、safeHttpUrl 防护与按用户时区 formatDateTimeSeconds），既有 Overview/Timeline/Modes/Activity 四 tab 零回归；实测 tests/server/harness-detail.test.ts 2/2、tests/shared/harness-detail-history.test.ts 2/2 与 tests/evaluator/bl-perf-analytics.test.ts HistoryView+Query 探针全绿（且全量测试含 bl-transition-log-f003-timeline-view 与 bl-cost-batch-v1-f002-overview-cost-card 全绿）。",
+      "steps_to_reproduce": "npx vitest run tests/server/harness-detail.test.ts tests/shared/harness-detail-history.test.ts tests/evaluator/bl-perf-analytics.test.ts"
+    },
+    {
+      "feature_id": "F004",
+      "result": "PASS",
+      "evidence": "核查 git diff --summary 5e0af5a931e0bc68ffe641782857f8110cc02350..c17e1459070c6a912d3fb8aa9bf3823229238e12 -- prisma/ framework/ src/shared/agent-feature-version.ts src/cli/ 输出为空（零迁移、零框架改动、零 CLI 改动、AGENT_FEATURE_VERSION=9 与 MIN_AGENT_FEATURE_VERSION=9 零变动）。全量 L1 复验：npm run lint 0 errors / 0 warnings；npm run verify（prisma generate 549ms + tsc --noEmit）exit 0；env -u BACKEND_REVIEW_DB_URL -u EVAL_PERF_INDEX_DB_URL npm test 160 passed | 75 skipped (235 files) / 1890 passed | 221 skipped (2111 tests), Duration 17.19s；env -u AUTH_SECRET npm run build 编译 10.5s 含 /harness/analytics（169 B / 106 kB）与 /harness/[id]（11.1 kB / 138 kB）全部路由 exit 0。",
+      "steps_to_reproduce": "git diff --summary 5e0af5a931e0bc68ffe641782857f8110cc02350..c17e1459070c6a912d3fb8aa9bf3823229238e12 -- prisma/ framework/ src/shared/agent-feature-version.ts src/cli/ && npm run lint && npm run verify && env -u BACKEND_REVIEW_DB_URL -u EVAL_PERF_INDEX_DB_URL npm test && env -u AUTH_SECRET npm run build"
+    },
+    {
+      "feature_id": "F005",
+      "result": "PASS",
+      "evidence": "隔离 fresh-context Evaluator 完成 5e0af5a931e0bc68ffe641782857f8110cc02350..c17e1459070c6a912d3fb8aa9bf3823229238e12 全部 20 个变更文件逐一审查，零修改任何产品代码；新增 100% shallow-clone 安全的对抗探针 tests/evaluator/bl-perf-analytics.test.ts（11/11 passed, 569ms），定向批次测试 6 files / 27 passed（474ms）；复验全量 L1（npm run lint 0/0、npm run verify exit 0、npm test 160 passed | 75 skipped / 1890 passed | 221 skipped in 17.19s、next build exit 0 in 26s）全绿；产出通过 schema 校验的 verdict JSON 与 signoff 报告。",
+      "steps_to_reproduce": "npx vitest run tests/shared/harness-analytics.test.ts tests/server/harness-analytics.test.ts tests/shared/harness-analytics-page.test.ts tests/server/harness-detail.test.ts tests/shared/harness-detail-history.test.ts tests/evaluator/bl-perf-analytics.test.ts && npm run lint && npm run verify && env -u BACKEND_REVIEW_DB_URL -u EVAL_PERF_INDEX_DB_URL npm test && env -u AUTH_SECRET npm run build"
+    }
+  ]
+}
