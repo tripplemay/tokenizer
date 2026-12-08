@@ -1,46 +1,46 @@
 {
-  "batch": "BL-WEB-PERF-STABILITY",
-  "spec": "docs/specs/BL-WEB-PERF-STABILITY-spec.md",
+  "batch": "BL-SUBSCRIPTION-EQUIV-MONTHLY",
+  "spec": "docs/specs/BL-SUBSCRIPTION-EQUIV-MONTHLY-spec.md",
   "features": [
     {
       "id": "F001",
-      "title": "纯 SSR SVG Sparkline、SafeApexChart 防 NaN 风暴容器与水合零闪烁修复",
+      "title": "纯函数订阅等效月用量推算内核与抗失真边界测试",
       "priority": "high",
       "executor": "generator",
-      "status": "completed",
-      "acceptance": "Sparkline 改为零 react-apexcharts 的纯 inline SVG（NaN/Infinity 安全清洗，保留 color hex 与 0/1/多点分支）；SafeApexChart 关闭内置 resize 监听、使用 IntersectionObserver(200px) 视口延迟加载、仅在 isConnected 且 >=16px 时传像素宽高并清理 resizeTimer 与安全 destroy()；BarChart/LineChart 保持既有导出契约并透传 ready={hydrated}；AnimatedNumber 首帧直接渲染 value；tests/shared/sparkline.test.ts 与 tests/shared/safe-apex-chart.test.ts 及 verify 全绿。"
+      "status": "pending",
+      "acceptance": "新增零 DB/Next.js 依赖模块 src/shared/subscription-equivalent.ts，实现标准月（30 天）比值聚合公式 ΣC_k ÷ Σm_k、重置抖动对齐（±2m）、非单调回落分段、双锚点防中途失真、首次触顶（≥99.9%）截断、30 天套餐变更截断、4 家 Provider 映射（codex-chatgpt、antigravity 双池、grok-build GrokBuild 占比剔除与回落、cursor plan_included）、多账号设备隔离/caveat 判定、3 级置信度与 fail-closed 状态机；tests/shared/subscription-equivalent.test.ts 与 npm run verify 全绿。"
     },
     {
       "id": "F002",
-      "title": "服务端 Prisma 单例、时区/设备名缓存解耦、首页单次聚合与并行预热",
+      "title": "服务端 LAG 变更点查询、FreshCache 缓存与 /api/quota/equivalent 只读端点",
       "priority": "high",
       "executor": "generator",
-      "status": "completed",
-      "acceptance": "db.ts 在生产环境通过 Symbol.for 挂载 globalThis 单例；fresh-cache 新增 deviceNames/timezone 标签且保持 getDashboardVersion 6 段格式；getStoredUserTimezone 接入缓存并在更新时失效；非改名心跳不再使 getDeviceSummary/getDailyByDevice/getQuotaLatest 重扫 UsageEvent/QuotaSnapshot；summaries/quota/model-prices/agent-version 硬 TTL 升至 120s；首页通过 getHomepageOverviewBundle 单次 GROUPING SETS 扫描与并行预热去除串行瀑布并用 <Link prefetch={false}> 跳转；/devices 并行预热；tests/server/perf-cache-optimization.test.ts 与既有全部测试全绿。"
+      "status": "pending",
+      "acceptance": "新增 src/server/subscription-equivalent.ts，实现 QuotaSnapshot 38 天 LAG 变更点压缩 CTE、无快照短路、按需单次 jsonb_to_recordset 前置历史探测、单次 jsonb_to_recordset UsageEvent 聚合与 getEffectivePrices()/sumCostAcrossModels() 对齐；挂载 120s withFreshCache（不依赖 devices/deviceNames，零 SWR、零 unstable_cache）；新增 app/api/quota/equivalent/route.ts（requireSession）；tests/server/subscription-equivalent.test.ts 与既有 quota/cache 测试全绿；src/server/quota.ts、src/shared/quota-presentation.ts 与 fresh-cache.ts 零改动。"
     },
     {
       "id": "F003",
-      "title": "导航即时反馈、流式头优化、CSS/字体瘦身、错误边界与 favicon.ico",
+      "title": "首页订阅摘要条与展开卡片等效月用量金额集成及中英双语 i18n",
       "priority": "high",
       "executor": "generator",
-      "status": "completed",
-      "acceptance": "新增顶部 NavigationProgress、Links 点击即时高亮与移动端抽屉自动关闭（保留 prefetch={false}）及 /、/events、/devices、/harness 四套 loading.tsx；PendingGatesBadge 依赖收窄至 [isHarnessPage]；next.config.mjs 响应头加 X-Accel-Buffering: no，deploy/nginx/tokenizer.conf 关闭 location / 缓冲并修复 keepalive；去除重复 Tailwind 与 3 条外链 Google Fonts 及无用 CSS；新增双语 app/error.tsx 与 app/global-error.tsx；AutoRefresh 跳过离线刷新并在 online 恢复；新增合法 app/favicon.ico；tests/shared/web-perf-resilience.test.ts 与 verify 全绿。"
+      "status": "pending",
+      "acceptance": "app/page.tsx 并行预热 getSubscriptionEquivalentMonthly 并通过 Suspense SubscriptionSection 注入 SubscriptionCard；SubscriptionCollapsible 支持可选 equivalentTotal 与 item.equivalentLabel；SubscriptionCard 保持无 equivalentMonthly 参数时 100% 向后兼容，传入时在 4 家订阅卡片内嵌轻量 EquivalentMonthlyCallout（不增加 <Card>/shadow-3xl/<details>）展示估算金额、置信度、推算依据、Antigravity 双池拆解、non-ok 状态与 caveats；messages/zh-CN.json 与 messages/en.json 对称新增 subscription.equivalent.*；tests/shared/subscription-equivalent-ui.test.ts 与既有 SubscriptionCard 测试全绿。"
     },
     {
       "id": "F004",
-      "title": "全量 L1 门禁验证、CSS 产物核验与移交（building -> verifying）",
+      "title": "全量 L1 门禁验证、冻结契约核查与移交（building -> verifying）",
       "priority": "high",
       "executor": "generator",
-      "status": "completed",
-      "acceptance": "npm run lint（0 warning/error）、npm run verify、env -u BACKEND_REVIEW_DB_URL -u EVAL_PERF_INDEX_DB_URL npm test 与无 AUTH_SECRET 的 npm run build 全部退出 0；.next/static/css/ 冗余 Tailwind 消除且 /favicon.ico 路由生成；全部不变量与既有探针未改动；progress.json 切至 verifying。"
+      "status": "pending",
+      "acceptance": "npm run lint（0 warning/error）、npm run verify、env -u BACKEND_REVIEW_DB_URL -u EVAL_PERF_INDEX_DB_URL npm test 与 env -u AUTH_SECRET npm run build 全部退出 0；git diff 确认冻结文件零改动；progress.json 切至 verifying 并附机械实测证据。"
     },
     {
       "id": "F005",
-      "title": "独立隔离 Evaluator 审校、性能与稳定性探针实证与 L1 复验",
+      "title": "独立隔离 Evaluator 审校、对抗探针实证与 L1 复验",
       "priority": "high",
       "executor": "evaluator",
-      "status": "completed",
-      "acceptance": "独立隔离上下文 Evaluator 审计全部源码改动与 spec；新增并全过 tests/evaluator/bl-web-perf-stability.test.ts；重跑全量 L1 通过；产出 docs/test-reports/BL-WEB-PERF-STABILITY-signoff-2026-12-07.md 与 verdict json 并切 status 至 done。"
+      "status": "pending",
+      "acceptance": "独立隔离上下文 Evaluator 审计全部源码改动与 spec；新增并全过 tests/evaluator/bl-subscription-equiv-monthly.test.ts；复验全量 L1 通过；产出符合 verdict-artifact.schema.json 的 verdict json 与 signoff 报告并切 status 至 done。"
     }
   ]
 }
