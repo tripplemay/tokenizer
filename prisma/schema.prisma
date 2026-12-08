@@ -39,6 +39,7 @@ model User {
   harnessDispatchRuns HarnessDispatchRun[]
   harnessTransitions  HarnessTransition[]
   harnessBatchArchives HarnessBatchArchive[]
+  harnessSessionEvents HarnessSessionEvent[]
   budgets             Budget[]
 }
 
@@ -347,6 +348,7 @@ model HarnessProject {
   /// 只读镜像：算错只影响这里的显示，机器上的校验器一道不少。
   modes             Json?
   reportedAt        DateTime?
+  liveSessionAt     DateTime?
   createdAt         DateTime  @default(now())
   updatedAt         DateTime  @updatedAt
 
@@ -358,6 +360,7 @@ model HarnessProject {
   dispatchRuns HarnessDispatchRun[]
   transitions  HarnessTransition[]
   batchArchives HarnessBatchArchive[]
+  sessionEvents HarnessSessionEvent[]
 
   @@unique([deviceId, repoKey])
   @@index([userId])
@@ -379,6 +382,30 @@ model HarnessDeviceSync {
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
   device Device @relation(fields: [deviceId], references: [id], onDelete: Cascade)
 
+  @@index([userId])
+}
+
+/// Bounded structured live session activity events (opt-in, BL-LIVE-SESSION v1).
+/// Only whitelisted metadata transitions are stored; raw logs/prompts/stdout are rejected.
+model HarnessSessionEvent {
+  id               String   @id @default(cuid())
+  userId           String
+  harnessProjectId String
+  seq              BigInt
+  kind             String
+  batch            String?
+  feature          String?
+  fromValue        String?
+  toValue          String?
+  detail           String?
+  occurredAt       DateTime
+  createdAt        DateTime @default(now())
+
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  harnessProject HarnessProject @relation(fields: [harnessProjectId], references: [id], onDelete: Cascade)
+
+  @@unique([harnessProjectId, seq])
+  @@index([harnessProjectId, occurredAt])
   @@index([userId])
 }
 

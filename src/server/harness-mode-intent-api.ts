@@ -118,7 +118,7 @@ function record(value: unknown, label: string): UnknownRecord {
   return value as UnknownRecord;
 }
 
-function exactRecord(
+export function exactRecord(
   value: unknown,
   label: string,
   required: readonly string[],
@@ -135,7 +135,7 @@ function exactRecord(
   return result;
 }
 
-function boundedString(value: unknown, label: string, max: number): string {
+export function boundedString(value: unknown, label: string, max: number): string {
   if (typeof value !== "string") return reject("invalid_string", `${label} must be a string`);
   const result = value.trim();
   if (!result || result.length > max) {
@@ -149,7 +149,7 @@ function optionalBoundedString(value: unknown, label: string, max: number): stri
   return boundedString(value, label, max);
 }
 
-function safeInteger(value: unknown, label: string, min: number, max: number): number {
+export function safeInteger(value: unknown, label: string, min: number, max: number): number {
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value < min || value > max) {
     return reject("invalid_number", `${label} must be an integer between ${min} and ${max}`);
   }
