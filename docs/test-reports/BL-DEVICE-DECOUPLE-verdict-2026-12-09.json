@@ -1,0 +1,32 @@
+{
+  "batch_id": "BL-DEVICE-DECOUPLE",
+  "fix_round": 0,
+  "created_at": "2026-12-08T17:38:28Z",
+  "waiting": null,
+  "verdicts": [
+    {
+      "feature_id": "F001",
+      "result": "PASS",
+      "evidence": "源码与边界核查确认：(1) git diff --name-only 80ad8824f5aab10ccc21af70f71bd58319fa3168..HEAD 对 framework/、src/cli/、src/shared/agent-feature-version.ts、src/shared/harness-health.ts、tests/shared/harness-health.test.ts、app/devices/page.tsx 与历史迁移 20260730000000_add_harness_sync_diagnostics 零改动；(2) prisma/schema.prisma 已从 Device 移除 lastHarnessSyncAt/harnessSyncStatus/harnessDiagnostics（rg 零命中），新增 1:1 模型 HarnessDeviceSync（deviceId @id、userId、attemptedAt、status、diagnostics Json?、User/Device onDelete: Cascade、@@index([userId])）；(3) prisma/migrations/20261209000000_add_harness_device_sync/migration.sql 精确包含 1 条 CREATE TABLE \"HarnessDeviceSync\" + 索引/Cascade 外键、1 条 INSERT INTO \"HarnessDeviceSync\" ... SELECT ... FROM \"Device\" WHERE \"lastHarnessSyncAt\" IS NOT NULL AND \"harnessSyncStatus\" IS NOT NULL、3 条 ALTER TABLE \"Device\" DROP COLUMN；(4) npx prisma validate（exit 0）与 npm run verify（prisma generate 149ms + tsc --noEmit exit 0）通过。",
+      "steps_to_reproduce": "git diff --name-only 80ad8824f5aab10ccc21af70f71bd58319fa3168..HEAD && rg -n 'lastHarnessSyncAt|harnessSyncStatus|harnessDiagnostics' prisma/schema.prisma && DATABASE_URL='postgresql://tokenizer:tokenizer@127.0.0.1:5432/tokenizer' npx prisma validate && npx vitest run tests/evaluator/bl-device-decouple.test.ts"
+    },
+    {
+      "feature_id": "F002",
+      "result": "PASS",
+      "evidence": "源码审计与运行时测试确认：(1) app/api/devices/heartbeat/route.ts 在 SERIALIZABLE 事务中维持严格锁序 device.updateMany -> deviceToken.updateMany -> device.findUnique -> device.update -> harnessDeviceSync.upsert；(2) tx.device.update 不含任何旧三列；(3) 仅在 accepted && harness 时调用 tx.harnessDeviceSync.upsert（create/update 同步写入 deviceId/userId/attemptedAt/status/diagnostics）；(4) legacy 心跳、stale 版本、accepted 无 harness 字段、事务内 revoked token（401 回滚）、400 非法 payload 均执行 0 次 harnessDeviceSync.upsert；(5) tests/server/heartbeat-harness.test.ts (31/31)、tests/shared/harness-health.test.ts (21/21) 与 tests/evaluator/bl-device-decouple.test.ts F002 探针 (2/2) 全绿。",
+      "steps_to_reproduce": "npx vitest run tests/server/heartbeat-harness.test.ts tests/shared/harness-health.test.ts tests/evaluator/bl-device-decouple.test.ts"
+    },
+    {
+      "feature_id": "F003",
+      "result": "PASS",
+      "evidence": "源码审计、SSR 渲染探针与全量 L1 门禁确认：(1) src/server/summaries.ts getUserDevicesListTracked 与 getDeviceDetail 均加 include: { harnessSync: true }，mergeDevicesWithUsage 冻结输出键 lastHarnessSyncAt/harnessSyncStatus/harnessDiagnostics（共 27 键完整对齐），getHomepageOverviewBundle 与 getDeviceSummary 输出完全一致；(2) app/devices/[id]/page.tsx 与 app/harness/page.tsx 改读 device.harnessSync?.{attemptedAt,status,diagnostics}，rg 检查 app/ src/server/ 仅剩 summaries.ts 冻结输出键与 app/devices/page.tsx 消费端类型；(3) tests/evaluator/backend-review/seed.ts 已迁至 prisma.harnessDeviceSync.createMany；(4) tests/server/harness-device-sync.test.ts (2/2) 与 tests/evaluator/bl-device-decouple.test.ts /devices、/devices/[id]、/harness SSR 探针 (4/4) 全绿；(5) 全量 L1（lint 0/0、verify exit 0、npm test 165 passed | 75 skipped / 1946 passed | 221 skipped、next build exit 0）全通过。",
+      "steps_to_reproduce": "rg -n 'lastHarnessSyncAt|harnessSyncStatus|harnessDiagnostics' app/ src/server/ prisma/schema.prisma && npx vitest run tests/server/harness-device-sync.test.ts tests/evaluator/bl-device-decouple.test.ts && npm run lint && npm run verify && env -u BACKEND_REVIEW_DB_URL -u EVAL_PERF_INDEX_DB_URL npm test && env -u AUTH_SECRET npm run build"
+    },
+    {
+      "feature_id": "F004",
+      "result": "PASS",
+      "evidence": "独立隔离 Evaluator 在真实 Postgres 16 容器（postgres:16-alpine，eval-device-decouple-pg，已清理销毁）完成迁移演练与零回归验收：(1) 先部署 48 条前置迁移至 20261208100000_harness_mode_intent_notified_at，播种 User + 4 条边界 Device（dev-full/dev-no-diag/dev-null/dev-partial），执行 npx prisma migrate deploy 成功应用 20261209000000_add_harness_device_sync；(2) HarnessDeviceSync 迁移后计 2 行（dev-full 与 dev-no-diag），attemptedAt/status/diagnostics 逐列完全一致，dev-partial 按 spec 设计因 status NOT NULL 约束被安全排除；(3) information_schema.columns 确认 Device 旧三列已全部删除（0 行），HarnessDeviceSync 具备 7 列；(4) npx prisma migrate diff --from-url \"$DB_URL\" --to-schema-datamodel prisma/schema.prisma --exit-code 输出 No difference detected. (exit 0)；(5) 删除 dev-no-diag 触发 ON DELETE CASCADE 自动删除对应 HarnessDeviceSync 行；(6) 执行 spec 归档回滚 SQL 后 dev-full 三列原值完整恢复且 HarnessDeviceSync 表已删除；(7) 新增 shallow-clone 安全探针 tests/evaluator/bl-device-decouple.test.ts (9/9 passed)，复验 4 项全量 L1 门禁全绿并产出 test-cases、verdict JSON 与 signoff 报告。",
+      "steps_to_reproduce": "npx vitest run tests/evaluator/bl-device-decouple.test.ts && npm run lint && npm run verify && env -u BACKEND_REVIEW_DB_URL -u EVAL_PERF_INDEX_DB_URL npm test && env -u AUTH_SECRET npm run build"
+    }
+  ]
+}

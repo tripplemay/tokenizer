@@ -31,7 +31,7 @@
       "title": "独立 Evaluator 真实 Postgres 迁移演练与零回归验收",
       "priority": "high",
       "executor": "evaluator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "独立隔离 Evaluator 启动临时 Postgres 16 容器执行真实迁移演练（全非空/无 diagnostics/全空/部分空边界行、migrate deploy、行数与逐列值守恒、级联删除、prisma migrate diff 零漂移、回滚 SQL 验证）；新增 shallow-clone 安全探针 tests/evaluator/bl-device-decouple.test.ts（含 /devices、/devices/[id]、/harness SSR 零回归）；全量 L1 复验通过，产出 test-cases、verdict JSON 与 signoff 报告并收口 status=done。"
     }
   ]
