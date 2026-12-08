@@ -15,7 +15,7 @@
       "title": "/api/quota/snapshots/batch 运行时 schema 校验与边界加固（F-38）",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "新增 src/shared/quota-batch.ts 并接入 app/api/quota/snapshots/batch/route.ts，校验 snapshots 数量<=100、字符串长度与无控制字符、utilization ∈ [0,1]、usedRaw/limitRaw 非负安全整数、resetsAt 有效日期及 rawJson 序列化体积 <=16 KiB；畸形输入返回 400 且不写库，合法请求与缓存失效语义不变；tests/server/quota-snapshots-batch-route.test.ts 与缓存测试全绿。"
     },
     {
