@@ -1,12 +1,12 @@
 {
-  "status": "verifying",
+  "status": "done",
   "user_goal": "Batch 2a 订阅配额扩展前置调研（BL-QUOTA-PROVIDERS-PROBE，Evaluator-only）：只读探测 Claude macOS Keychain 与 Kimi OAuth 凭据/配额端点，输出 go/no-go 结论、脱敏结构契约与 Batch 2b 裁剪建议。",
   "total_features": 3,
-  "completed_features": 0,
+  "completed_features": 3,
   "fix_rounds": 0,
   "current_sprint": "BL-QUOTA-PROVIDERS-PROBE",
   "dashboard_url": null,
-  "last_updated": "2026-12-08T10:03:00Z",
+  "last_updated": "2026-12-08T10:12:00Z",
   "reference_docs": [
     "docs/specs/BL-QUOTA-PROVIDERS-PROBE-spec.md",
     "docs/specs/BL-SUBSCRIPTION-EQUIV-MONTHLY-spec.md",
@@ -15,14 +15,21 @@
   "docs": {
     "spec": "docs/specs/BL-QUOTA-PROVIDERS-PROBE-spec.md",
     "test_cases": null,
-    "signoff": null,
+    "signoff": "docs/test-reports/BL-QUOTA-PROVIDERS-PROBE-signoff-2026-12-08.md",
     "framework_reviewed": false
   },
   "role_assignments": null,
-  "evaluator_feedback": null,
+  "evaluator_feedback": {
+    "summary": "BL-QUOTA-PROVIDERS-PROBE 3/3 PASS：Claude 实证 NO-GO（macOS Keychain ACL 阻塞风险、跨 OS 存储碎片化且当前凭据为空/未登录），Kimi Code 实证 CONDITIONAL GO（明文凭据在场、定位 GET https://api.kimi.com/coding/v1/usages 四窗口与 boosterWallet 契约，但 access_token 仅 900s 寿命且当前已过期 ~47h，Batch 2b 须严守只读零刷新 + expires_at 预检跳过）；建议 Batch 2b 收敛仅做 Kimi Code 并协同纳入 F-36 零迁移子集（agentFetch 统一 + codex 空载荷防护）与 F-38（batch API 运行时校验上限）。",
+    "pass_count": 3,
+    "partial_count": 0,
+    "fail_count": 0,
+    "issues": []
+  },
   "generator_handoff": null,
   "session_notes": {
-    "planning": "【BL-QUOTA-PROVIDERS-PROBE planning->verifying，2026-12-08，0/3】§0a 无新增 user_report；§0b BL-QUOTA-PROVIDERS 暂留 backlog.json 待 PROBE 完成后追加决策；§0c 实查 harness.json.project.mode_defaults 为 null（consumed_count=2）且 resolve-active-mode-role.sh --role planner 返回 {}，按本机默认快车道执行。全 3 条均为 executor:evaluator，跳过 building 直接进 verifying。BASE_SHA=a8d9d66ffb3c1a52f68b56c0faca104d1e2b567e。用户已明确回复「确认」。"
+    "planning": "【BL-QUOTA-PROVIDERS-PROBE planning->verifying，2026-12-08，0/3】§0a 无新增 user_report；§0b BL-QUOTA-PROVIDERS 暂留 backlog.json 待 PROBE 完成后追加决策；§0c 实查 harness.json.project.mode_defaults 为 null（consumed_count=2）且 resolve-active-mode-role.sh --role planner 返回 {}，按本机默认快车道执行。全 3 条均为 executor:evaluator，跳过 building 直接进 verifying。BASE_SHA=a8d9d66ffb3c1a52f68b56c0faca104d1e2b567e。用户已明确回复「确认」。",
+    "verifying": "【BL-QUOTA-PROVIDERS-PROBE verifying->done，2026-12-08，3/3 PASS，fix_rounds=0】独立隔离 Evaluator 完成 F001–F003 只读探测（零产品代码/迁移/框架修改，零 refresh_token 调用，机械脱敏扫描 0 命中）。F001：Claude macOS Keychain（Claude Code-credentials）当前为空 token 且 loggedIn=false，dump-keychain -a 在 4000ms 超时 ETIMEDOUT，判 NO-GO。F002：Kimi Code 明文 ~/.kimi-code/credentials/kimi-code.json 在场，从 kimi v2.0.0 二进制静态确认 GET https://api.kimi.com/coding/v1/usages（cn/.ai）与 limit_5h/limit_7d/limit_month_total/limit_month_code/boosterWallet 契约，因本机 access_token（TTL=900s）已过期 ~47h 且严禁刷新未做 live 200 请求，判 CONDITIONAL GO 并给出映射表（source='kimicode'）。F003：对照 frontend-code-review-2026-08-10.md F-36..F-40 产出报告、verdict JSON 与 signoff；留待 Planner 在 done 阶段按 spec §0b 更新 backlog.json。"
   },
   "features": [],
   "pending_gate": null,

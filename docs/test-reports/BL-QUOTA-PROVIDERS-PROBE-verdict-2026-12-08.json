@@ -1,0 +1,26 @@
+{
+  "batch_id": "BL-QUOTA-PROVIDERS-PROBE",
+  "fix_round": 0,
+  "created_at": "2026-12-08T10:10:00Z",
+  "waiting": null,
+  "verdicts": [
+    {
+      "feature_id": "F001",
+      "result": "PASS",
+      "evidence": "只读探测 ~/.claude/（19 项，.credentials.json / credentials.json / auth.json / oauth.json 均不存在）、~/.claude/settings.json（仅 9 个非凭据配置键）及 ~/.claude.json（56 个顶层键，oauthAccount 仅含非 token 账号元数据）；claude --version 输出 2.1.227 (Claude Code)，claude auth status 返回 exit 1（loggedIn=false, authMethod=none）。macOS Keychain 元数据探测命中 genp 条目 svce=\"Claude Code-credentials\"（cdat=20260525044737Z, mdat=20260811022849Z）；4000ms 超时非交互读取 -w 耗时 11ms 返回 JSON 但 accessToken(len=0)、refreshToken(len=0)、expiresAt=0 且 refreshTokenExpiresAt=2026-09-01T06:07:06.812Z 已过期；security dump-keychain -a（ACL 检查）在 4000ms 触发 ETIMEDOUT 超时阻断。结合 launchd 守护进程（cc.tokenizer.agent.plist）ACL/锁屏弹窗风险、跨 OS 存储碎片化与零刷新/零写入红线，给出明确 NO-GO 结论。全程零凭据/PII 回显或落盘。",
+      "steps_to_reproduce": "只读检查 ~/.claude/ 目录与 settings.json 顶层键，执行 claude auth status、security dump-keychain 元数据过滤及带 4000ms 超时的 security find-generic-password -s \"Claude Code-credentials\" -w（仅在内存解析键名与长度）。"
+    },
+    {
+      "feature_id": "F002",
+      "result": "PASS",
+      "evidence": "内存只读脚本核实 ~/.kimi-code/config.toml（base_url=https://api.kimi.com/coding/v1，oauth.storage=file，oauth.key=oauth/kimi-code）、region=\"cn\"、device_id（36 字符非 PII hex/UUID）及 ~/.kimi-code/credentials/kimi-code.json（mode 0600，含 access_token JWT len=636、refresh_token JWT len=638、expires_at=1796555010 即 2026-12-06T11:03:30.000Z、expires_in=900s、scope=\"kimi-code\"）。JWT payload 键名含 client_id/user_id/scope/device_id/type/iss/sub/aud/exp/nbf/iat/jti，其中 user_id 与 sub 为 20 位纯字母数字非 PII ID，iat 到 exp 为 900s（15 分钟）；探测时刻 ttl_seconds=-169387 已过期，严格遵循零刷新红线未调用 refresh_token 也未用过期 token 发起线网请求。从 ~/.kimi-code/bin/kimi（v2.0.0）内嵌 packages/oauth/src/managed-usage.ts 与 oauth-manager.ts 只读确认精确配额端点为 GET <base_url>/usages（cn 默认 https://api.kimi.com/coding/v1/usages，国际区 .ai），响应含 usages.{limit_5h, limit_7d, limit_month_total, limit_month_code}（used_ratio 0..1 + reset_time）与可选 boosterWallet，且 OAuthManager 持 proper-lockfile 与 revokedTombstone 机制。输出明确 CONDITIONAL GO 结论与完整 QuotaSnapshotInput + quota-presentation.ts + subscription-equivalent.ts（source=\"kimicode\"）映射表。",
+      "steps_to_reproduce": "内存只读解析 ~/.kimi-code/credentials/kimi-code.json 与 config.toml 键名/类型/TTL，并从 ~/.kimi-code/bin/kimi 二进制只读提取 managed-usage.ts 与 oauth-manager.ts 契约。"
+    },
+    {
+      "feature_id": "F003",
+      "result": "PASS",
+      "evidence": "逐条核对 docs/test-reports/frontend-code-review-2026-08-10.md 的 F-36..F-40 与当前仓库源码（src/quota/*、src/cli/sync.ts、src/server/quota.ts、app/api/quota/snapshots/batch/route.ts、app/_components/subscription-card.tsx、messages/{en,zh-CN}.json），确认 F-39 已修复、F-37 属 schema/retention 迁移除外、F-36（agentFetch 统一与 codex 空载荷校验）、F-38（batch API 运行时校验上限）与 F-40（仅收口 kimi-code，剔除 Claude）应纳入 Batch 2b。产出完整报告 docs/test-reports/BL-QUOTA-PROVIDERS-PROBE-report-2026-12-08.md、合规 verdict JSON 与 signoff 报告；机械脱敏扫描（Bearer/JWT/API key/个人邮箱及内存真实 token 比对）0 命中；git diff --name-only a8d9d66ffb3c1a52f68b56c0faca104d1e2b567e..HEAD 确认零产品代码/迁移/框架改动；features.json（3/3 completed）与 progress.json（status=done）已校验合法。",
+      "steps_to_reproduce": "运行机械脱敏扫描脚本比对新增报告/verdict/signoff 与本机凭据字符串，运行 git diff --name-only a8d9d66ffb3c1a52f68b56c0faca104d1e2b567e..HEAD 与 JSON schema/语法校验。"
+    }
+  ]
+}

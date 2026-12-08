@@ -7,7 +7,7 @@
       "title": "Claude 配额凭据矩阵与非交互可读性探测",
       "priority": "high",
       "executor": "evaluator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "只读核实 ~/.claude/ 无明文凭据、macOS Keychain 元数据与非交互（≤5s 超时、无弹窗阻塞）可读性及替代只读来源，给出明确 go/no-go 结论与单点阻断/跨 OS 矩阵，严禁输出或落盘任何 token/secret。"
     },
     {
@@ -15,7 +15,7 @@
       "title": "Kimi Code 凭据结构与只读配额端点实测探测",
       "priority": "high",
       "executor": "evaluator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "只读解析 ~/.kimi-code/credentials/kimi-code.json 与 config.toml/oauth 结构（零秘密回显、零刷新 token），定位配额端点并在 token 未过期时做只读 GET 实测，输出响应脱敏 schema、明确 go/no-go 结论及 QuotaSnapshotInput + subscription-equivalent（UsageEvent.source='kimicode'）映射表。"
     },
     {
@@ -23,7 +23,7 @@
       "title": "综合探测报告、脱敏自检、Batch 2b 裁剪建议与状态收口",
       "priority": "high",
       "executor": "evaluator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "产出 docs/test-reports/BL-QUOTA-PROVIDERS-PROBE-report-2026-12-08.md（含结合 frontend-code-review-2026-08-10.md F-36..F-40 的 Batch 2b 协同裁剪建议），通过机械脱敏扫描（零 token/JWT/邮箱泄露）与零产品代码变更核查，写入合法 verdict JSON 与 signoff 报告并收口 progress.json 为 done。"
     }
   ]
