@@ -361,7 +361,7 @@ export function ModeEditor({
 
         <form onSubmit={submit} className="space-y-5">
           <fieldset disabled={baseDisabled} className="space-y-5 disabled:opacity-70">
-            <div>
+            <fieldset className="space-y-2">
               <legend className="mb-2 text-xs font-bold uppercase text-gray-500 dark:text-gray-400">{t("execution")}</legend>
               <div className="grid grid-cols-3 overflow-hidden rounded-md border border-gray-200 dark:border-white/10">
                 {HARNESS_EXECUTION_PROFILES.map((item) => (
@@ -380,7 +380,7 @@ export function ModeEditor({
                   </button>
                 ))}
               </div>
-            </div>
+            </fieldset>
 
             {profile !== "fast" ? (
               <div className="grid gap-4 lg:grid-cols-3">

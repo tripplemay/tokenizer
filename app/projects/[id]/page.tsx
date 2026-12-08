@@ -138,63 +138,83 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
       <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
         <Card extra="p-6">
           <h3 className="mb-4 text-lg font-bold text-navy-700 dark:text-white">{t("project.sources")}</h3>
-          <table className="w-full text-left text-sm">
-            <thead className="text-gray-500">
-              <tr>
-                <th className="pb-3">{t("project.col.source")}</th>
-                <th className="pb-3 pr-4 text-right">{t("project.col.compute")}</th>
-                <th className="pb-3 pr-4 text-right">{t("project.col.total")}</th>
-                <th className="pb-3 pr-4 text-right">{t("project.col.cost")}</th>
-                <th className="pb-3 pr-4 text-right">{t("project.col.events")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {bySource.map((row) => {
-                const compute = Math.max(0, (row._sum.inputTokens ?? 0) - (row._sum.cachedInputTokens ?? 0)) + (row._sum.outputTokens ?? 0);
-                const total = (row._sum.inputTokens ?? 0) + (row._sum.outputTokens ?? 0);
-                return (
-                  <tr key={row.source} className="border-t border-gray-200 text-navy-700 dark:border-white/10 dark:text-white">
-                    <td className="py-2.5 pr-4"><SourcePill source={row.source} /></td>
-                    <td className="py-2.5 pr-4 text-right" title={`${formatFullNumber(compute)} compute tokens`}>{formatTokens(compute)}</td>
-                    <td className="py-2.5 pr-4 text-right text-gray-500" title={`${formatFullNumber(total)} total tokens`}>{formatTokens(total)}</td>
-                    <td className="py-2.5 pr-4 text-right font-medium">{row.cost > 0 ? formatUsd(row.cost) : "—"}</td>
-                    <td className="py-2.5 pr-4 text-right">{formatFullNumber(row._count)}</td>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="text-gray-500">
+                <tr>
+                  <th className="pb-3">{t("project.col.source")}</th>
+                  <th className="pb-3 pr-4 text-right">{t("project.col.compute")}</th>
+                  <th className="pb-3 pr-4 text-right">{t("project.col.total")}</th>
+                  <th className="pb-3 pr-4 text-right">{t("project.col.cost")}</th>
+                  <th className="pb-3 pr-4 text-right">{t("project.col.events")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {bySource.length === 0 ? (
+                  <tr className="border-t border-gray-200 dark:border-white/10">
+                    <td colSpan={5} className="py-6 text-center text-gray-500 dark:text-gray-400">
+                      {t("common.emptyTable")}
+                    </td>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                ) : (
+                  bySource.map((row) => {
+                    const compute = Math.max(0, (row._sum.inputTokens ?? 0) - (row._sum.cachedInputTokens ?? 0)) + (row._sum.outputTokens ?? 0);
+                    const total = (row._sum.inputTokens ?? 0) + (row._sum.outputTokens ?? 0);
+                    return (
+                      <tr key={row.source} className="border-t border-gray-200 text-navy-700 dark:border-white/10 dark:text-white">
+                        <td className="py-2.5 pr-4"><SourcePill source={row.source} /></td>
+                        <td className="py-2.5 pr-4 text-right" title={`${formatFullNumber(compute)} compute tokens`}>{formatTokens(compute)}</td>
+                        <td className="py-2.5 pr-4 text-right text-gray-500" title={`${formatFullNumber(total)} total tokens`}>{formatTokens(total)}</td>
+                        <td className="py-2.5 pr-4 text-right font-medium">{row.cost > 0 ? formatUsd(row.cost) : "—"}</td>
+                        <td className="py-2.5 pr-4 text-right">{formatFullNumber(row._count)}</td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
         </Card>
         <Card extra="p-6">
           <h3 className="mb-4 text-lg font-bold text-navy-700 dark:text-white">{t("project.models")}</h3>
-          <table className="w-full text-left text-sm">
-            <thead className="text-gray-500">
-              <tr>
-                <th className="pb-3">{t("project.col.model")}</th>
-                <th className="pb-3 pr-4 text-right">{t("project.col.compute")}</th>
-                <th className="pb-3 pr-4 text-right">{t("project.col.total")}</th>
-                <th className="pb-3 pr-4 text-right">{t("project.col.cost")}</th>
-                <th className="pb-3 pr-4 text-right">{t("project.col.share")}</th>
-                <th className="pb-3 pr-4 text-right">{t("project.col.events")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {byModel.map((row) => {
-                const compute = Math.max(0, (row._sum.inputTokens ?? 0) - (row._sum.cachedInputTokens ?? 0)) + (row._sum.outputTokens ?? 0);
-                const total = (row._sum.inputTokens ?? 0) + (row._sum.outputTokens ?? 0);
-                return (
-                  <tr key={row.model ?? "unknown"} className="border-t border-gray-200 text-navy-700 dark:border-white/10 dark:text-white">
-                    <td className="py-2.5 pr-4 font-medium"><ModelLink model={row.model} fallback={t("project.unknownModel")} /></td>
-                    <td className="py-2.5 pr-4 text-right" title={`${formatFullNumber(compute)} compute tokens`}>{formatTokens(compute)}</td>
-                    <td className="py-2.5 pr-4 text-right text-gray-500" title={`${formatFullNumber(total)} total tokens`}>{formatTokens(total)}</td>
-                    <td className="py-2.5 pr-4 text-right font-medium">{row.cost > 0 ? formatUsd(row.cost) : "—"}</td>
-                    <td className="py-2.5 pr-4 text-right">{formatPercent(compute, billableTokens)}</td>
-                    <td className="py-2.5 pr-4 text-right">{formatFullNumber(row._count)}</td>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="text-gray-500">
+                <tr>
+                  <th className="pb-3">{t("project.col.model")}</th>
+                  <th className="pb-3 pr-4 text-right">{t("project.col.compute")}</th>
+                  <th className="pb-3 pr-4 text-right">{t("project.col.total")}</th>
+                  <th className="pb-3 pr-4 text-right">{t("project.col.cost")}</th>
+                  <th className="pb-3 pr-4 text-right">{t("project.col.share")}</th>
+                  <th className="pb-3 pr-4 text-right">{t("project.col.events")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {byModel.length === 0 ? (
+                  <tr className="border-t border-gray-200 dark:border-white/10">
+                    <td colSpan={6} className="py-6 text-center text-gray-500 dark:text-gray-400">
+                      {t("common.emptyTable")}
+                    </td>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                ) : (
+                  byModel.map((row) => {
+                    const compute = Math.max(0, (row._sum.inputTokens ?? 0) - (row._sum.cachedInputTokens ?? 0)) + (row._sum.outputTokens ?? 0);
+                    const total = (row._sum.inputTokens ?? 0) + (row._sum.outputTokens ?? 0);
+                    return (
+                      <tr key={row.model ?? "unknown"} className="border-t border-gray-200 text-navy-700 dark:border-white/10 dark:text-white">
+                        <td className="py-2.5 pr-4 font-medium"><ModelLink model={row.model} fallback={t("project.unknownModel")} /></td>
+                        <td className="py-2.5 pr-4 text-right" title={`${formatFullNumber(compute)} compute tokens`}>{formatTokens(compute)}</td>
+                        <td className="py-2.5 pr-4 text-right text-gray-500" title={`${formatFullNumber(total)} total tokens`}>{formatTokens(total)}</td>
+                        <td className="py-2.5 pr-4 text-right font-medium">{row.cost > 0 ? formatUsd(row.cost) : "—"}</td>
+                        <td className="py-2.5 pr-4 text-right">{formatPercent(compute, billableTokens)}</td>
+                        <td className="py-2.5 pr-4 text-right">{formatFullNumber(row._count)}</td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
         </Card>
       </div>
 
@@ -248,7 +268,10 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
       ) : null}
 
       <Card extra="p-6">
-        <h3 className="mb-4 text-lg font-bold text-navy-700 dark:text-white">{t("project.recentEvents")}</h3>
+        <div className="mb-4">
+          <h3 className="text-lg font-bold text-navy-700 dark:text-white">{t("project.recentEvents")}</h3>
+          <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{t("common.recentEventsLimit", { limit: 100 })}</p>
+        </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="text-gray-500">
@@ -262,16 +285,24 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
               </tr>
             </thead>
             <tbody>
-              {events.map((event) => (
-                <tr key={event.id} className="border-t border-gray-200 text-navy-700 dark:border-white/10 dark:text-white">
-                  <td className="py-2.5 pr-4 whitespace-nowrap text-gray-500">{formatDateTimeSeconds(event.occurredAt, tz)}</td>
-                  <td className="py-2.5 pr-4"><SourcePill source={event.source} /></td>
-                  <td className="py-2.5 pr-4 text-gray-600 dark:text-gray-300"><ModelLink model={event.model} fallback={t("project.unknownModel")} /></td>
-                  <td className="py-2.5 pr-4 text-right">{formatFullNumber(event.totalTokens)}</td>
-                  <td className="py-2.5 pr-4 text-right">{formatFullNumber(event.inputTokens)}</td>
-                  <td className="py-2.5 pr-4 text-right">{formatFullNumber(event.outputTokens)}</td>
+              {events.length === 0 ? (
+                <tr className="border-t border-gray-200 dark:border-white/10">
+                  <td colSpan={6} className="py-6 text-center text-gray-500 dark:text-gray-400">
+                    {t("common.emptyTable")}
+                  </td>
                 </tr>
-              ))}
+              ) : (
+                events.map((event) => (
+                  <tr key={event.id} className="border-t border-gray-200 text-navy-700 dark:border-white/10 dark:text-white">
+                    <td className="py-2.5 pr-4 whitespace-nowrap text-gray-500">{formatDateTimeSeconds(event.occurredAt, tz)}</td>
+                    <td className="py-2.5 pr-4"><SourcePill source={event.source} /></td>
+                    <td className="py-2.5 pr-4 text-gray-600 dark:text-gray-300"><ModelLink model={event.model} fallback={t("project.unknownModel")} /></td>
+                    <td className="py-2.5 pr-4 text-right">{formatFullNumber(event.totalTokens)}</td>
+                    <td className="py-2.5 pr-4 text-right">{formatFullNumber(event.inputTokens)}</td>
+                    <td className="py-2.5 pr-4 text-right">{formatFullNumber(event.outputTokens)}</td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>

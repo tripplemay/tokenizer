@@ -212,7 +212,13 @@ export default async function HarnessPage() {
 
                 {g.decisionAction ? (
                   <p className="mt-3 text-sm">
-                    <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs text-green-700 dark:bg-green-500/15 dark:text-green-300">
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-xs ${
+                        g.decisionAction === "approve"
+                          ? "bg-green-100 text-green-700 dark:bg-green-500/15 dark:text-green-300"
+                          : "bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300"
+                      }`}
+                    >
                       {t(g.decisionAction === "approve" ? "approved" : "rejected")}
                     </span>{" "}
                     <span className="text-gray-500 dark:text-gray-400">

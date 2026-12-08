@@ -282,89 +282,122 @@ export default async function DeviceDetailPage({ params, searchParams }: { param
       <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
         <Card extra="p-6">
           <h3 className="mb-4 text-lg font-bold text-navy-700 dark:text-white">{t("device.projects.title")}</h3>
-          <table className="w-full text-left text-sm">
-            <thead className="text-gray-500">
-              <tr>
-                <th className="pb-3">{t("device.col.project")}</th>
-                <th className="pb-3 pr-4 text-right">{t("device.col.compute")}</th>
-                <th className="pb-3 pr-4 text-right">{t("device.col.cost")}</th>
-                <th className="pb-3 pr-4 text-right">{t("device.col.events")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {byProject.map((row) => (
-                <tr key={row.projectId ?? row.name} className="border-t border-gray-200 text-navy-700 dark:border-white/10 dark:text-white">
-                  <td className="py-2.5 pr-4">
-                    <div className="flex items-center gap-1.5">
-                      <ProjectIcon repoKey={row.repoKey} workspacePath={row.workspacePath} folderTitle={t("project.localFolderTooltip")} />
-                      <Link href={row.projectId ? `/projects/${row.projectId}` : "#"} className="font-medium hover:underline">{row.name}</Link>
-                    </div>
-                  </td>
-                  <td className="pr-4 text-right">{formatTokens(row.billableTokens)}</td>
-                  <td className="pr-4 text-right font-medium">{row.cost > 0 ? formatUsd(row.cost) : "—"}</td>
-                  <td className="pr-4 text-right">{row.events}</td>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="text-gray-500">
+                <tr>
+                  <th className="pb-3">{t("device.col.project")}</th>
+                  <th className="pb-3 pr-4 text-right">{t("device.col.compute")}</th>
+                  <th className="pb-3 pr-4 text-right">{t("device.col.cost")}</th>
+                  <th className="pb-3 pr-4 text-right">{t("device.col.events")}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {byProject.length === 0 ? (
+                  <tr className="border-t border-gray-200 dark:border-white/10">
+                    <td colSpan={4} className="py-6 text-center text-gray-500 dark:text-gray-400">
+                      {t("common.emptyTable")}
+                    </td>
+                  </tr>
+                ) : (
+                  byProject.map((row) => (
+                    <tr key={row.projectId ?? row.name} className="border-t border-gray-200 text-navy-700 dark:border-white/10 dark:text-white">
+                      <td className="py-2.5 pr-4">
+                        <div className="flex items-center gap-1.5">
+                          <ProjectIcon repoKey={row.repoKey} workspacePath={row.workspacePath} folderTitle={t("project.localFolderTooltip")} />
+                          <Link href={row.projectId ? `/projects/${row.projectId}` : "#"} className="font-medium hover:underline">{row.name}</Link>
+                        </div>
+                      </td>
+                      <td className="pr-4 text-right">{formatTokens(row.billableTokens)}</td>
+                      <td className="pr-4 text-right font-medium">{row.cost > 0 ? formatUsd(row.cost) : "—"}</td>
+                      <td className="pr-4 text-right">{row.events}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
         </Card>
         <Card extra="p-6">
           <h3 className="mb-4 text-lg font-bold text-navy-700 dark:text-white">{t("device.models.title")}</h3>
-          <table className="w-full text-left text-sm">
-            <thead className="text-gray-500">
-              <tr>
-                <th className="pb-3">{t("device.col.model")}</th>
-                <th className="pb-3 pr-4 text-right">{t("device.col.compute")}</th>
-                <th className="pb-3 pr-4 text-right">{t("device.col.total")}</th>
-                <th className="pb-3 pr-4 text-right">{t("device.col.cost")}</th>
-                <th className="pb-3 pr-4 text-right">{t("device.col.share")}</th>
-                <th className="pb-3 pr-4 text-right">{t("device.col.events")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {byModel.map((row) => (
-                <tr key={row.model ?? "unknown"} className="border-t border-gray-200 text-navy-700 dark:border-white/10 dark:text-white">
-                  <td className="py-2.5 pr-4 font-medium"><ModelLink model={row.model} fallback={t("device.unknownModel")} /></td>
-                  <td className="pr-4 text-right">{formatTokens(row.billableTokens)}</td>
-                  <td className="pr-4 text-right text-gray-500">{formatTokens(row.inputTokens + row.outputTokens)}</td>
-                  <td className="pr-4 text-right font-medium">{row.cost > 0 ? formatUsd(row.cost) : "—"}</td>
-                  <td className="pr-4 text-right">{formatPercent(row.billableTokens, totals.billableTokens)}</td>
-                  <td className="pr-4 text-right">{row.events}</td>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="text-gray-500">
+                <tr>
+                  <th className="pb-3">{t("device.col.model")}</th>
+                  <th className="pb-3 pr-4 text-right">{t("device.col.compute")}</th>
+                  <th className="pb-3 pr-4 text-right">{t("device.col.total")}</th>
+                  <th className="pb-3 pr-4 text-right">{t("device.col.cost")}</th>
+                  <th className="pb-3 pr-4 text-right">{t("device.col.share")}</th>
+                  <th className="pb-3 pr-4 text-right">{t("device.col.events")}</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {byModel.length === 0 ? (
+                  <tr className="border-t border-gray-200 dark:border-white/10">
+                    <td colSpan={6} className="py-6 text-center text-gray-500 dark:text-gray-400">
+                      {t("common.emptyTable")}
+                    </td>
+                  </tr>
+                ) : (
+                  byModel.map((row) => (
+                    <tr key={row.model ?? "unknown"} className="border-t border-gray-200 text-navy-700 dark:border-white/10 dark:text-white">
+                      <td className="py-2.5 pr-4 font-medium"><ModelLink model={row.model} fallback={t("device.unknownModel")} /></td>
+                      <td className="pr-4 text-right">{formatTokens(row.billableTokens)}</td>
+                      <td className="pr-4 text-right text-gray-500">{formatTokens(row.inputTokens + row.outputTokens)}</td>
+                      <td className="pr-4 text-right font-medium">{row.cost > 0 ? formatUsd(row.cost) : "—"}</td>
+                      <td className="pr-4 text-right">{formatPercent(row.billableTokens, totals.billableTokens)}</td>
+                      <td className="pr-4 text-right">{row.events}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
         </Card>
       </div>
 
       <Card extra="p-6">
         <h3 className="mb-4 text-lg font-bold text-navy-700 dark:text-white">{t("device.sources.title")}</h3>
-        <table className="w-full text-left text-sm">
-          <thead className="text-gray-500">
-            <tr>
-              <th className="pb-3">{t("device.col.source")}</th>
-              <th className="pb-3 pr-4 text-right">{t("device.col.compute")}</th>
-              <th className="pb-3 pr-4 text-right">{t("device.col.cost")}</th>
-              <th className="pb-3 pr-4 text-right">{t("device.col.events")}</th>
-              <th className="pb-3 pr-4 text-right">{t("device.col.share")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {bySource.map((row) => (
-              <tr key={row.source} className="border-t border-gray-200 text-navy-700 dark:border-white/10 dark:text-white">
-                <td className="py-2.5 pr-4"><SourcePill source={row.source} /></td>
-                <td className="pr-4 text-right">{formatTokens(row.billableTokens)}</td>
-                <td className="pr-4 text-right font-medium">{row.cost > 0 ? formatUsd(row.cost) : "—"}</td>
-                <td className="pr-4 text-right">{row.events}</td>
-                <td className="pr-4 text-right">{formatPercent(row.billableTokens, totals.billableTokens)}</td>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="text-gray-500">
+              <tr>
+                <th className="pb-3">{t("device.col.source")}</th>
+                <th className="pb-3 pr-4 text-right">{t("device.col.compute")}</th>
+                <th className="pb-3 pr-4 text-right">{t("device.col.cost")}</th>
+                <th className="pb-3 pr-4 text-right">{t("device.col.events")}</th>
+                <th className="pb-3 pr-4 text-right">{t("device.col.share")}</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {bySource.length === 0 ? (
+                <tr className="border-t border-gray-200 dark:border-white/10">
+                  <td colSpan={5} className="py-6 text-center text-gray-500 dark:text-gray-400">
+                    {t("common.emptyTable")}
+                  </td>
+                </tr>
+              ) : (
+                bySource.map((row) => (
+                  <tr key={row.source} className="border-t border-gray-200 text-navy-700 dark:border-white/10 dark:text-white">
+                    <td className="py-2.5 pr-4"><SourcePill source={row.source} /></td>
+                    <td className="pr-4 text-right">{formatTokens(row.billableTokens)}</td>
+                    <td className="pr-4 text-right font-medium">{row.cost > 0 ? formatUsd(row.cost) : "—"}</td>
+                    <td className="pr-4 text-right">{row.events}</td>
+                    <td className="pr-4 text-right">{formatPercent(row.billableTokens, totals.billableTokens)}</td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
       </Card>
 
       <Card extra="p-6">
-        <h3 className="mb-4 text-lg font-bold text-navy-700 dark:text-white">{t("device.recentEvents")}</h3>
+        <div className="mb-4">
+          <h3 className="text-lg font-bold text-navy-700 dark:text-white">{t("device.recentEvents")}</h3>
+          <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{t("common.recentEventsLimit", { limit: 100 })}</p>
+        </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="text-gray-500">
@@ -378,16 +411,24 @@ export default async function DeviceDetailPage({ params, searchParams }: { param
               </tr>
             </thead>
             <tbody>
-              {events.map((event) => (
-                <tr key={event.id} className="border-t border-gray-200 text-navy-700 dark:border-white/10 dark:text-white">
-                  <td className="py-2.5 pr-4 whitespace-nowrap text-gray-500">{formatDateTimeSeconds(event.occurredAt, tz)}</td>
-                  <td className="py-2.5 pr-4 text-gray-600 dark:text-gray-300">{event.workspacePath ? event.workspacePath.split("/").filter(Boolean).at(-1) : "—"}</td>
-                  <td className="py-2.5 pr-4"><SourcePill source={event.source} /></td>
-                  <td className="py-2.5 pr-4 text-gray-600 dark:text-gray-300"><ModelLink model={event.model} fallback={t("device.unknownModel")} /></td>
-                  <td className="py-2.5 pr-4 text-right">{formatFullNumber(event.inputTokens)}</td>
-                  <td className="py-2.5 pr-4 text-right">{formatFullNumber(event.outputTokens)}</td>
+              {events.length === 0 ? (
+                <tr className="border-t border-gray-200 dark:border-white/10">
+                  <td colSpan={6} className="py-6 text-center text-gray-500 dark:text-gray-400">
+                    {t("common.emptyTable")}
+                  </td>
                 </tr>
-              ))}
+              ) : (
+                events.map((event) => (
+                  <tr key={event.id} className="border-t border-gray-200 text-navy-700 dark:border-white/10 dark:text-white">
+                    <td className="py-2.5 pr-4 whitespace-nowrap text-gray-500">{formatDateTimeSeconds(event.occurredAt, tz)}</td>
+                    <td className="py-2.5 pr-4 text-gray-600 dark:text-gray-300">{event.workspacePath ? event.workspacePath.split("/").filter(Boolean).at(-1) : "—"}</td>
+                    <td className="py-2.5 pr-4"><SourcePill source={event.source} /></td>
+                    <td className="py-2.5 pr-4 text-gray-600 dark:text-gray-300"><ModelLink model={event.model} fallback={t("device.unknownModel")} /></td>
+                    <td className="py-2.5 pr-4 text-right">{formatFullNumber(event.inputTokens)}</td>
+                    <td className="py-2.5 pr-4 text-right">{formatFullNumber(event.outputTokens)}</td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>

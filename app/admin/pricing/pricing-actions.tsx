@@ -57,6 +57,7 @@ export function PricingRowActions({ modelKey, status, price }: { modelKey: strin
               value={form[field]}
               onChange={(e) => setForm((prev) => ({ ...prev, [field]: e.target.value }))}
               placeholder={field}
+              aria-label={`${modelKey} ${field} price`}
               inputMode="decimal"
               className="w-20 rounded border border-gray-300 px-1.5 py-0.5 text-xs dark:border-white/20 dark:bg-navy-800 dark:text-white"
             />
@@ -126,7 +127,7 @@ export function PricingRowActions({ modelKey, status, price }: { modelKey: strin
           </button>
         </div>
       )}
-      {error ? <span className="text-xs text-red-600">{error}</span> : null}
+      {error ? <span role="alert" className="text-xs text-red-600">{error}</span> : null}
     </div>
   );
 }
@@ -135,28 +136,43 @@ export function ScanButton() {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [message, setMessage] = useState<string | null>(null);
+  const [isError, setIsError] = useState(false);
 
   const scan = () => {
     setMessage(null);
+    setIsError(false);
     start(async () => {
-      const res = await fetch("/api/admin/pricing/scan", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ dryRun: false })
-      });
-      const body = (await res.json().catch(() => ({}))) as { error?: string; summary?: { toDetect?: number; toAutoFree?: number } };
-      if (res.ok) {
-        setMessage(`detected ${body.summary?.toDetect ?? 0}, free ${body.summary?.toAutoFree ?? 0}`);
-        router.refresh();
-      } else {
-        setMessage(body.error ?? `HTTP ${res.status}`);
+      try {
+        const res = await fetch("/api/admin/pricing/scan", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ dryRun: false })
+        });
+        const body = (await res.json().catch(() => ({}))) as { error?: string; summary?: { toDetect?: number; toAutoFree?: number } };
+        if (res.ok) {
+          setMessage(`detected ${body.summary?.toDetect ?? 0}, free ${body.summary?.toAutoFree ?? 0}`);
+          router.refresh();
+        } else {
+          setIsError(true);
+          setMessage(body.error ?? `HTTP ${res.status}`);
+        }
+      } catch (e) {
+        setIsError(true);
+        setMessage(e instanceof Error ? e.message : String(e));
       }
     });
   };
 
   return (
     <div className="flex items-center gap-2">
-      {message ? <span className="text-xs text-gray-500">{message}</span> : null}
+      {message ? (
+        <span
+          role={isError ? "alert" : undefined}
+          className={isError ? "text-xs text-red-600" : "text-xs text-gray-500"}
+        >
+          {message}
+        </span>
+      ) : null}
       <button
         disabled={pending}
         onClick={scan}

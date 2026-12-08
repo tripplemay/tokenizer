@@ -73,7 +73,13 @@ export default async function EventsPage({
     <div className="space-y-5">
       <PageBanner
         title={t("events.title")}
-        subtitle={<p className="mt-1 text-sm text-gray-600 dark:text-gray-400">{t("events.subtitle", { count: events.length })}</p>}
+        subtitle={
+          <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">
+            {cursor
+              ? t("events.subtitlePaged", { count: events.length })
+              : t("events.subtitle", { count: events.length })}
+          </p>
+        }
         note={<p className="mt-0.5 text-xs text-gray-500">{t("timezone.note", { tz })}</p>}
       />
       <Card extra="p-6">
@@ -95,44 +101,52 @@ export default async function EventsPage({
               </tr>
             </thead>
             <tbody>
-              {events.map((event) => (
-                <tr key={event.id} className="border-t border-gray-200 text-navy-700 dark:border-white/10 dark:text-white">
-                  <td className="py-2.5 pr-4 whitespace-nowrap text-gray-500 dark:text-gray-400">{formatDateTimeSeconds(event.occurredAt, tz)}</td>
-                  <td className="py-2.5 pr-4 whitespace-nowrap text-gray-600 dark:text-gray-300">
-                    {event.device ? (
-                      <Link href={`/devices/${event.deviceId}`} className="hover:underline">{event.device.name}</Link>
-                    ) : (
-                      <span className="text-gray-400">{t("events.unknownDevice")}</span>
-                    )}
+              {events.length === 0 ? (
+                <tr className="border-t border-gray-200 dark:border-white/10">
+                  <td colSpan={11} className="py-8 text-center text-gray-500 dark:text-gray-400">
+                    {cursor ? t("events.emptyPaged") : t("events.empty")}
                   </td>
-                  <td className="py-2.5 pr-4 font-medium">{event.project?.name ?? t("events.unknownProject")}</td>
-                  <td className="py-2.5 pr-4"><SourcePill source={event.source} /></td>
-                  <td className="py-2.5 pr-4 text-gray-600 dark:text-gray-300">
-                    <span className="inline-flex items-center gap-1.5">
-                      <ModelLink model={event.model} fallback={t("events.unknownModel")} />
-                      <TierPill tier={event.serviceTier} />
-                      {event.fallbackFromModel ? (
-                        <FallbackPill
-                          label={t("events.fallbackFrom", { model: event.fallbackFromModel })}
-                          title={t("events.fallbackFromTitle", { model: event.fallbackFromModel })}
-                        />
-                      ) : null}
-                      {event.fallbackToModel ? (
-                        <FallbackPill
-                          label={t("events.fallbackTo", { model: event.fallbackToModel })}
-                          title={t("events.fallbackToTitle", { model: event.fallbackToModel })}
-                        />
-                      ) : null}
-                    </span>
-                  </td>
-                  <td className="py-2.5 pr-4 text-right">{formatNumber(event.totalTokens)}</td>
-                  <td className="py-2.5 pr-4 text-right">{formatNumber(event.inputTokens)}</td>
-                  <td className="py-2.5 pr-4 text-right">{formatNumber(event.outputTokens)}</td>
-                  <td className="py-2.5 pr-4 text-right">{formatNumber(event.cacheWriteTokens)}</td>
-                  <td className="py-2.5 pr-4 text-right">{formatNumber(event.cachedInputTokens)}</td>
-                  <td className="py-2.5 text-right">{formatNumber(event.reasoningOutputTokens)}</td>
                 </tr>
-              ))}
+              ) : (
+                events.map((event) => (
+                  <tr key={event.id} className="border-t border-gray-200 text-navy-700 dark:border-white/10 dark:text-white">
+                    <td className="py-2.5 pr-4 whitespace-nowrap text-gray-500 dark:text-gray-400">{formatDateTimeSeconds(event.occurredAt, tz)}</td>
+                    <td className="py-2.5 pr-4 whitespace-nowrap text-gray-600 dark:text-gray-300">
+                      {event.device ? (
+                        <Link href={`/devices/${event.deviceId}`} className="hover:underline">{event.device.name}</Link>
+                      ) : (
+                        <span className="text-gray-400">{t("events.unknownDevice")}</span>
+                      )}
+                    </td>
+                    <td className="py-2.5 pr-4 font-medium">{event.project?.name ?? t("events.unknownProject")}</td>
+                    <td className="py-2.5 pr-4"><SourcePill source={event.source} /></td>
+                    <td className="py-2.5 pr-4 text-gray-600 dark:text-gray-300">
+                      <span className="inline-flex items-center gap-1.5">
+                        <ModelLink model={event.model} fallback={t("events.unknownModel")} />
+                        <TierPill tier={event.serviceTier} />
+                        {event.fallbackFromModel ? (
+                          <FallbackPill
+                            label={t("events.fallbackFrom", { model: event.fallbackFromModel })}
+                            title={t("events.fallbackFromTitle", { model: event.fallbackFromModel })}
+                          />
+                        ) : null}
+                        {event.fallbackToModel ? (
+                          <FallbackPill
+                            label={t("events.fallbackTo", { model: event.fallbackToModel })}
+                            title={t("events.fallbackToTitle", { model: event.fallbackToModel })}
+                          />
+                        ) : null}
+                      </span>
+                    </td>
+                    <td className="py-2.5 pr-4 text-right">{formatNumber(event.totalTokens)}</td>
+                    <td className="py-2.5 pr-4 text-right">{formatNumber(event.inputTokens)}</td>
+                    <td className="py-2.5 pr-4 text-right">{formatNumber(event.outputTokens)}</td>
+                    <td className="py-2.5 pr-4 text-right">{formatNumber(event.cacheWriteTokens)}</td>
+                    <td className="py-2.5 pr-4 text-right">{formatNumber(event.cachedInputTokens)}</td>
+                    <td className="py-2.5 text-right">{formatNumber(event.reasoningOutputTokens)}</td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>

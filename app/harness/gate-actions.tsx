@@ -56,6 +56,7 @@ export function GateActions({ id, disabled, disabledReason }: {
           value={note}
           onChange={(e) => setNote(e.target.value)}
           placeholder={t("notePlaceholder")}
+          aria-label={t("notePlaceholder")}
           className="min-w-[180px] flex-1 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-sm outline-none dark:border-white/10 dark:bg-navy-900 dark:text-white"
         />
         <button
@@ -75,7 +76,7 @@ export function GateActions({ id, disabled, disabledReason }: {
           {t("reject")}
         </button>
       </div>
-      {error ? <p className="mt-2 text-sm text-red-500">{error}</p> : null}
+      {error ? <p role="alert" className="mt-2 text-sm text-red-500">{error}</p> : null}
     </div>
   );
 }

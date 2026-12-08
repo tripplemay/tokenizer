@@ -228,54 +228,62 @@ async function DevicesTableSection({
             </tr>
           </thead>
           <tbody>
-            {visibleDevices.map((device) => {
-              const { key, color } = deviceStatusBadge(device.lastSeenAt, nowMs);
-              const agentStatus = deviceAgentUpdateStatus({
-                featureVersion: device.agentFeatureVersion,
-                releaseVersion: device.agentReleaseVersion
-              });
-              return (
-                <tr key={device.deviceId} className="border-t border-gray-200 text-navy-700 dark:border-white/10 dark:text-white">
-                  <td className="py-2.5 pr-4">
-                    <Link href={`/devices/${device.deviceId}`} className="font-medium hover:underline">
-                      {device.name}
-                    </Link>
-                    {device.hostname && device.hostname !== device.name ? (
-                      <div className="text-xs text-gray-500">{device.hostname}</div>
-                    ) : null}
-                  </td>
-                  <td className="py-2.5 pr-4">
-                    <span className="inline-flex flex-wrap items-center gap-1.5">
-                      <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${color}`}>
-                        {t(`clientStatus.${key}`)}
+            {visibleDevices.length === 0 ? (
+              <tr className="border-t border-gray-200 dark:border-white/10">
+                <td colSpan={10} className="py-8 text-center text-gray-500 dark:text-gray-400">
+                  {t("devices.empty")}
+                </td>
+              </tr>
+            ) : (
+              visibleDevices.map((device) => {
+                const { key, color } = deviceStatusBadge(device.lastSeenAt, nowMs);
+                const agentStatus = deviceAgentUpdateStatus({
+                  featureVersion: device.agentFeatureVersion,
+                  releaseVersion: device.agentReleaseVersion
+                });
+                return (
+                  <tr key={device.deviceId} className="border-t border-gray-200 text-navy-700 dark:border-white/10 dark:text-white">
+                    <td className="py-2.5 pr-4">
+                      <Link href={`/devices/${device.deviceId}`} className="font-medium hover:underline">
+                        {device.name}
+                      </Link>
+                      {device.hostname && device.hostname !== device.name ? (
+                        <div className="text-xs text-gray-500">{device.hostname}</div>
+                      ) : null}
+                    </td>
+                    <td className="py-2.5 pr-4">
+                      <span className="inline-flex flex-wrap items-center gap-1.5">
+                        <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${color}`}>
+                          {t(`clientStatus.${key}`)}
+                        </span>
+                        {agentStatus.kind !== "latest" && (
+                          <AgentReleaseBadge status={agentStatus} />
+                        )}
                       </span>
-                      {agentStatus.kind !== "latest" && (
-                        <AgentReleaseBadge status={agentStatus} />
-                      )}
-                    </span>
-                  </td>
-                  <td className="py-2.5 pr-4 text-gray-600 dark:text-gray-300">{device.platform ?? "—"}</td>
-                  <td className="py-2.5 pr-4 text-right" title={`${formatFullNumber(device.billableTokens)} billable tokens`}>{formatTokens(device.billableTokens)}</td>
-                  <td className="py-2.5 pr-4 text-right text-gray-500" title={`${formatFullNumber(device.totalTokens)} total tokens`}>{formatTokens(device.totalTokens)}</td>
-                  <td className="py-2.5 pr-4 text-right font-medium">{device.cost > 0 ? formatUsd(device.cost) : "—"}</td>
-                  <td className="py-2.5 pr-4 text-right text-gray-600 dark:text-gray-300">{(device.cacheHitRate * 100).toFixed(1)}%</td>
-                  <td className="py-2.5 pr-4 text-right">{formatFullNumber(device.events)}</td>
-                  <td className="py-2.5 pr-4 text-right">
-                    <DiagnosticsBadges
-                      device={device}
-                      nowMs={nowMs}
-                      harnessLabels={harnessLabels}
-                      reportedNoData={t("devices.diag.notReported")}
-                      queueLabel={t("devices.diag.queued")}
-                      errorLabel={t("devices.diag.lastError")}
-                    />
-                  </td>
-                  <td className="py-2.5 pr-4 text-right whitespace-nowrap text-gray-500">
-                    <ClientRelativeTime iso={device.lastSeenAt} initialText={formatRelativeTime(device.lastSeenAt, tRelative, tz)} tz={tz} />
-                  </td>
-                </tr>
-              );
-            })}
+                    </td>
+                    <td className="py-2.5 pr-4 text-gray-600 dark:text-gray-300">{device.platform ?? "—"}</td>
+                    <td className="py-2.5 pr-4 text-right" title={`${formatFullNumber(device.billableTokens)} billable tokens`}>{formatTokens(device.billableTokens)}</td>
+                    <td className="py-2.5 pr-4 text-right text-gray-500" title={`${formatFullNumber(device.totalTokens)} total tokens`}>{formatTokens(device.totalTokens)}</td>
+                    <td className="py-2.5 pr-4 text-right font-medium">{device.cost > 0 ? formatUsd(device.cost) : "—"}</td>
+                    <td className="py-2.5 pr-4 text-right text-gray-600 dark:text-gray-300">{(device.cacheHitRate * 100).toFixed(1)}%</td>
+                    <td className="py-2.5 pr-4 text-right">{formatFullNumber(device.events)}</td>
+                    <td className="py-2.5 pr-4 text-right">
+                      <DiagnosticsBadges
+                        device={device}
+                        nowMs={nowMs}
+                        harnessLabels={harnessLabels}
+                        reportedNoData={t("devices.diag.notReported")}
+                        queueLabel={t("devices.diag.queued")}
+                        errorLabel={t("devices.diag.lastError")}
+                      />
+                    </td>
+                    <td className="py-2.5 pr-4 text-right whitespace-nowrap text-gray-500">
+                      <ClientRelativeTime iso={device.lastSeenAt} initialText={formatRelativeTime(device.lastSeenAt, tRelative, tz)} tz={tz} />
+                    </td>
+                  </tr>
+                );
+              })
+            )}
           </tbody>
         </table>
       </div>
