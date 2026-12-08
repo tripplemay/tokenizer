@@ -2,7 +2,7 @@
   "status": "building",
   "user_goal": "Batch 1 稳固与微债集中清理（BL-CI-SIGTERM-HYGIENE）：根治 agent-lifecycle SIGTERM 锁释放 CI Flake（BL-CI-SIGTERM-FLAKE），同步清理 src/Fonts.tsx 死代码、注册成功判据解耦 deviceName 与 POST /api/harness/gates 冗余 sig 回显。",
   "total_features": 5,
-  "completed_features": 1,
+  "completed_features": 2,
   "fix_rounds": 0,
   "current_sprint": "BL-CI-SIGTERM-HYGIENE",
   "dashboard_url": null,

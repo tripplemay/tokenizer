@@ -15,7 +15,7 @@
       "title": "删除死组件 src/Fonts.tsx（BL-DEAD-FONTS-COMPONENT）",
       "priority": "low",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "删除 src/Fonts.tsx；grep src/ app/ tests/ 零残余 Fonts/dm-sans/DMSans 代码引用；npm run verify 与 npm run lint 零错误。"
     },
     {
