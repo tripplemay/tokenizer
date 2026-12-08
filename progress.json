@@ -1,12 +1,12 @@
 {
-  "status": "building",
+  "status": "verifying",
   "user_goal": "Batch 5 前端评审剩余项分类清理（BL-FRONTEND-REVIEW-REMAINDER）：修复全部剩余 4 个 P1（F-03/F-09/F-24/F-25）与 11 个高价值 P2（F-10/F-11/F-15/F-16/F-18/F-19/F-20/F-26/F-27/F-30/F-34），零 DB 迁移零协议变更，并将 8 项结构性/迁移项拆为低优先级 BL-FRONTEND-TECH-DEBT。",
   "total_features": 5,
-  "completed_features": 0,
+  "completed_features": 4,
   "fix_rounds": 0,
   "current_sprint": "BL-FRONTEND-REVIEW-REMAINDER",
   "dashboard_url": null,
-  "last_updated": "2026-12-09T00:01:56Z",
+  "last_updated": "2026-12-09T00:12:00Z",
   "reference_docs": [
     "docs/test-reports/frontend-code-review-2026-08-10.md",
     "docs/specs/BL-FRONTEND-REVIEW-REMAINDER-spec.md"
@@ -19,10 +19,10 @@
   },
   "role_assignments": null,
   "evaluator_feedback": null,
-  "generator_handoff": null,
+  "generator_handoff": "已完成 F001–F004（基线 af3c2ad..HEAD）：(1) F001（415916b）：src/shared/url.ts 新增 buildReturnPath/buildLoginRedirectUrl，src/server/auth-session.ts 的 requireSession/requireAdmin 与全部 11 个受保护页面透传 callbackUrl，app/login/page.tsx 隐藏域持久化并在 signIn('resend') 捕获非 NEXT_REDIRECT 异常回落 ?error=Configuration，src/server/summaries.ts 新增 hasAnyUsageEvent 并在 app/page.tsx 为历史老用户在空 7d/30d 保留 RangeSelector 与空区间卡片，TimezoneReporter PATCH 成功后单次 router.refresh()；(2) F002（9005e68）：messages/{en,zh-CN}.json 清除全部硬编码 Asia/Shanghai 并保持 891 key 100% 对称，OnboardingCard 接入 next-intl，首页与设备页副标题展示动态 {tz}/{days} 与 range=all 180d 披露，summaries.ts 使用 localRangeStartUtc 对齐本地零点并在 getProjectSummaryImpl 先过滤 gitOnly 再取 Top 20，time-buckets.ts bucketKeys 按半开区间 [fromMs, toMs) 并新增 clampModelRange（366 天上限），model-range-picker.tsx 同步 props/preset；(3) F003（7506bba）：ScanButton 增加 try/catch 与 role='alert'，PricingRowActions/GateActions 补齐 aria-label 与 role='alert'，harness rejected 徽章改为语义红，mode-editor.tsx 修复 fieldset>legend 嵌套，/events 翻页态显示 subtitlePaged，events/devices/projects[id]/devices[id]/models[model] 补齐空态行、最近 100 条披露与全表格 overflow-x-auto；(4) F004：af3c2ad..HEAD 对 prisma/、framework/ 与 src/shared/agent-feature-version.ts 零改动，全量 L1：npm run lint（0/0）、npm run verify（exit 0）、env -u BACKEND_REVIEW_DB_URL -u EVAL_PERF_INDEX_DB_URL npm test（162 passed | 75 skipped / 1901 passed | 221 skipped）、env -u AUTH_SECRET npm run build（exit 0），移交独立隔离 Evaluator 执行 F005。",
   "session_notes": {
     "planning": "【BL-FRONTEND-REVIEW-REMAINDER planning->building，2026-12-09，0/5】§0a docs/test-reports/user_report/ 为空；§0b 从 backlog.json 取出 BL-FRONTEND-REVIEW-REMAINDER，核查 40 条 finding（17 条已在前期修复，15 条纳入 Batch 5，8 条拆出为低优 BL-FRONTEND-TECH-DEBT）；§0c 默认快车道执行。BASE_SHA=af3c2ad104cad803a008510e4ed34f36623be2e0。用户回复「确认」锁盘进 building。",
-    "building": null,
+    "building": "【BL-FRONTEND-REVIEW-REMAINDER building->verifying，2026-12-09，4/5】F001–F004 全部完成，零 prisma/framework/agent-feature-version 改动，全量 L1（lint 0/0、verify exit 0、vitest 162 passed | 75 skipped / 1901 passed | 221 skipped、next build exit 0）通过，移交独立隔离 Evaluator 执行 F005 验收。",
     "verifying": null
   },
   "features": [],

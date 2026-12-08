@@ -7,7 +7,7 @@
       "title": "登录深链保留、登录配置异常兜底、历史空区间提示与首访时区刷新（F-03/F-16/F-24/F-25）",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "src/shared/url.ts 新增 buildReturnPath 与 buildLoginRedirectUrl；src/server/auth-session.ts 的 requireSession/requireAdmin 透传校验后的 callbackUrl 并覆盖全部 11 个受保护页面；app/login/page.tsx 隐藏域透传并在 signIn('resend') 使用安全 callbackPath 且 catch 非重定向错误跳转 ?error=Configuration；app/page.tsx 对有历史数据的租户在 7d/30d 零事件时保留 RangeSelector 展示空区间卡；app/_components/timezone-reporter.tsx PATCH 成功后调用一次 router.refresh()。"
     },
     {
@@ -15,7 +15,7 @@
       "title": "统计口径、本地零点下界、时间桶边界、模型跨度限制与 i18n 清理（F-09/F-10/F-11/F-20/F-26/F-34）",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "messages/{en,zh-CN}.json 清除全部硬编码 Asia/Shanghai，补齐 onboarding.*、home.emptyRange.*、home.daily.allRangeNote、devices.dailyByDevice.allRangeNote、modelDetail.range.clampedNotice 与表格空态/分页词条；OnboardingCard 接入 next-intl；src/server/summaries.ts 使用 localRangeStartUtc 将日聚合下界对齐本地零点，并在 getProjectSummaryImpl 先过滤 gitOnly 再取 Top 20；src/server/time-buckets.ts bucketKeys 按半开区间 [fromMs, toMs) 对齐且新增 clampModelRange（上限 366 天）；model-range-picker.tsx 同步 props 与 preset 输入值。"
     },
     {
@@ -23,7 +23,7 @@
       "title": "定价扫描异常兜底、表格空态、移动端横滑与无障碍修复（F-15/F-18/F-19/F-27/F-30）",
       "priority": "medium",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "ScanButton 增加 try/catch 网络错误处理；/events 翻页态显示 events.subtitlePaged 并为 events/devices/detail 页空表格添加空态行与最近 100 条披露；projects/[id]、devices/[id]、models/[model] 全部分项表格包裹 overflow-x-auto；harness 驳回徽章改为语义红，login/gate-actions/pricing-actions 补齐 role='alert' 与输入框 aria-label，mode-editor.tsx 修复 fieldset>legend 嵌套结构。"
     },
     {
@@ -31,7 +31,7 @@
       "title": "全量 L1 验证与零迁移/零协议变更门禁收口",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "确认 af3c2ad..HEAD 对 prisma/、framework/ 与 src/shared/agent-feature-version.ts 零改动；npm run lint（0/0）、npm run verify（0 errors）、env -u BACKEND_REVIEW_DB_URL -u EVAL_PERF_INDEX_DB_URL npm test 与 env -u AUTH_SECRET npm run build 全绿并移交 verifying。"
     },
     {
