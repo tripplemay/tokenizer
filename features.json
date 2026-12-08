@@ -31,7 +31,7 @@
       "title": "全量 L1 验证与零迁移/零协议变更门禁收口",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "确认 5e0af5a..HEAD 对 prisma/、framework/ 与 src/shared/agent-feature-version.ts 零改动；npm run lint（0/0）、npm run verify（0 errors）、env -u BACKEND_REVIEW_DB_URL -u EVAL_PERF_INDEX_DB_URL npm test 与 env -u AUTH_SECRET npm run build（含 /harness/analytics 路由）全绿并移交 verifying。"
     },
     {
