@@ -14,7 +14,8 @@
     "title": "订阅配额 provider 扩展：Claude + Kimi（两段式：PROBE 调研 → 按结论裁剪实现）",
     "description": "先跑 BL-QUOTA-PROVIDERS-PROBE（Evaluator-only 批次）：Claude 凭据矩阵（macOS Keychain 非交互可读性是 go/no-go 单点，本机实测 ~/.claude 无明文凭据，预设 Claude 更可能 no-go）与 Kimi 端点探测（本机实测 ~/.kimi-code/credentials OAuth 凭据在场）各出 go/no-go + 窗口映射表；主批次按结论实现 provider（探测+优雅缺席+fail-quiet，永不写厂商凭据、不用 refresh_token）+ SubscriptionCard 多 provider 泛化。零 schema 零协议改动。详细方案：batch-plans/BL-QUOTA-PROVIDERS.md。执行序：中期 #9。",
     "decisions": [
-      "用户 2026-08-09 确认三阶段路线图；允许调研后砍掉不可行 provider。"
+      "用户 2026-08-09 确认三阶段路线图；允许调研后砍掉不可行 provider。",
+      "2026-12-08 BL-QUOTA-PROVIDERS-PROBE（commit ad749a7）实证裁决：Claude NO-GO（macOS Keychain ACL 阻塞风险、跨 OS 存储碎片化且当前凭据为空/未登录），Batch 2b 剔除 Claude；Kimi Code CONDITIONAL GO（明文 ~/.kimi-code/credentials/kimi-code.json 在场，定位 GET https://api.kimi.com/coding/v1/usages 四窗口与 boosterWallet，严守零刷新 + expires_at 预检跳过）；建议 Batch 2b 协同纳入 F-36 零迁移子集（agentFetch 统一 + codex 空载荷防护）与 F-38（batch API 运行时校验上限）。报告：docs/test-reports/BL-QUOTA-PROVIDERS-PROBE-report-2026-12-08.md。"
     ],
     "confirmed_at": "2026-08-09T04:21:08Z",
     "priority": "medium"
