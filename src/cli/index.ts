@@ -30,11 +30,24 @@ program.command("init").description("Create ~/.tokenizer/config.json and device.
   console.log(`Device ready: ${devicePath} (${device.name}, ${device.id})`);
 });
 
-program.command("configure").description("Update local tokenizer configuration").option("--server-url <url>", "Tokenizer server URL").option("--project-root <path>", "Project root directory").action((options: { serverUrl?: string; projectRoot?: string }) => {
-  const config = configure({ serverUrl: options.serverUrl, projectRoot: options.projectRoot });
-  console.log(`Config updated: ${configPath}`);
-  console.log(`Server: ${config.serverUrl}`);
-});
+program.command("configure")
+  .description("Update local tokenizer configuration")
+  .option("--server-url <url>", "Tokenizer server URL")
+  .option("--project-root <path>", "Project root directory")
+  .option("--live-session", "Enable opt-in structured Harness live session event reporting")
+  .option("--no-live-session", "Disable opt-in structured Harness live session event reporting")
+  .action((options: { serverUrl?: string; projectRoot?: string; liveSession?: boolean }) => {
+    const config = configure({
+      serverUrl: options.serverUrl,
+      projectRoot: options.projectRoot,
+      liveSession: options.liveSession
+    });
+    console.log(`Config updated: ${configPath}`);
+    console.log(`Server: ${config.serverUrl}`);
+    if (options.liveSession !== undefined) {
+      console.log(`Live session: ${config.liveSession?.enabled === true ? "enabled" : "disabled"}`);
+    }
+  });
 
 program.command("enroll").description("Enroll this device with a one-time enrollment token").requiredOption("--enroll-token <token>", "Enrollment token").option("--server-url <url>", "Tokenizer server URL").option("--device-name <name>", "Human-readable device name").option("--yes", "Use detected device name without prompting").action(async (options: { enrollToken: string; serverUrl?: string; deviceName?: string; yes?: boolean }) => {
   const { device } = await enrollDevice(options);
@@ -48,6 +61,7 @@ program.command("harness")
   .option("--modes", "Show local mode snapshots for discovered harness projects")
   .option("--status", "Read the latest local harness health snapshot without syncing")
   .option("--intents", "Show local rejected or retrying mode intent history without syncing")
+  .option("--live", "Show local opt-in live session status and cursors without syncing")
   .option("--json", "Run one sync and print only its health snapshot as JSON")
   .action((options) => runHarnessCommand(options));
 

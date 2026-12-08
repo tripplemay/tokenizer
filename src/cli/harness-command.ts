@@ -1,4 +1,4 @@
-import { readConfig, type TokenizerConfig } from "./config";
+import { readConfig, readState, type TokenizerConfig, type TokenizerState } from "./config";
 import {
   discoverHarnessRepos,
   readHarnessModeIntentTrace,
@@ -12,6 +12,7 @@ import {
   type ModeIntentFailureTraceEntry
 } from "./harness-mode-intent-trace";
 import { formatHarnessModeLine } from "./harness-modes-print";
+import { readLiveSessionCursors } from "./harness-live";
 import type { HarnessSyncSnapshot } from "@/shared/harness-health";
 
 export type HarnessCommandOptions = {
@@ -19,11 +20,13 @@ export type HarnessCommandOptions = {
   modes?: boolean;
   status?: boolean;
   intents?: boolean;
+  live?: boolean;
   json?: boolean;
 };
 
 export type HarnessCommandDeps = {
   readConfig: () => TokenizerConfig;
+  readState?: () => TokenizerState;
   discoverHarnessRepos: (config: TokenizerConfig) => HarnessRepo[];
   formatHarnessModeLine: (repo: HarnessRepo) => string;
   runHarnessSync: (config: TokenizerConfig) => Promise<HarnessSyncResult>;
@@ -34,6 +37,7 @@ export type HarnessCommandDeps = {
 
 const DEFAULT_DEPS: HarnessCommandDeps = {
   readConfig,
+  readState,
   discoverHarnessRepos,
   formatHarnessModeLine,
   runHarnessSync,
@@ -46,6 +50,26 @@ export async function runHarnessCommand(
   options: HarnessCommandOptions,
   deps: HarnessCommandDeps = DEFAULT_DEPS
 ): Promise<void> {
+  if (options.live) {
+    const cfg = deps.readConfig();
+    const state = (deps.readState ?? readState)();
+    const cursors = readLiveSessionCursors(state);
+    const summary = {
+      enabled: cfg.liveSession?.enabled === true,
+      projects: cfg.liveSession?.projects ?? null,
+      trackedRepos: Object.keys(cursors).sort()
+    };
+    if (options.json) {
+      deps.write(JSON.stringify(summary));
+      return;
+    }
+    deps.write(`Live session: ${summary.enabled ? "enabled" : "disabled"}`);
+    if (summary.projects && summary.projects.length > 0) {
+      deps.write(`  projects=${summary.projects.join(",")}`);
+    }
+    deps.write(`  trackedCursors=${summary.trackedRepos.length}`);
+    return;
+  }
   if (options.intents) {
     const entries = (deps.readHarnessModeIntentTrace ?? readHarnessModeIntentTrace)();
     if (options.json) {

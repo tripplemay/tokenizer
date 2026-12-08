@@ -77,6 +77,11 @@ export function requiredModeIntentAgentFeatureVersion(blocker: string | null | u
     : MIN_MODE_INTENT_AGENT_FEATURE_VERSION;
 }
 
+// Controlled opt-in Harness live session event reporting was added at
+// capability level 10. UI uses this to distinguish legacy agents that cannot
+// opt in from level-10+ agents whose liveSession toggle is disabled locally.
+export const MIN_LIVE_SESSION_AGENT_FEATURE_VERSION = 10;
+
 // The ingest correction pass (updating an existing UsageEvent row in place
 // when a re-parse revises it) is only trusted from agents at or above this
 // version: older agents upload first-row placeholder snapshots that would

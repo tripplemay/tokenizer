@@ -6,6 +6,11 @@ import { updateFileAtomic, writeFileAtomic } from "@/cli/atomic-file";
 import { restrictToCurrentUser } from "@/cli/file-permissions";
 import { DeviceInput } from "@/shared/usage";
 
+export type TokenizerLiveSessionConfig = {
+  enabled: boolean;
+  projects?: string[];
+};
+
 export type TokenizerConfig = {
   serverUrl: string;
   projectRoots: string[];
@@ -19,6 +24,7 @@ export type TokenizerConfig = {
     grokBuild?: boolean;
     cursor?: boolean;
   };
+  liveSession?: TokenizerLiveSessionConfig;
 };
 
 export type TokenizerCredentials = {
@@ -66,14 +72,32 @@ export function writeConfig(config: TokenizerConfig) {
   writeFileAtomic(configPath, `${JSON.stringify(config, null, 2)}\n`);
 }
 
-export function configure(options: { serverUrl?: string; projectRoot?: string; sources?: Partial<TokenizerConfig["sources"]> }) {
+export function configure(options: {
+  serverUrl?: string;
+  projectRoot?: string;
+  sources?: Partial<TokenizerConfig["sources"]>;
+  liveSession?: boolean;
+  liveSessionProjects?: string[];
+}) {
   const current = existsSync(configPath) ? readConfig() : defaultConfig();
   const projectRoots = options.projectRoot ? [options.projectRoot] : current.projectRoots;
-  const config = {
+  const nextLiveSession: TokenizerLiveSessionConfig | undefined =
+    options.liveSession !== undefined || options.liveSessionProjects !== undefined
+      ? {
+          enabled: options.liveSession ?? current.liveSession?.enabled ?? false,
+          ...(options.liveSessionProjects !== undefined
+            ? { projects: options.liveSessionProjects }
+            : current.liveSession?.projects
+              ? { projects: current.liveSession.projects }
+              : {}),
+        }
+      : current.liveSession;
+  const config: TokenizerConfig = {
     ...current,
     serverUrl: options.serverUrl ?? current.serverUrl,
     projectRoots,
-    sources: { ...current.sources, ...options.sources }
+    sources: { ...current.sources, ...options.sources },
+    ...(nextLiveSession !== undefined ? { liveSession: nextLiveSession } : {}),
   };
   writeConfig(config);
   return config;
@@ -134,6 +158,7 @@ export type TokenizerState = {
   lastEventActivityAt?: string;
   quotaAuthErrors?: Record<string, { code: number | string; lastFailedAt: string; consecutiveFailures: number }>;
   modeIntentDelivery?: unknown;
+  liveSessionCursors?: Record<string, unknown>;
   [key: string]: unknown;
 };
 

@@ -59,7 +59,7 @@ import {
 
 const REQUEST_TIMEOUT_MS = 30_000;
 
-function harnessAgentHeaders(deviceToken: string, contentType = false): Record<string, string> {
+export function harnessAgentHeaders(deviceToken: string, contentType = false): Record<string, string> {
   return {
     ...(contentType ? { "content-type": "application/json" } : {}),
     authorization: `Bearer ${deviceToken}`,
@@ -99,7 +99,7 @@ function isRetryableHttp(status: number): boolean {
   return status === 408 || status === 429 || status >= 500;
 }
 
-async function requestError(response: Response): Promise<HarnessRequestError> {
+export async function requestError(response: Response): Promise<HarnessRequestError> {
   let responseCode: string | null = null;
   try {
     const body = (await response.json()) as { code?: unknown };
@@ -110,7 +110,7 @@ async function requestError(response: Response): Promise<HarnessRequestError> {
   return new HarnessRequestError(responseCode ?? `http_${response.status}`, isRetryableHttp(response.status));
 }
 
-function issueFromError(
+export function issueFromError(
   operation: HarnessSyncOperation,
   project: string | null,
   error: unknown
@@ -759,6 +759,9 @@ export type HarnessSyncResult = {
   skipped: string[];
   stagedIntents: number;
   skippedModeIntents: string[];
+  liveProjects?: number;
+  liveEvents?: number;
+  skippedLive?: string[];
   issues: HarnessSyncIssue[];
   snapshot: HarnessSyncSnapshot;
   issueDetailsChanged: boolean;
@@ -809,8 +812,15 @@ async function runHarnessSyncImpl(config: TokenizerConfig): Promise<HarnessSyncR
     skipped: [`relay: ${fail(error)}`],
     issues: [issueFromError("relay", null, error)]
   }));
-  const issues = [...report.issues, ...modeIntents.issues, ...relay.issues].slice(0, HARNESS_SYNC_ISSUE_LIMIT);
-  const successfulOperations = report.reported + modeIntents.stagedIntents + relay.applied;
+  const { reportHarnessLiveSession } = await import("./harness-live");
+  const live = await reportHarnessLiveSession(config).catch((error) => ({
+    sentProjects: 0,
+    sentEvents: 0,
+    skippedLive: [`live_session: ${fail(error)}`],
+    issues: [issueFromError("live_session", null, error)]
+  }));
+  const issues = [...report.issues, ...modeIntents.issues, ...relay.issues, ...live.issues].slice(0, HARNESS_SYNC_ISSUE_LIMIT);
+  const successfulOperations = report.reported + modeIntents.stagedIntents + relay.applied + live.sentEvents;
   const status = issues.length > 0
     ? successfulOperations > 0 ? "degraded" : "failed"
     : successfulOperations > 0 ? "success" : "idle";
@@ -835,6 +845,9 @@ async function runHarnessSyncImpl(config: TokenizerConfig): Promise<HarnessSyncR
     skipped: relay.skipped,
     stagedIntents: modeIntents.stagedIntents,
     skippedModeIntents: modeIntents.skippedModeIntents,
+    liveProjects: live.sentProjects,
+    liveEvents: live.sentEvents,
+    skippedLive: live.skippedLive,
     issues,
     snapshot,
     issueDetailsChanged,
