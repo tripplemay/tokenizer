@@ -1,12 +1,12 @@
 {
-  "status": "building",
+  "status": "verifying",
   "user_goal": "Batch 7 实时会话观测（BL-LIVE-SESSION）：交付默认关闭显式 opt-in 的 Agent 结构化会话事件 diff/上报、POST /api/harness/session-events（200 条/项目环形 + 14 天保留 + 严格防注入）、详情页 Live Tab（合并 HarnessTransition 展示统一时间线与三态 LIVE 徽章），以及 fv 9->10 (MIN=9) + 1.8.0 发布。",
   "total_features": 5,
-  "completed_features": 0,
+  "completed_features": 4,
   "fix_rounds": 0,
   "current_sprint": "BL-LIVE-SESSION",
   "dashboard_url": null,
-  "last_updated": "2026-12-09T06:12:00Z",
+  "last_updated": "2026-12-08T23:21:00Z",
   "reference_docs": [
     "docs/analysis/2026-08-08-repo-strategy/batch-plans/BL-LIVE-SESSION.md",
     "docs/specs/BL-LIVE-SESSION-spec.md"
@@ -19,10 +19,27 @@
   },
   "role_assignments": null,
   "evaluator_feedback": null,
-  "generator_handoff": null,
+  "generator_handoff": {
+    "batch": "BL-LIVE-SESSION",
+    "base_sha": "089ee76632fc8337a4aeb70f86c45b2849dd0fe9",
+    "commits": [
+      "dfd8d3b (spec lock & 5-feature ledger)",
+      "3b0d284 (F001 shared contract, CLI opt-in live session sync & --live)",
+      "116afc7 (F002 HarnessSessionEvent table, migration 20261209100000 & POST /api/harness/session-events)",
+      "676e2fc (F003 LiveView tab, 3-state badge, transition merge & symmetric i18n)",
+      "1d95c34 (F004 AGENT_FEATURE_VERSION=10, MIN=9, agent-releases 1.8.0 & test calibration)"
+    ],
+    "l1_verification": {
+      "lint": "PASS (next lint: 0 warnings, 0 errors)",
+      "verify": "PASS (prisma generate && tsc --noEmit)",
+      "test": "PASS (vitest run with BACKEND_REVIEW_DB_URL & EVAL_PERF_INDEX_DB_URL unset: 168 passed | 75 skipped (243) files, 1964 passed | 221 skipped (2185) tests)",
+      "build": "PASS (prisma generate && next build with AUTH_SECRET unset)"
+    },
+    "remaining_evaluator_feature": "F005 (independent privacy/injection audit, adversarial tests, Docker migration verification, shallow-clone/CRLF-safe tests/evaluator/bl-live-session.test.ts & final L1)"
+  },
   "session_notes": {
     "planning": "【BL-LIVE-SESSION planning->building，2026-12-09，0/5】§0a docs/test-reports/user_report/ 为空；§0b 从 backlog.json 取出 BL-LIVE-SESSION（剩余 7 条）；§0c 默认快车道执行。完成 5 项实仓校准（HarnessTransition 去重不在 CLI 复存 status_change、发布版本号 1.8.0、迁移时间戳 20261209100000、10 个历史 fv=9 探针机械列账放宽至 >=9、新增 --live-session/--live 保持 --status 契约不变）。BASE_SHA=089ee76632fc8337a4aeb70f86c45b2849dd0fe9。用户回复「确认」锁盘进 building。",
-    "building": null,
+    "building": "【BL-LIVE-SESSION building->verifying，2026-12-09，4/5】按规格完成 F001 (3b0d284)、F002 (116afc7)、F003 (676e2fc)、F004 (1d95c34)：新增默认关闭的 --live-session / harness --live、6 类白名单结构化事件、HarnessSessionEvent 环形缓冲（200 条/项目 + 14 天清理 + fv<10 409/413/unknown_field/safePersistedSummary 防线）、/harness/[id]?view=live 合并时间线与三态徽章、AGENT_FEATURE_VERSION 9->10 (MIN=9) 与 1.8.0 账本。全量 lint/verify/vitest(1964 passed)/next build 全绿，保持纯本地未推送，移交独立 Evaluator 执行 F005 隐私审计与对抗验收。",
     "verifying": null
   },
   "features": [],
