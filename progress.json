@@ -2,7 +2,7 @@
   "status": "building",
   "user_goal": "Batch 4 性能分析（BL-PERF-ANALYTICS）：基于 HarnessBatchArchive、HarnessTransition 与 getBatchCost 实现一次通过率（含 evaluator-only/superseded 隔离）、返工分布、每 feature 加权成本与阶段耗时分析，交付 /harness/analytics 成本×质量页与详情页批次历史 tab（裁剪可选协议项 F005，零迁移零协议变动）。",
   "total_features": 5,
-  "completed_features": 0,
+  "completed_features": 1,
   "fix_rounds": 0,
   "current_sprint": "BL-PERF-ANALYTICS",
   "dashboard_url": null,

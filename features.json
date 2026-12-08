@@ -7,7 +7,7 @@
       "title": "性能聚合纯口径模块（src/shared/harness-analytics.ts）与服务端聚合层（src/server/harness-analytics.ts）",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "src/shared/harness-analytics.ts（无 prisma/next/react 导入）实现 isEvaluatorOnlyBatch、superseded 剔除分母、firstPassRate、avgFixRounds/maxFixRounds/四桶直方图、加权 avgCostPerFeatureUsd 与 unpriced 披露、computeClosedBatchDurationMs；src/server/harness-analytics.ts 按 userId 隔离并有界查询归档（200+1 截断）与 transitions（5000），仅对已闭合且非零宽 done 批次（上限 60）注入调用 getBatchCost（CLOSED_BATCH_NOW_MS），superseded/零宽/null 注入不误算不崩溃；tests/shared/harness-analytics.test.ts 与 tests/server/harness-analytics.test.ts 全绿。"
     },
     {
