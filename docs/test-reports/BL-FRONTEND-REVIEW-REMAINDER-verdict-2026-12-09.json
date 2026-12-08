@@ -1,0 +1,38 @@
+{
+  "batch_id": "BL-FRONTEND-REVIEW-REMAINDER",
+  "fix_round": 0,
+  "created_at": "2026-12-08T17:16:32Z",
+  "waiting": null,
+  "verdicts": [
+    {
+      "feature_id": "F001",
+      "result": "PASS",
+      "evidence": "独立源码审计与运行时探针确认：(1) F-03：src/shared/url.ts 导出 buildReturnPath 与 buildLoginRedirectUrl（经 safeCallbackPath 防开放重定向校验，拦截 //evil.example、/\\evil.example、/%2F、/%252F、javascript:、data:、控制字符及超过 16 层嵌套编码）；src/server/auth-session.ts 的 requireSession/requireAdmin 透传 buildLoginRedirectUrl(callbackPath) 并覆盖全部 11 个受保护 App Router 页面（/、/events、/devices、/devices/[id]、/projects/[id]、/models/[model]、/budgets、/admin/pricing、/harness、/harness/analytics、/harness/[id]）；app/login/page.tsx 通过隐藏域 <input type='hidden' name='callbackUrl' value={callbackPath} /> 透传并在 signIn('resend', { email, redirectTo }) 前做 safeCallbackPath 清洗；(2) F-16：app/login/page.tsx 的 isNextRedirectError 对 NEXT_REDIRECT 原样重抛，捕获非重定向错误跳转 buildLoginRedirectUrl(redirectTo, 'Configuration')；(3) F-24：src/server/summaries.ts 导出租户隔离的 hasAnyUsageEvent(tenantId)，app/page.tsx 仅在 range==='all' || !(await hasAnyUsageEvent(tenantId)) 时渲染 OnboardingCard，7d/30d 历史老用户空区间保留 PageBanner + RangeSelector 与带 gitOnly=1 保留的 /?range=all 跳转卡；(4) F-25：app/_components/timezone-reporter.tsx 在 PATCH /api/me/timezone 返回 res.ok 后写入 sessionStorage（tokenizer.tz.reported）并仅触发一次 router.refresh()（含 unmount cancelled 守卫）。实测 tests/shared/url.test.ts (27/27)、tests/server/auth-session.test.ts (4/4) 与 tests/evaluator/bl-frontend-review-remainder.test.ts F001 对抗探针 (23/23) 全绿。",
+      "steps_to_reproduce": "npx vitest run tests/shared/url.test.ts tests/server/auth-session.test.ts tests/evaluator/bl-frontend-review-remainder.test.ts"
+    },
+    {
+      "feature_id": "F002",
+      "result": "PASS",
+      "evidence": "独立源码审计与运行时探针确认：(1) F-09 + F-20：messages/en.json 与 messages/zh-CN.json 均清除全部硬编码 Asia/Shanghai（grep 为空），891 个叶子键 100% 对称；app/_components/onboarding-card.tsx 接入 next-intl（onboarding.*）在 en/zh-CN 双语下正确渲染；首页（home.daily* + allRangeNote）、设备列表（devices.dailyByDevice* + allRangeNote）及设备详情（device.daily* + allRangeNote）动态展示 {tz}、{days} 与 range==='all' 180 天披露；(2) F-10：src/server/summaries.ts 导出 localRangeStartUtc 并在全部 6 个日聚合查询中将 SQL occurredAt >= since 对齐到本地零点（覆盖 UTC+8、UTC-7/8 DST 切换及半小时时区 Asia/Kolkata），异常时区/空数组回退 rolling lookback；(3) F-11 + F-26：src/server/time-buckets.ts bucketKeys 按半开区间 [fromMs, toMs)（toMs - 1 截断，toMs <= fromMs 返回 []），并导出 MAX_MODEL_RANGE_DAYS=366 与 clampModelRange（366d 不截断、366d+1ms 截断为最近 366d、非法/倒挂回退 7d）；app/models/[model]/page.tsx 展示 modelDetail.range.clampedNotice，model-range-picker.tsx 通过 useEffect 同步 props 与 preset 输入；(4) F-34：getProjectSummaryImpl 先过滤非空 repoKey 再对 usageEvent.groupBy 取 Top 20，getHomepageUsageRollupImpl 同样先过滤再切片，#41+ Git 项目不再被非 Git 项目挤出。实测 tests/server/daily-range.test.ts (8/8)、tests/server/time-buckets.test.ts (15/15)、tests/server/summaries-filters.test.ts (2/2)、tests/shared/frontend-review-fixes.test.ts (2/2 i18n+onboarding) 与 tests/evaluator/bl-frontend-review-remainder.test.ts F002 对抗探针 (7/7) 全绿。",
+      "steps_to_reproduce": "npx vitest run tests/server/daily-range.test.ts tests/server/time-buckets.test.ts tests/server/summaries-filters.test.ts tests/shared/frontend-review-fixes.test.ts tests/evaluator/bl-frontend-review-remainder.test.ts"
+    },
+    {
+      "feature_id": "F003",
+      "result": "PASS",
+      "evidence": "独立源码审计与 SSR 探针确认：(1) F-15：app/admin/pricing/pricing-actions.tsx ScanButton 使用 try/catch 捕获网络异常，置 isError 并通过 role='alert' 展示错误文案；(2) F-18 + F-30：app/events/page.tsx 在有效 cursor 翻页态显示 events.subtitlePaged 并为 0 行渲染 colSpan=11 的 events.empty / events.emptyPaged 空态行；app/devices/page.tsx 补齐 colSpan=10 的 devices.empty 空态行；app/projects/[id]/page.tsx、app/devices/[id]/page.tsx 与 app/models/[model]/page.tsx 全部明细表均补齐 common.emptyTable 空态行及 Recent Events 顶部 common.recentEventsLimit (100) 披露；(3) F-27：projects/[id]（4 表）、devices/[id]（4 表）、models/[model]（5 表）全部分项表格均包裹 className='overflow-x-auto' 容器；(4) F-19：app/harness/page.tsx 驳回徽章改为语义红（bg-red-100 text-red-700 dark:bg-red-500/15 dark:text-red-300），login/page.tsx、gate-actions.tsx 与 pricing-actions.tsx 补齐 role='alert' 与输入框 aria-label，app/harness/[id]/mode-editor.tsx 全部 <fieldset> 均以 <legend> 作为直接首子元素。实测 tests/shared/frontend-review-fixes.test.ts (1/1 UI/a11y) 与 tests/evaluator/bl-frontend-review-remainder.test.ts F003 SSR+契约探针 (4/4) 全绿。",
+      "steps_to_reproduce": "npx vitest run tests/shared/frontend-review-fixes.test.ts tests/evaluator/bl-frontend-review-remainder.test.ts"
+    },
+    {
+      "feature_id": "F004",
+      "result": "PASS",
+      "evidence": "核查 git diff --summary af3c2ad104cad803a008510e4ed34f36623be2e0..HEAD -- prisma/ framework/ src/shared/agent-feature-version.ts 输出为空（零数据库迁移、零框架改动、零 AGENT_FEATURE_VERSION 协议改动）；核查 backlog.json 已合法 JSON 将 BL-FRONTEND-REVIEW-REMAINDER 转为低优先级 BL-FRONTEND-TECH-DEBT（8 项结构性/迁移项）。全量 L1 门禁复验：npm run lint 0 errors / 0 warnings；npm run verify（prisma generate 146ms + tsc --noEmit）exit 0；env -u BACKEND_REVIEW_DB_URL -u EVAL_PERF_INDEX_DB_URL npm test 163 passed | 75 skipped (238 files) / 1935 passed | 221 skipped (2156 tests), Duration 20.19s；env -u AUTH_SECRET npm run build exit 0（Compiled successfully in 2.8s, 7/7 static pages）。",
+      "steps_to_reproduce": "git diff --summary af3c2ad104cad803a008510e4ed34f36623be2e0..HEAD -- prisma/ framework/ src/shared/agent-feature-version.ts && npm run lint && npm run verify && env -u BACKEND_REVIEW_DB_URL -u EVAL_PERF_INDEX_DB_URL npm test && env -u AUTH_SECRET npm run build"
+    },
+    {
+      "feature_id": "F005",
+      "result": "PASS",
+      "evidence": "隔离 fresh-context Evaluator 完成基线 af3c2ad104cad803a008510e4ed34f36623be2e0..627df95 全部 34 个变更文件及 15 项 in-scope findings（F-03/F-09/F-10/F-11/F-15/F-16/F-18/F-19/F-20/F-24/F-25/F-26/F-27/F-30/F-34）独立代码审计，零修改任何产品代码（src/、app/、messages/、prisma/、framework/、progress.json、features.json 均未改动）；新增 100% shallow-clone 安全的对抗探针 tests/evaluator/bl-frontend-review-remainder.test.ts（34/34 passed, 764ms），Batch 5 全部测试 7 files / 93 tests passed (567ms)；复验 4 项全量 L1 门禁（lint 0/0、verify exit 0、npm test 163 passed | 75 skipped / 1935 passed | 221 skipped、next build exit 0）全绿；产出 verdict JSON（通过 schema 校验）与 signoff 报告。",
+      "steps_to_reproduce": "npx vitest run tests/shared/url.test.ts tests/server/auth-session.test.ts tests/server/daily-range.test.ts tests/server/summaries-filters.test.ts tests/server/time-buckets.test.ts tests/shared/frontend-review-fixes.test.ts tests/evaluator/bl-frontend-review-remainder.test.ts && npm run lint && npm run verify && env -u BACKEND_REVIEW_DB_URL -u EVAL_PERF_INDEX_DB_URL npm test && env -u AUTH_SECRET npm run build"
+    }
+  ]
+}
