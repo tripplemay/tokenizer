@@ -129,15 +129,24 @@ describe("getRequestSession deduplication", () => {
 
   it("redirects unauthenticated callers to /login and non-admins on requireAdmin to /", async () => {
     mocks.auth.mockResolvedValue(null);
-    await expect(requireSession()).rejects.toThrow("REDIRECT:/login");
-    expect(mocks.auth).toHaveBeenCalledTimes(1);
+    await expect(requireSession("/models/claude?from=1")).rejects.toThrow(
+      "REDIRECT:/login?callbackUrl=%2Fmodels%2Fclaude%3Ffrom%3D1"
+    );
+
+    mocks.cacheStore.clear();
+    await expect(requireSession("https://evil.example")).rejects.toThrow("REDIRECT:/login");
+
+    mocks.cacheStore.clear();
+    await expect(requireAdmin("/admin/pricing")).rejects.toThrow(
+      "REDIRECT:/login?callbackUrl=%2Fadmin%2Fpricing"
+    );
 
     mocks.cacheStore.clear();
     mocks.auth.mockResolvedValue({
       expires: "2027-01-05T06:19:48.734Z",
       user: { id: "user_2", email: "u@b.com", name: null, image: null, role: "user" }
     });
-    await expect(requireAdmin()).rejects.toThrow("REDIRECT:/");
-    expect(mocks.auth).toHaveBeenCalledTimes(2);
+    await expect(requireAdmin("/admin/pricing")).rejects.toThrow("REDIRECT:/");
+    expect(mocks.auth).toHaveBeenCalledTimes(4);
   });
 });

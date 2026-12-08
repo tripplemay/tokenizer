@@ -4,6 +4,7 @@ import { getTranslations } from "next-intl/server";
 import { MdArrowBack, MdFactCheck, MdHistory, MdSettingsSuggest, MdSpaceDashboard, MdTimeline } from "react-icons/md";
 import { prisma } from "@/server/db";
 import { requireSession } from "@/server/auth-session";
+import { buildReturnPath } from "@/shared/url";
 import { getBatchCost, quantizedNowMs, type BatchCost } from "@/server/harness-cost";
 import { ownedHarnessProjectDetailQuery } from "@/server/harness-detail";
 import { signingKeyReady } from "@/server/harness-sign";
@@ -29,7 +30,8 @@ export default async function HarnessProjectDetailPage({
   params: Promise<{ id: string }>;
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
-  const [{ id }, query, session] = await Promise.all([params, searchParams, requireSession()]);
+  const [{ id }, query] = await Promise.all([params, searchParams]);
+  const session = await requireSession(buildReturnPath(`/harness/${encodeURIComponent(id)}`, query));
   const userId = session.user.id;
   const [project, t, timezone] = await Promise.all([
     prisma.harnessProject.findFirst(ownedHarnessProjectDetailQuery(id, userId)),

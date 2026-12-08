@@ -34,7 +34,7 @@ function priceCell(row: PricingQueueRow) {
 }
 
 export default async function PricingAdminPage() {
-  await requireAdmin();
+  await requireAdmin("/admin/pricing");
   const { rows, counts } = await getPricingQueue();
   const autoEnabled = isAutoPricingEnabled();
   const actionable = (counts["pending_review"] ?? 0) + (counts["detected"] ?? 0) + (counts["failed"] ?? 0);

@@ -5,6 +5,7 @@ import Card from "@/components/card";
 import Widget from "@/components/widget/Widget";
 import { getDailyForDevice, getDeviceDetail } from "@/server/summaries";
 import { requireSession } from "@/server/auth-session";
+import { buildReturnPath } from "@/shared/url";
 import { getUserTimezone } from "@/server/timezone";
 import { getDashboardVersion } from "@/server/fresh-cache";
 import type { RangeOption } from "@/server/summaries";
@@ -81,7 +82,7 @@ export default async function DeviceDetailPage({ params, searchParams }: { param
   const { id } = await params;
   const sp = await searchParams;
   const range = parseRange(sp.range);
-  const session = await requireSession();
+  const session = await requireSession(buildReturnPath(`/devices/${encodeURIComponent(id)}`, sp));
   const tenantId = session.user.id;
   const dashboardVersion = getDashboardVersion(tenantId);
   const tz = await getUserTimezone(tenantId);

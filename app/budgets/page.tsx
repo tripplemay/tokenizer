@@ -11,7 +11,7 @@ import { BudgetManager } from "./budget-manager";
 export const dynamic = "force-dynamic";
 
 export default async function BudgetsPage() {
-  const session = await requireSession();
+  const session = await requireSession("/budgets");
   const userId = session.user.id;
 
   const [t, budgets, projects, observedModels, prices, tz] = await Promise.all([

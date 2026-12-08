@@ -2323,6 +2323,14 @@ export function getHomepageDailyBundle(tenantId: string, range: RangeOption = "a
   return getHomepageDailyBundleDeduped(tenantId, range, timezone);
 }
 
+export async function hasAnyUsageEvent(tenantId: string): Promise<boolean> {
+  const row = await prisma.usageEvent.findFirst({
+    where: { userId: tenantId },
+    select: { id: true }
+  });
+  return row != null;
+}
+
 const getHomepageOverviewBundleDeduped = cache((tenantId: string, range: RangeOption) =>
   getHomepageOverviewBundleCached(tenantId, range)
 );

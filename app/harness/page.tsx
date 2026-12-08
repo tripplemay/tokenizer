@@ -31,7 +31,7 @@ const MAX_HARNESS_GATES = 100;
  * 机器要等 device agent 取走、验签、写回本机才真正跨闸门。
  */
 export default async function HarnessPage() {
-  const session = await requireSession();
+  const session = await requireSession("/harness");
   const t = await getTranslations("harness");
   const evidenceT = await getTranslations("harness.evidence");
   const evidenceDashboardLabel = t("dashboardLink");

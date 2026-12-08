@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 
 const REPORTED_TZ_STORAGE_KEY = "tokenizer.tz.reported";
 
@@ -23,7 +24,10 @@ function writeReportedTimezone(tz: string): void {
 // Reports the browser's IANA timezone to the server only when it differs from
 // the persisted DB value and hasn't already been reported in this tab session.
 export function TimezoneReporter({ initialTimezone = null }: { initialTimezone?: string | null }) {
+  const router = useRouter();
+
   useEffect(() => {
+    let cancelled = false;
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
     if (!tz) return;
     if (initialTimezone === tz) {
@@ -39,9 +43,16 @@ export function TimezoneReporter({ initialTimezone = null }: { initialTimezone?:
       credentials: "same-origin",
     })
       .then((res) => {
-        if (res.ok) writeReportedTimezone(tz);
+        if (res.ok) {
+          writeReportedTimezone(tz);
+          if (!cancelled) router.refresh();
+        }
       })
       .catch(() => {});
-  }, [initialTimezone]);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [initialTimezone, router]);
   return null;
 }

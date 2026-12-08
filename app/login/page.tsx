@@ -2,11 +2,21 @@ import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { signIn } from "@/auth";
 import { getRequestSession } from "@/server/auth-session";
-import { safeCallbackPath } from "@/shared/url";
+import { buildLoginRedirectUrl, safeCallbackPath } from "@/shared/url";
 import { LoginShell } from "../_components/login-shell";
 import { LoginSubmitButton } from "../_components/login-submit-button";
 
 export const dynamic = "force-dynamic";
+
+function isNextRedirectError(error: unknown): boolean {
+  return (
+    typeof error === "object" &&
+    error !== null &&
+    "digest" in error &&
+    typeof (error as { digest?: unknown }).digest === "string" &&
+    (error as { digest: string }).digest.startsWith("NEXT_REDIRECT")
+  );
+}
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string; callbackUrl?: string }> }) {
   const params = await searchParams;
@@ -22,7 +32,14 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     "use server";
     const email = formData.get("email");
     if (typeof email !== "string" || !email) return;
-    await signIn("resend", { email, redirectTo: "/" });
+    const rawCallback = formData.get("callbackUrl");
+    const redirectTo = safeCallbackPath(typeof rawCallback === "string" ? rawCallback : undefined);
+    try {
+      await signIn("resend", { email, redirectTo });
+    } catch (error) {
+      if (isNextRedirectError(error)) throw error;
+      redirect(buildLoginRedirectUrl(redirectTo, "Configuration"));
+    }
   }
 
   return (
@@ -32,7 +49,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">{t("login.description")}</p>
 
         {params.error ? (
-          <div className="mt-4 rounded-xl border border-red-200 bg-red-50/80 px-3 py-2 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
+          <div role="alert" className="mt-4 rounded-xl border border-red-200 bg-red-50/80 px-3 py-2 text-xs text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300">
             {params.error === "Configuration"
               ? t("login.error.configuration")
               : t("login.error.generic", { code: params.error })}
@@ -40,6 +57,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
         ) : null}
 
         <form action={loginAction} className="mt-6 space-y-4">
+          <input type="hidden" name="callbackUrl" value={callbackPath} />
           <div>
             <label htmlFor="email" className="block text-xs font-medium text-gray-500 dark:text-gray-400">
               {t("login.field.email")}

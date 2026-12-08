@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { safeCallbackPath, safeHttpUrl } from "@/shared/url";
+import { buildLoginRedirectUrl, buildReturnPath, safeCallbackPath, safeHttpUrl } from "@/shared/url";
 
 describe("safeHttpUrl", () => {
   it("passes through http and https urls", () => {
@@ -66,5 +66,28 @@ describe("dashboardUrl rendering guard", () => {
     expect(guardForDashboard("javascript:alert(1)")).toBeNull();
     expect(guardForDashboard("data:text/html,x")).toBeNull();
     expect(guardForDashboard("https://claude.ai/code/artifact/abc")).toBe("https://claude.ai/code/artifact/abc");
+  });
+});
+
+describe("buildReturnPath & buildLoginRedirectUrl", () => {
+  it("builds validated return path with query params", () => {
+    expect(buildReturnPath("/models/claude-4", { from: "2026-06-01T00:00", to: "2026-06-07T00:00", empty: undefined })).toBe(
+      "/models/claude-4?from=2026-06-01T00%3A00&to=2026-06-07T00%3A00"
+    );
+    expect(buildReturnPath("/devices", { tag: ["a", "b"] })).toBe("/devices?tag=a&tag=b");
+    expect(buildReturnPath("//evil.example")).toBe("/");
+  });
+
+  it("encodes safe callbackUrl and error into login redirect", () => {
+    expect(buildLoginRedirectUrl()).toBe("/login");
+    expect(buildLoginRedirectUrl("/")).toBe("/login");
+    expect(buildLoginRedirectUrl("https://evil.example")).toBe("/login");
+    expect(buildLoginRedirectUrl("/harness/abc?view=history")).toBe(
+      "/login?callbackUrl=%2Fharness%2Fabc%3Fview%3Dhistory"
+    );
+    expect(buildLoginRedirectUrl("/models/gpt-5", "Configuration")).toBe(
+      "/login?error=Configuration&callbackUrl=%2Fmodels%2Fgpt-5"
+    );
+    expect(buildLoginRedirectUrl(null, "Configuration")).toBe("/login?error=Configuration");
   });
 });

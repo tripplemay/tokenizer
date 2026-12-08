@@ -9,6 +9,7 @@ import { FallbackPill } from "../_components/fallback-pill";
 import { PageBanner } from "../_components/page-banner";
 import { formatDateTimeSeconds } from "@/shared/format";
 import { requireSession } from "@/server/auth-session";
+import { buildReturnPath } from "@/shared/url";
 import { getUserTimezone } from "@/server/timezone";
 import {
   EVENTS_PAGE_SIZE,
@@ -31,7 +32,7 @@ export default async function EventsPage({
   const params = await searchParams;
   const cursorParam = typeof params.cursor === "string" ? params.cursor : undefined;
   const cursor = decodeEventsCursor(cursorParam);
-  const session = await requireSession();
+  const session = await requireSession(buildReturnPath("/events", params));
   const tenantId = session.user.id;
   const tz = await getUserTimezone(tenantId);
   const [t, page] = await Promise.all([

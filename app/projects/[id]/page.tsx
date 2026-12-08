@@ -5,6 +5,7 @@ import { prisma } from "@/server/db";
 import { getProjectDetail } from "@/server/summaries";
 import { getBatchCost, MAX_LINKED_HARNESS_PROJECTS, quantizedNowMs, type BatchCost } from "@/server/harness-cost";
 import { requireSession } from "@/server/auth-session";
+import { buildReturnPath } from "@/shared/url";
 import { getUserTimezone } from "@/server/timezone";
 import Card from "@/components/card";
 import Widget from "@/components/widget/Widget";
@@ -18,7 +19,7 @@ export const dynamic = "force-dynamic";
 
 export default async function ProjectPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const session = await requireSession();
+  const session = await requireSession(buildReturnPath(`/projects/${encodeURIComponent(id)}`));
   const tenantId = session.user.id;
   const tz = await getUserTimezone(tenantId);
   // Scope project lookup to the current tenant first so a 404 or leaked URL

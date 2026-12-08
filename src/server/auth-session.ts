@@ -1,6 +1,7 @@
 import { cache } from "react";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
+import { buildLoginRedirectUrl } from "@/shared/url";
 import { DEFAULT_TENANT_ID } from "./auth";
 
 // Request-scoped deduplication so RootLayout, page, and nested Server
@@ -23,10 +24,10 @@ export async function getCurrentTenantId(): Promise<string> {
   return session?.user?.id ?? DEFAULT_TENANT_ID;
 }
 
-export async function requireSession() {
+export async function requireSession(callbackPath?: string) {
   const session = await getRequestSession();
   if (!session?.user?.id) {
-    redirect("/login");
+    redirect(buildLoginRedirectUrl(callbackPath));
   }
   return session;
 }
@@ -35,10 +36,10 @@ export async function requireSession() {
 // non-admins are bounced to the dashboard rather than shown a 403 (the admin
 // surface simply doesn't exist for them). role lives on session.user.role and
 // defaults to "user" (see src/auth.ts session callback).
-export async function requireAdmin() {
+export async function requireAdmin(callbackPath?: string) {
   const session = await getRequestSession();
   if (!session?.user?.id) {
-    redirect("/login");
+    redirect(buildLoginRedirectUrl(callbackPath));
   }
   if (session.user.role !== "admin") {
     redirect("/");

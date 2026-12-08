@@ -11,9 +11,11 @@ import type { BudgetLevel } from "@/shared/budget";
 import { MdInput, MdOutput, MdCached, MdSpeed, MdSave, MdDevices, MdInsights, MdArrowUpward, MdArrowDownward, MdRemove, MdBolt, MdPaid } from "react-icons/md";
 import {
   getHomepageDailyBundle,
-  getHomepageOverviewBundle
+  getHomepageOverviewBundle,
+  hasAnyUsageEvent
 } from "@/server/summaries";
 import type { ProjectFilter, RangeOption } from "@/server/summaries";
+import { buildReturnPath } from "@/shared/url";
 import {
   formatDateTimeSeconds,
   formatFullNumber,
@@ -79,7 +81,7 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const range = parseRange(params.range);
   const gitFilter = parseGitFilter(params.gitOnly);
 
-  const session = await requireSession();
+  const session = await requireSession(buildReturnPath("/", params));
   const tenantId = session.user.id;
   const dashboardVersion = getDashboardVersion(tenantId);
   const tzPromise = getUserTimezone(tenantId);
@@ -96,10 +98,25 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const { summary } = overview;
 
   // Fresh tenants land on a guided onboarding card instead of a wall of
-  // zeros. Threshold is "no events", not "no devices" — a device that just
-  // enrolled but hasn't synced yet still gets the onboarding view so the
-  // user has feedback while they wait for the first sync.
+  // zeros. When a narrow range (7d/30d) happens to have zero events for an
+  // established tenant, keep the banner + RangeSelector so they aren't
+  // misclassified as brand-new or trapped without a way back to All.
   if (summary.eventCount === 0) {
+    const isFreshAccount = range === "all" || !(await hasAnyUsageEvent(tenantId));
+    if (isFreshAccount) {
+      return (
+        <div className="space-y-6">
+          <AutoRefresh
+            intervalMs={AUTO_REFRESH_INTERVAL_MS}
+            versionUrl="/api/dashboard/version"
+            initialVersion={dashboardVersion}
+            versionPollMs={15_000}
+          />
+          <OnboardingCard />
+        </div>
+      );
+    }
+    const allRangeHref = gitFilter === "gitOnly" ? "/?range=all&gitOnly=1" : "/?range=all";
     return (
       <div className="space-y-6">
         <AutoRefresh
@@ -108,7 +125,35 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
           initialVersion={dashboardVersion}
           versionPollMs={15_000}
         />
-        <OnboardingCard />
+        <PageBanner
+          title={t("home.title")}
+          note={<p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{t("timezone.note", { tz })}</p>}
+          rightSlot={
+            <RangeSelector
+              current={range}
+              searchParams={params}
+              labels={{
+                sevenDay: t("home.range.sevenDay"),
+                thirtyDay: t("home.range.thirtyDay"),
+                all: t("home.range.all")
+              }}
+            />
+          }
+        />
+        <Card extra="p-8 text-center">
+          <h2 className="text-lg font-bold text-navy-700 dark:text-white">{t("home.emptyRange.title")}</h2>
+          <p className="mx-auto mt-2 max-w-md text-sm text-gray-600 dark:text-gray-400">
+            {t("home.emptyRange.description")}
+          </p>
+          <div className="mt-5">
+            <Link
+              href={allRangeHref}
+              className="inline-flex items-center rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white transition hover:bg-brand-600"
+            >
+              {t("home.emptyRange.showAll")}
+            </Link>
+          </div>
+        </Card>
       </div>
     );
   }

@@ -56,3 +56,44 @@ export function safeCallbackPath(path: string | null | undefined): string {
   // returning a value that has not completed the decode checks above.
   return "/";
 }
+
+/**
+ * Reconstruct an internal return path (pathname + query string) from Next.js
+ * `searchParams` and validate it via `safeCallbackPath`.
+ */
+export function buildReturnPath(
+  pathname: string,
+  searchParams?: Record<string, string | string[] | undefined>,
+): string {
+  const qs = new URLSearchParams();
+  if (searchParams) {
+    for (const [key, value] of Object.entries(searchParams)) {
+      if (Array.isArray(value)) {
+        for (const item of value) {
+          qs.append(key, item);
+        }
+      } else if (typeof value === "string") {
+        qs.append(key, value);
+      }
+    }
+  }
+  const query = qs.toString();
+  const candidate = query ? `${pathname}?${query}` : pathname;
+  return safeCallbackPath(candidate);
+}
+
+/**
+ * Build a `/login` redirect target carrying validated `callbackUrl` (omitted
+ * when `"/"`) and optional `error` query parameter.
+ */
+export function buildLoginRedirectUrl(
+  callbackPath?: string | null,
+  error?: string | null,
+): string {
+  const safe = safeCallbackPath(callbackPath);
+  const qs = new URLSearchParams();
+  if (error) qs.set("error", error);
+  if (safe !== "/") qs.set("callbackUrl", safe);
+  const query = qs.toString();
+  return query ? `/login?${query}` : "/login";
+}

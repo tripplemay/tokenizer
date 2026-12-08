@@ -5,6 +5,7 @@ import Card from "@/components/card";
 import Widget from "@/components/widget/Widget";
 import { getDailyForModel, getModelDetail } from "@/server/summaries";
 import { requireSession } from "@/server/auth-session";
+import { buildReturnPath } from "@/shared/url";
 import { getUserTimezone } from "@/server/timezone";
 import { utcToWallClock, wallClockToUtc } from "@/server/time-buckets";
 import { formatDateTimeSeconds, formatFullNumber, formatPercent, formatTokens, formatUsd } from "@/shared/format";
@@ -42,7 +43,7 @@ export default async function ModelDetailPage({
   const { model: rawModel } = await params;
   const model = decodeURIComponent(rawModel);
   const sp = await searchParams;
-  const session = await requireSession();
+  const session = await requireSession(buildReturnPath(`/models/${encodeURIComponent(model)}`, sp));
   const tenantId = session.user.id;
   const isAdmin = session.user.role === "admin";
   const tz = await getUserTimezone(tenantId);
