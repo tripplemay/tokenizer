@@ -2,7 +2,7 @@
   "status": "building",
   "user_goal": "实现签名 mode intent 投递可靠性（BL-MODE-INTENT-DELIVERY，对齐框架 v1.10.1 console-mode.md §3.5）：head_mismatch 快进重求值与有界可重试竞态 + 本机 state.json 跨轮持久留痕与 --intents 查询 + 服务端 failed 终态复用闸门邮件通道恰一次 fail-open 通知。",
   "total_features": 5,
-  "completed_features": 0,
+  "completed_features": 2,
   "fix_rounds": 0,
   "current_sprint": "BL-MODE-INTENT-DELIVERY",
   "dashboard_url": null,

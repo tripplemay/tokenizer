@@ -5,6 +5,7 @@ import { spawnSync } from "node:child_process";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { runHarnessCommand, type HarnessCommandDeps } from "@/cli/harness-command";
 import type { HarnessSyncResult } from "@/cli/harness";
+import type { ModeIntentFailureTraceEntry } from "@/cli/harness-mode-intent-trace";
 import type { HarnessSyncSnapshot } from "@/shared/harness-health";
 
 const config = {
@@ -50,6 +51,21 @@ function result(): HarnessSyncResult {
   };
 }
 
+function intentTrace(): ModeIntentFailureTraceEntry[] {
+  return [
+    {
+      intentId: "intent-trace-1",
+      projectId: "project-1",
+      project: "tokenizer",
+      repoKey: "github.com/acme/tokenizer",
+      code: "head_mismatch",
+      timestamp: "2026-08-10T10:00:00.000Z",
+      attempts: 2,
+      terminal: false
+    }
+  ];
+}
+
 function deps(overrides: Partial<HarnessCommandDeps> = {}) {
   const base = {
     readConfig: vi.fn(() => config),
@@ -57,6 +73,7 @@ function deps(overrides: Partial<HarnessCommandDeps> = {}) {
     formatHarnessModeLine: vi.fn(() => "mode"),
     runHarnessSync: vi.fn(async () => result()),
     readHarnessSyncSnapshot: vi.fn(() => snapshot()),
+    readHarnessModeIntentTrace: vi.fn(() => intentTrace()),
     write: vi.fn(),
   };
   return { ...base, ...overrides } as typeof base;
@@ -119,5 +136,20 @@ describe("harness CLI output contracts", () => {
       "Reported: 1  Failed: 1  Relayed: 0  Mode intents: 0",
       "  issue report project=tokenizer code=http_400 retryable=false"
     ]));
+  });
+
+  it("--intents and --intents --json read local trace without config or network sync", async () => {
+    const d = deps({ readConfig: vi.fn(() => { throw new Error("must not read config"); }) });
+    await runHarnessCommand({ intents: true }, d);
+    expect(d.readHarnessModeIntentTrace).toHaveBeenCalledOnce();
+    expect(d.readConfig).not.toHaveBeenCalled();
+    expect(d.runHarnessSync).not.toHaveBeenCalled();
+    expect(d.write.mock.calls[0][0]).toContain("intent-trace-1");
+    expect(d.write.mock.calls[0][0]).toContain("code=head_mismatch");
+    expect(d.write.mock.calls[0][0]).toContain("status=retrying");
+
+    const jsonDeps = deps({ readConfig: vi.fn(() => { throw new Error("must not read config"); }) });
+    await runHarnessCommand({ intents: true, json: true }, jsonDeps);
+    expect(JSON.parse(jsonDeps.write.mock.calls[0][0])).toEqual(intentTrace());
   });
 });

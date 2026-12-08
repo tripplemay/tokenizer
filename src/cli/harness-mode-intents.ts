@@ -49,6 +49,13 @@ export type StagedModeIntentResult =
       stagedAt: string;
     }
   | {
+      status: "retry";
+      projectId: string;
+      intentId: string;
+      retryAt: string;
+      failureCode: string;
+    }
+  | {
       status: "failed";
       projectId: string;
       intentId: string;
@@ -247,6 +254,40 @@ function failure(item: RelayedModeIntent, now: Date, failureCode: string): Stage
   };
 }
 
+function retryableFailure(item: RelayedModeIntent, now: Date, failureCode: string): StagedModeIntentResult {
+  return {
+    status: "retry",
+    projectId: item.projectId,
+    intentId: typeof item.intent.intent_id === "string" ? item.intent.intent_id.slice(0, 128) : "invalid",
+    retryAt: now.toISOString(),
+    failureCode: failureCode.slice(0, 64)
+  };
+}
+
+function isConsumedInLedger(project: UnknownRecord, intentId: string): boolean {
+  const ledger = project.consumed_mode_intents;
+  if (!Array.isArray(ledger)) return false;
+  return ledger.some((entry) => record(entry)?.intent_id === intentId);
+}
+
+function canFastForwardStage(
+  repoPath: string,
+  expectedHeadSha: string,
+  currentHeadSha: string,
+  git: GitRunner
+): boolean {
+  try {
+    git(["merge-base", "--is-ancestor", expectedHeadSha, currentHeadSha], repoPath);
+    const harnessDiff = git(
+      ["diff", "--name-only", `${expectedHeadSha}..${currentHeadSha}`, "--", "harness.json"],
+      repoPath
+    );
+    return harnessDiff === "";
+  } catch {
+    return false;
+  }
+}
+
 function parseHarnessDocument(raw: string): { document: UnknownRecord; project: UnknownRecord } | null {
   try {
     const document = record(JSON.parse(raw));
@@ -343,9 +384,9 @@ export function stageHarnessModeIntent(
       try {
         dirty = git(["status", "--porcelain", "--", "harness.json"], repo.path);
       } catch {
-        return failure(item, now, "git_status_failed");
+        return retryableFailure(item, now, "git_status_failed");
       }
-      if (dirty !== "") return failure(item, now, "harness_dirty");
+      if (dirty !== "") return retryableFailure(item, now, "harness_dirty");
 
       let original: string;
       try {
@@ -355,6 +396,13 @@ export function stageHarnessModeIntent(
       }
       const parsed = parseHarnessDocument(original);
       if (!parsed) return failure(item, now, "harness_invalid");
+
+      if (
+        isConsumedInLedger(parsed.project, validation.value.intent_id) ||
+        consumedModeIntentId(repo.path) === validation.value.intent_id
+      ) {
+        return failure(item, now, "intent_already_consumed");
+      }
 
       const retry = exactStoredIntent(parsed.project, item.intent);
       if (retry) {
@@ -378,9 +426,15 @@ export function stageHarnessModeIntent(
       try {
         head = checkedFullSha(git(["rev-parse", "HEAD"], repo.path));
       } catch {
-        return failure(item, now, "head_unavailable");
+        return retryableFailure(item, now, "head_unavailable");
       }
-      if (!head || head !== validation.value.expected_head_sha) return failure(item, now, "head_mismatch");
+      if (!head) return retryableFailure(item, now, "head_unavailable");
+      if (
+        head !== validation.value.expected_head_sha &&
+        !canFastForwardStage(repo.path, validation.value.expected_head_sha, head, git)
+      ) {
+        return retryableFailure(item, now, "head_mismatch");
+      }
 
       const stagedAt = now.toISOString();
       parsed.project.mode_defaults = { intent: item.intent, staged_at: stagedAt };
@@ -449,7 +503,7 @@ export function stageHarnessModeIntent(
       return failure(item, now, restored ? "staged_commit_unverified" : "rollback_failed");
     });
   } catch {
-    return failure(item, now, "stage_lock_failed");
+    return retryableFailure(item, now, "stage_lock_failed");
   }
 }
 

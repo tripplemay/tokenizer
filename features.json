@@ -7,7 +7,7 @@
       "title": "head_mismatch 临界区快进重求值、瞬态 retry 变体与 consumed_mode_intents 台账防重放",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "src/cli/harness-mode-intents.ts 在 withFileLock 内优先校验 consumed_mode_intents 台账与 progress.mode_intent（命中返回终态 failed/intent_already_consumed）；当 HEAD != expected_head_sha 时检测线性快进且 harness.json 未变更则同轮直接暂存提交，否则对分叉/冲突/harness_dirty/head_unavailable/git_status_failed/stage_lock_failed 返回非终态 status='retry'；intent 自身失效与写盘失败仍为终态 failed；tests/cli/harness-mode-intents.test.ts 全过且 npm run verify 0 错误。"
     },
     {
@@ -15,7 +15,7 @@
       "title": "5 轮 / 15 分钟有界重试宽限、state.json 跨轮持久留痕与 tokenizer harness --intents",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "新增 src/cli/harness-mode-intent-trace.ts 并接入 config.ts/harness.ts/harness-command.ts/index.ts；实现 5 轮或 15 分钟双封顶重试宽限，宽限内 emit retryable=true 且不发 failed ACK，超限升级终态 failed ACK（网络失败保留已耗尽计数不重置）；被拒/重试 intent 持久化写入 state.modeIntentDelivery.failures（上限 50 条，脱敏无路径/密钥/签名，不影响 state.harness 7 键快照且清洁轮不擦除）；支持 tokenizer harness --intents [--json] 零网络只读输出；tests/cli/harness.test.ts 与 harness-command.test.ts 全绿。"
     },
     {

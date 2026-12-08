@@ -232,14 +232,60 @@ describe("signed mode intent staging", () => {
     });
   });
 
-  it("rejects a full HEAD drift immediately before first staging", () => {
+  it("fast-forward stages on unrelated HEAD advancement when harness.json is unchanged", () => {
     const item = relayItem();
     write("unrelated.txt", "later\n");
     git(["add", "unrelated.txt"]);
     git(["commit", "-qm", "later"]);
     expect(stageHarnessModeIntent({ path: repo, repoKey: REPO_KEY }, item, NOW)).toMatchObject({
-      status: "failed",
+      status: "staged",
+      intentId: "intent-1",
+      idempotent: false
+    });
+    expect(git(["show", "--format=", "--name-only", "HEAD"])).toBe("harness.json");
+  });
+
+  it("marks diverged HEAD drift as retryable head_mismatch without modifying harness.json", () => {
+    const item = relayItem();
+    const before = readFileSync(join(repo, "harness.json"), "utf8");
+    git(["checkout", "--orphan", "diverged"]);
+    git(["commit", "-qm", "diverged branch"]);
+    expect(stageHarnessModeIntent({ path: repo, repoKey: REPO_KEY }, item, NOW)).toMatchObject({
+      status: "retry",
       failureCode: "head_mismatch"
+    });
+    expect(readFileSync(join(repo, "harness.json"), "utf8")).toBe(before);
+  });
+
+  it("marks HEAD drift as retryable head_mismatch when harness.json changed after issuance", () => {
+    const item = relayItem();
+    const harness = JSON.parse(readFileSync(join(repo, "harness.json"), "utf8"));
+    harness.project.other = "updated";
+    const modifiedHarness = `${JSON.stringify(harness, null, 2)}\n`;
+    write("harness.json", modifiedHarness);
+    git(["add", "harness.json"]);
+    git(["commit", "-qm", "update harness.json"]);
+
+    expect(stageHarnessModeIntent({ path: repo, repoKey: REPO_KEY }, item, NOW)).toMatchObject({
+      status: "retry",
+      failureCode: "head_mismatch"
+    });
+    expect(readFileSync(join(repo, "harness.json"), "utf8")).toBe(modifiedHarness);
+  });
+
+  it("rejects already-consumed intents in consumed_mode_intents ledger as terminal failure", () => {
+    const harness = JSON.parse(readFileSync(join(repo, "harness.json"), "utf8"));
+    harness.project.consumed_mode_intents = [
+      { intent_id: "intent-1", applied_batch: "BL-PREV", consumed_at: "2026-07-27T11:30:00Z" }
+    ];
+    write("harness.json", `${JSON.stringify(harness, null, 2)}\n`);
+    git(["add", "harness.json"]);
+    git(["commit", "-qm", "record consumed ledger"]);
+
+    const item = relayItem();
+    expect(stageHarnessModeIntent({ path: repo, repoKey: REPO_KEY }, item, NOW)).toMatchObject({
+      status: "failed",
+      failureCode: "intent_already_consumed"
     });
   });
 
@@ -260,10 +306,10 @@ describe("signed mode intent staging", () => {
     });
   });
 
-  it("requires harness.json to be clean", () => {
+  it("marks dirty harness.json as retryable instead of terminal failed", () => {
     write("harness.json", `${readFileSync(join(repo, "harness.json"), "utf8")}\n`);
     expect(stageHarnessModeIntent({ path: repo, repoKey: REPO_KEY }, relayItem(), NOW)).toMatchObject({
-      status: "failed",
+      status: "retry",
       failureCode: "harness_dirty"
     });
   });

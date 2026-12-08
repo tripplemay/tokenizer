@@ -47,6 +47,7 @@ program.command("harness")
   .option("--list", "Only list discovered harness projects")
   .option("--modes", "Show local mode snapshots for discovered harness projects")
   .option("--status", "Read the latest local harness health snapshot without syncing")
+  .option("--intents", "Show local rejected or retrying mode intent history without syncing")
   .option("--json", "Run one sync and print only its health snapshot as JSON")
   .action((options) => runHarnessCommand(options));
 

@@ -25,11 +25,14 @@ vi.mock("@/cli/config", async (importOriginal) => {
 
 import {
   applyHarnessDecisions,
+  applyHarnessModeIntents,
   buildReport,
   discoverHarnessRepos,
+  readHarnessModeIntentTrace,
   reportHarnessState,
   runHarnessSync
 } from "@/cli/harness";
+import { parseHarnessSyncSnapshot } from "@/shared/harness-health";
 import { canonicalJson } from "@/server/harness-sign";
 import { formatHarnessLogLines } from "@/cli/agent";
 import { sign as edSign, createPrivateKey, generateKeyPairSync } from "node:crypto";
@@ -639,5 +642,237 @@ describe("structured Harness sync health", () => {
     mockRoutes({ reportOk: true, decisions: [] });
     const recovered = await runHarnessSync(config());
     expect(formatHarnessLogLines(recovered)).toContain("harness issues recovered");
+  });
+});
+
+describe("mode intent delivery retry grace and durable local trace", () => {
+  it("keeps retrying diverged head_mismatch across rounds without failed ACK and recovers cleanly when fast-forwarded", async () => {
+    const baseHead = execFileSync("git", ["rev-parse", "HEAD"], { cwd: repo, encoding: "utf8" }).trim();
+    const baseBranch = execFileSync("git", ["branch", "--show-current"], { cwd: repo, encoding: "utf8" }).trim();
+    const mode = signedModeIntent(baseHead);
+    // Move HEAD onto a diverged orphan branch so ticks 1..2 hit retryable head_mismatch
+    git(["checkout", "--orphan", "temp-diverged"]);
+    git(["commit", "-qm", "diverged"]);
+
+    const postedAcks: Array<{ status: string; failureCode?: string }> = [];
+    fetchMock.mockImplementation(async (url: unknown, init?: { method?: string; body?: string }) => {
+      const path = String(url);
+      if (path.includes("/api/harness/report")) {
+        return { ok: true, json: async () => ({ harnessProjectId: "project-1" }) };
+      }
+      if (path.includes("/api/harness/mode-intents/relay")) {
+        if (init?.method === "POST") {
+          postedAcks.push(JSON.parse(init.body ?? "{}"));
+          return { ok: true, status: 200 };
+        }
+        return { ok: true, text: async () => JSON.stringify({ intents: [mode] }) };
+      }
+      return { ok: true, json: async () => ({ decisions: [] }) };
+    });
+
+    const tick1 = await runHarnessSync(config());
+    expect(tick1.stagedIntents).toBe(0);
+    expect(postedAcks).toEqual([]);
+    expect(tick1.issues).toContainEqual({
+      operation: "mode_intent",
+      project: "myproject",
+      code: "head_mismatch",
+      retryable: true
+    });
+    expect(parseHarnessSyncSnapshot(stateMocks.state.harness)).toEqual(tick1.snapshot);
+    expect(readHarnessModeIntentTrace()).toEqual([
+      expect.objectContaining({
+        intentId: "intent-mode-1",
+        projectId: "project-1",
+        code: "head_mismatch",
+        attempts: 1,
+        terminal: false
+      })
+    ]);
+
+    const tick2 = await runHarnessSync(config());
+    expect(tick2.stagedIntents).toBe(0);
+    expect(postedAcks).toEqual([]);
+    expect(readHarnessModeIntentTrace()[0]).toMatchObject({ attempts: 2, terminal: false });
+
+    // Switch back to base commit branch with an unrelated fast-forward commit; tick 3 recovers & stages
+    git(["checkout", "-q", baseBranch || baseHead]);
+    writeFileSync(join(repo, "ff.txt"), "fast-forward\n");
+    git(["add", "ff.txt"]);
+    git(["commit", "-qm", "fast-forward unrelated"]);
+
+    const tick3 = await runHarnessSync(config());
+    expect(tick3.stagedIntents).toBe(1);
+    expect(postedAcks).toEqual([expect.objectContaining({ status: "staged", intentId: "intent-mode-1" })]);
+    expect(readHarnessModeIntentTrace()).toEqual([]);
+  });
+
+  it("escalates to terminal failed ACK after 5 retry attempts and preserves durable trace across clean rounds", async () => {
+    const baseHead = execFileSync("git", ["rev-parse", "HEAD"], { cwd: repo, encoding: "utf8" }).trim();
+    const mode = signedModeIntent(baseHead);
+    git(["checkout", "--orphan", "temp-diverged"]);
+    git(["commit", "-qm", "diverged"]);
+
+    const postedAcks: Array<{ status: string; failureCode?: string; failureDetail?: string }> = [];
+    let serveEmpty = false;
+    fetchMock.mockImplementation(async (url: unknown, init?: { method?: string; body?: string }) => {
+      const path = String(url);
+      if (path.includes("/api/harness/report")) {
+        return { ok: true, json: async () => ({ harnessProjectId: "project-1" }) };
+      }
+      if (path.includes("/api/harness/mode-intents/relay")) {
+        if (init?.method === "POST") {
+          postedAcks.push(JSON.parse(init.body ?? "{}"));
+          return { ok: true, status: 200 };
+        }
+        return { ok: true, text: async () => JSON.stringify({ intents: serveEmpty ? [] : [mode] }) };
+      }
+      return { ok: true, json: async () => ({ decisions: [] }) };
+    });
+
+    for (let attempt = 1; attempt <= 4; attempt += 1) {
+      const res = await applyHarnessModeIntents(config());
+      expect(res.issues[0]).toMatchObject({ code: "head_mismatch", retryable: true });
+      expect(postedAcks).toEqual([]);
+    }
+
+    const finalTick = await applyHarnessModeIntents(config());
+    expect(finalTick.issues[0]).toMatchObject({ code: "head_mismatch", retryable: false });
+    expect(postedAcks).toEqual([
+      expect.objectContaining({
+        projectId: "project-1",
+        intentId: "intent-mode-1",
+        status: "failed",
+        failureCode: "head_mismatch",
+        failureDetail: "retry grace exhausted after 5 attempts"
+      })
+    ]);
+
+    serveEmpty = true;
+    const cleanSync = await runHarnessSync(config());
+    expect(cleanSync.snapshot.issues).toEqual([]);
+    expect(parseHarnessSyncSnapshot(stateMocks.state.harness)).toEqual(cleanSync.snapshot);
+    expect(readHarnessModeIntentTrace()).toEqual([
+      expect.objectContaining({
+        intentId: "intent-mode-1",
+        code: "head_mismatch",
+        attempts: 5,
+        terminal: true
+      })
+    ]);
+  });
+
+  it("escalates to terminal failed ACK when 15-minute wall-clock grace expires even on second attempt", async () => {
+    vi.useFakeTimers();
+    try {
+      const t0 = new Date("2026-08-10T10:00:00.000Z");
+      vi.setSystemTime(t0);
+      const baseHead = execFileSync("git", ["rev-parse", "HEAD"], { cwd: repo, encoding: "utf8" }).trim();
+      const mode = signedModeIntent(baseHead);
+      git(["checkout", "--orphan", "temp-diverged"]);
+      git(["commit", "-qm", "diverged"]);
+
+      const postedAcks: Array<{ status: string; failureCode?: string; failureDetail?: string }> = [];
+      fetchMock.mockImplementation(async (url: unknown, init?: { method?: string; body?: string }) => {
+        if (String(url).includes("/api/harness/mode-intents/relay")) {
+          if (init?.method === "POST") {
+            postedAcks.push(JSON.parse(init.body ?? "{}"));
+            return { ok: true, status: 200 };
+          }
+          return { ok: true, text: async () => JSON.stringify({ intents: [mode] }) };
+        }
+        return { ok: true, json: async () => ({}) };
+      });
+
+      const first = await applyHarnessModeIntents(config());
+      expect(first.issues[0]).toMatchObject({ code: "head_mismatch", retryable: true });
+      expect(postedAcks).toEqual([]);
+
+      vi.setSystemTime(new Date(t0.getTime() + 15 * 60 * 1000));
+      const second = await applyHarnessModeIntents(config());
+      expect(second.issues[0]).toMatchObject({ code: "head_mismatch", retryable: false });
+      expect(postedAcks).toEqual([
+        expect.objectContaining({
+          status: "failed",
+          failureCode: "head_mismatch",
+          failureDetail: "retry grace exhausted after 2 attempts"
+        })
+      ]);
+      expect(readHarnessModeIntentTrace()[0]).toMatchObject({ attempts: 2, terminal: true });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("retains exhausted retry count when terminal failed ACK fails over network and retries immediately next tick", async () => {
+    vi.useFakeTimers();
+    try {
+      const t0 = new Date("2026-08-10T10:00:00.000Z");
+      vi.setSystemTime(t0);
+      const baseHead = execFileSync("git", ["rev-parse", "HEAD"], { cwd: repo, encoding: "utf8" }).trim();
+      const mode = signedModeIntent(baseHead);
+      git(["checkout", "--orphan", "temp-diverged"]);
+      git(["commit", "-qm", "diverged"]);
+
+      let ackAttempts = 0;
+      fetchMock.mockImplementation(async (url: unknown, init?: { method?: string }) => {
+        if (String(url).includes("/api/harness/mode-intents/relay")) {
+          if (init?.method === "POST") {
+            ackAttempts += 1;
+            return ackAttempts === 1 ? { ok: false, status: 503 } : { ok: true, status: 200 };
+          }
+          return { ok: true, text: async () => JSON.stringify({ intents: [mode] }) };
+        }
+        return { ok: true, json: async () => ({}) };
+      });
+
+      await applyHarnessModeIntents(config());
+      vi.setSystemTime(new Date(t0.getTime() + 16 * 60 * 1000));
+      const failedPost = await applyHarnessModeIntents(config());
+      expect(ackAttempts).toBe(1);
+      expect(failedPost.issues.some((issue) => issue.code === "http_503" && issue.retryable)).toBe(true);
+
+      const retriedPost = await applyHarnessModeIntents(config());
+      expect(ackAttempts).toBe(2);
+      expect(retriedPost.issues[0]).toMatchObject({ code: "head_mismatch", retryable: false });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("persists immediate non-retryable failure trace without leaking signatures or local paths", async () => {
+    const mode = signedModeIntent();
+    mode.intent.issued_by = "attacker@example.test";
+    const postedAcks: Array<{ status: string; failureCode?: string }> = [];
+    fetchMock.mockImplementation(async (url: unknown, init?: { method?: string; body?: string }) => {
+      if (String(url).includes("/api/harness/mode-intents/relay")) {
+        if (init?.method === "POST") {
+          postedAcks.push(JSON.parse(init.body ?? "{}"));
+          return { ok: true, status: 200 };
+        }
+        return { ok: true, text: async () => JSON.stringify({ intents: [mode] }) };
+      }
+      return { ok: true, json: async () => ({}) };
+    });
+
+    const res = await applyHarnessModeIntents(config());
+    expect(res.issues[0]).toMatchObject({ code: "invalid_signature", retryable: false });
+    expect(postedAcks).toEqual([expect.objectContaining({ status: "failed", failureCode: "invalid_signature" })]);
+
+    const trace = readHarnessModeIntentTrace();
+    expect(trace).toEqual([
+      expect.objectContaining({
+        intentId: "intent-mode-1",
+        projectId: "project-1",
+        project: "myproject",
+        code: "invalid_signature",
+        attempts: 1,
+        terminal: true
+      })
+    ]);
+    const serialized = JSON.stringify(trace);
+    expect(serialized).not.toContain(root);
+    expect(serialized).not.toContain(mode.intent.sig);
+    expect(serialized).not.toContain("device-token");
   });
 });

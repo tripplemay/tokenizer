@@ -32,6 +32,17 @@ import {
   stageHarnessModeIntent,
   type StagedModeIntentResult
 } from "./harness-mode-intents";
+import {
+  MODE_INTENT_MAX_RETRY_ATTEMPTS,
+  clearModeIntentRetry,
+  modeIntentRetryKey,
+  pruneStaleModeIntentRetries,
+  readModeIntentDeliveryState,
+  recordModeIntentRetry,
+  recordModeIntentTerminalFailure,
+  writeModeIntentDeliveryState,
+  type ModeIntentFailureTraceEntry
+} from "./harness-mode-intent-trace";
 
 /**
  * harness（Triad Workflow）编排状态的上报与闸门决策中继。
@@ -319,6 +330,7 @@ type ModeIntentAck =
       status: "failed";
       failedAt: string;
       failureCode: string;
+      failureDetail?: string;
     };
 
 async function postModeIntentAck(config: TokenizerConfig, deviceToken: string, ack: ModeIntentAck): Promise<void> {
@@ -409,7 +421,9 @@ export async function reportHarnessState(
   return { reported, failedReports, skippedReports, skippedAppliedAcks, issues };
 }
 
-function ackForStageResult(result: Exclude<StagedModeIntentResult, { status: "ack_pending" }>): ModeIntentAck {
+function ackForStageResult(
+  result: Exclude<StagedModeIntentResult, { status: "ack_pending" | "retry" }>
+): ModeIntentAck {
   return result.status === "staged"
     ? {
         projectId: result.projectId,
@@ -438,7 +452,14 @@ export async function applyHarnessModeIntents(
   });
   if (!response.ok) throw await requestError(response);
   const intents = parseModeIntentRelayResponse(await response.text());
-  if (intents.length === 0) return { stagedIntents: 0, skippedModeIntents: [], issues: [] };
+  const deliveryState = readModeIntentDeliveryState();
+  const nowBatch = new Date();
+  const activeKeys = new Set(intents.map((item) => modeIntentRetryKey(item.projectId, item.intent.intent_id)));
+  let deliveryChanged = pruneStaleModeIntentRetries(deliveryState, activeKeys, nowBatch);
+  if (intents.length === 0) {
+    if (deliveryChanged) writeModeIntentDeliveryState(deliveryState);
+    return { stagedIntents: 0, skippedModeIntents: [], issues: [] };
+  }
 
   const repos = discoverHarnessRepos(config);
   const byRepoKey = new Map<string, HarnessRepo>();
@@ -470,13 +491,76 @@ export async function applyHarnessModeIntents(
           failedAt: now.toISOString(),
           failureCode: "repo_not_found"
         };
-    if (result.status === "staged") stagedIntents += 1;
-    else if (result.status === "ack_pending") {
+    if (result.status === "staged") {
+      stagedIntents += 1;
+      if (clearModeIntentRetry(deliveryState, result.projectId, result.intentId, { removeNonTerminalFailure: true })) {
+        writeModeIntentDeliveryState(deliveryState);
+        deliveryChanged = false;
+      }
+    } else if (result.status === "ack_pending") {
       stagedIntents += 1;
       skippedModeIntents.push(`${result.intentId}: staged ACK deferred until exact retry`);
       appendIssue(issues, makeIssue("mode_intent", repo?.name ?? null, "ack_pending", true));
       continue;
+    } else if (result.status === "retry") {
+      const retryState = recordModeIntentRetry(deliveryState, {
+        projectId: result.projectId,
+        intentId: result.intentId,
+        project: repo?.name ?? null,
+        repoKey: item.repoKey,
+        code: result.failureCode,
+        now
+      });
+      writeModeIntentDeliveryState(deliveryState);
+      deliveryChanged = false;
+      if (!retryState.exhausted) {
+        skippedModeIntents.push(
+          `${result.intentId}: ${result.failureCode} (retry ${retryState.attempts}/${MODE_INTENT_MAX_RETRY_ATTEMPTS})`
+        );
+        appendIssue(
+          issues,
+          makeIssue("mode_intent", repo?.name ?? null, safeHarnessCode(result.failureCode) ?? "local_error", true)
+        );
+        continue;
+      }
+      const failedAck: ModeIntentAck = {
+        projectId: result.projectId,
+        intentId: result.intentId,
+        status: "failed",
+        failedAt: now.toISOString(),
+        failureCode: result.failureCode,
+        failureDetail: `retry grace exhausted after ${retryState.attempts} attempts`
+      };
+      skippedModeIntents.push(`${result.intentId}: ${result.failureCode}`);
+      appendIssue(
+        issues,
+        makeIssue("mode_intent", repo?.name ?? null, safeHarnessCode(result.failureCode) ?? "local_error", false)
+      );
+      let ackSent = false;
+      try {
+        await postModeIntentAck(config, credentials.deviceToken, failedAck);
+        ackSent = true;
+      } catch (error) {
+        skippedModeIntents.push(
+          `${result.intentId}: ACK 失败 ${error instanceof Error ? error.message : String(error)}`
+        );
+        appendIssue(issues, issueFromError("mode_intent", repo?.name ?? null, error));
+      }
+      if (ackSent && clearModeIntentRetry(deliveryState, result.projectId, result.intentId)) {
+        writeModeIntentDeliveryState(deliveryState);
+      }
+      continue;
     } else {
+      recordModeIntentTerminalFailure(deliveryState, {
+        projectId: result.projectId,
+        intentId: result.intentId,
+        project: repo?.name ?? null,
+        repoKey: item.repoKey,
+        code: result.failureCode,
+        timestamp: result.failedAt
+      });
+      writeModeIntentDeliveryState(deliveryState);
+      deliveryChanged = false;
       skippedModeIntents.push(`${result.intentId}: ${result.failureCode}`);
       appendIssue(
         issues,
@@ -484,14 +568,26 @@ export async function applyHarnessModeIntents(
       );
     }
 
-    await postModeIntentAck(config, credentials.deviceToken, ackForStageResult(result)).catch((error) => {
+    let ackSent = false;
+    try {
+      await postModeIntentAck(config, credentials.deviceToken, ackForStageResult(result));
+      ackSent = true;
+    } catch (error) {
       skippedModeIntents.push(
         `${result.intentId}: ACK 失败 ${error instanceof Error ? error.message : String(error)}`
       );
       appendIssue(issues, issueFromError("mode_intent", repo?.name ?? null, error));
-    });
+    }
+    if (ackSent && result.status === "failed" && clearModeIntentRetry(deliveryState, result.projectId, result.intentId)) {
+      writeModeIntentDeliveryState(deliveryState);
+    }
   }
+  if (deliveryChanged) writeModeIntentDeliveryState(deliveryState);
   return { stagedIntents, skippedModeIntents, issues };
+}
+
+export function readHarnessModeIntentTrace(): ModeIntentFailureTraceEntry[] {
+  return readModeIntentDeliveryState().failures;
 }
 
 type RelayedDecision = {

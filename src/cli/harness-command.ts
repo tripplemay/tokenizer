@@ -1,11 +1,16 @@
 import { readConfig, type TokenizerConfig } from "./config";
 import {
   discoverHarnessRepos,
+  readHarnessModeIntentTrace,
   readHarnessSyncSnapshot,
   runHarnessSync,
   type HarnessRepo,
   type HarnessSyncResult
 } from "./harness";
+import {
+  formatModeIntentTraceLine,
+  type ModeIntentFailureTraceEntry
+} from "./harness-mode-intent-trace";
 import { formatHarnessModeLine } from "./harness-modes-print";
 import type { HarnessSyncSnapshot } from "@/shared/harness-health";
 
@@ -13,6 +18,7 @@ export type HarnessCommandOptions = {
   list?: boolean;
   modes?: boolean;
   status?: boolean;
+  intents?: boolean;
   json?: boolean;
 };
 
@@ -22,6 +28,7 @@ export type HarnessCommandDeps = {
   formatHarnessModeLine: (repo: HarnessRepo) => string;
   runHarnessSync: (config: TokenizerConfig) => Promise<HarnessSyncResult>;
   readHarnessSyncSnapshot: () => HarnessSyncSnapshot | null;
+  readHarnessModeIntentTrace?: () => ModeIntentFailureTraceEntry[];
   write: (line: string) => void;
 };
 
@@ -31,6 +38,7 @@ const DEFAULT_DEPS: HarnessCommandDeps = {
   formatHarnessModeLine,
   runHarnessSync,
   readHarnessSyncSnapshot,
+  readHarnessModeIntentTrace,
   write: (line) => console.log(line)
 };
 
@@ -38,6 +46,19 @@ export async function runHarnessCommand(
   options: HarnessCommandOptions,
   deps: HarnessCommandDeps = DEFAULT_DEPS
 ): Promise<void> {
+  if (options.intents) {
+    const entries = (deps.readHarnessModeIntentTrace ?? readHarnessModeIntentTrace)();
+    if (options.json) {
+      deps.write(JSON.stringify(entries));
+      return;
+    }
+    if (entries.length === 0) {
+      deps.write("No rejected or retrying mode intents recorded.");
+      return;
+    }
+    for (const entry of entries) deps.write(formatModeIntentTraceLine(entry));
+    return;
+  }
   if (options.status) {
     deps.write(JSON.stringify(deps.readHarnessSyncSnapshot()));
     return;

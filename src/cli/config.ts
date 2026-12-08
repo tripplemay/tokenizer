@@ -133,6 +133,7 @@ export type TokenizerState = {
   lastQuotaRefreshStatus?: "success" | "failed";
   lastEventActivityAt?: string;
   quotaAuthErrors?: Record<string, { code: number | string; lastFailedAt: string; consecutiveFailures: number }>;
+  modeIntentDelivery?: unknown;
   [key: string]: unknown;
 };
 
