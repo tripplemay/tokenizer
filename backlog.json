@@ -1,15 +1,5 @@
 [
   {
-    "id": "BL-LIVE-SESSION",
-    "title": "P3 兑现 v1：结构化会话事件上报（opt-in 默认关）+ live tab",
-    "description": "v1 做 harness 结构化事件不做日志 tail（复用 RAW_CHANNEL/CREDENTIAL pattern 既有拒收防线；raw tail 的 §6 隐私义务清单写进 spec 留 v2）：agent 每 tick diff 派生白名单事件（feature/gate/HEAD/halt/batch，status_change 读 HarnessTransition 不重复存）→ POST /api/harness/session-events（环形 200 条/项目 + 14 天保留）→ live tab + LIVE 徽章三态区分。fv 9→10、MIN 保持 9（opt-in 不强推）；F005 隐私防注入审计（executor:evaluator）。依赖 BL-DEVICE-DECOUPLE 先行。详细方案：batch-plans/BL-LIVE-SESSION.md。执行序：中期 #10。",
-    "decisions": [
-      "用户 2026-08-09 确认三阶段路线图。"
-    ],
-    "confirmed_at": "2026-08-09T04:21:08Z",
-    "priority": "medium"
-  },
-  {
     "id": "BL-STEERING-V1",
     "title": "签名任务指令通道（pause/cancel/note）——第三种签名下行，跨仓批次",
     "description": "框架先落契约（steering.schema.json + validate-steering.sh + console-mode.md §3.5 + 红线修订，框架 ≈v1.9.0）→ tokenizer 实现 HarnessSteeringDirective 表 + 签发/relay API + agent 中继（仿 mode intent 全套：敌意解析/验签/文件锁/ACK 状态机）。机器侧槽位=独立根文件 steering.json（不进 progress.json 热文件也不进 harness.json 账本）；语义红线：建议槽位非控制通道——交互模式阶段边界呈报人类、自主模式作 halt 条件，永不直接改 status/features。fv→11 且 MIN 同步（不升级则签发的 pause 永远无人拉取）；F005 跨仓独立验收含双向契约实测。详细方案：batch-plans/BL-STEERING-V1.md。执行序：中期 #11。",
