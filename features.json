@@ -15,7 +15,7 @@
       "title": "服务端 LAG 变更点查询、FreshCache 缓存与 /api/quota/equivalent 只读端点",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "新增 src/server/subscription-equivalent.ts，实现 QuotaSnapshot 38 天 LAG 变更点压缩 CTE、无快照短路、按需单次 jsonb_to_recordset 前置历史探测、单次 jsonb_to_recordset UsageEvent 聚合与 getEffectivePrices()/sumCostAcrossModels() 对齐；挂载 120s withFreshCache（不依赖 devices/deviceNames，零 SWR、零 unstable_cache）；新增 app/api/quota/equivalent/route.ts（requireSession）；tests/server/subscription-equivalent.test.ts 与既有 quota/cache 测试全绿；src/server/quota.ts、src/shared/quota-presentation.ts 与 fresh-cache.ts 零改动。"
     },
     {
