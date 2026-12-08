@@ -7,7 +7,7 @@
       "title": "纯函数订阅等效月用量推算内核与抗失真边界测试",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "新增零 DB/Next.js 依赖模块 src/shared/subscription-equivalent.ts，实现标准月（30 天）比值聚合公式 ΣC_k ÷ Σm_k、重置抖动对齐（±2m）、非单调回落分段、双锚点防中途失真、首次触顶（≥99.9%）截断、30 天套餐变更截断、4 家 Provider 映射（codex-chatgpt、antigravity 双池、grok-build GrokBuild 占比剔除与回落、cursor plan_included）、多账号设备隔离/caveat 判定、3 级置信度与 fail-closed 状态机；tests/shared/subscription-equivalent.test.ts 与 npm run verify 全绿。"
     },
     {
