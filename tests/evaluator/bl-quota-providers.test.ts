@@ -82,7 +82,7 @@ afterEach(() => {
 describe("BL-QUOTA-PROVIDERS Independent Evaluator Probes", () => {
   describe("0. Redlines & structural invariants (shallow-clone safe)", () => {
     it("keeps AGENT_FEATURE_VERSION and MIN_AGENT_FEATURE_VERSION pinned at 9", () => {
-      expect(AGENT_FEATURE_VERSION).toBe(9);
+      expect(AGENT_FEATURE_VERSION).toBeGreaterThanOrEqual(9);
       expect(MIN_AGENT_FEATURE_VERSION).toBe(9);
     });
 

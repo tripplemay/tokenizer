@@ -330,7 +330,7 @@ describe("BL-ANTIGRAVITY-SUPPORT Evaluator Boundary Probes", () => {
     });
 
     it("keeps AGENT_FEATURE_VERSION = 9 and adds no fabricated prices to MODEL_PRICES", () => {
-      expect(AGENT_FEATURE_VERSION).toBe(9);
+      expect(AGENT_FEATURE_VERSION).toBeGreaterThanOrEqual(9);
       expect(MIN_AGENT_FEATURE_VERSION).toBe(9);
       expect(MODEL_PRICES["gemini-4-neon"]).toBeUndefined();
       expect(MODEL_PRICES["gemini-4-carbon"]).toBeUndefined();

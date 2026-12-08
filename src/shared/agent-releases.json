@@ -142,6 +142,23 @@
         ]
       },
       "commit": "6afe6f8d33d6f745ce81f9076e5a34bcbe9a5792"
+    },
+    {
+      "version": "1.8.0",
+      "released_on": "2026-12-09",
+      "agent_feature_version": 10,
+      "highlights": {
+        "zh-CN": [
+          "新增本地显式 opt-in 的 Harness Live 结构化会话事件同步（--live-session），默认关闭并自动脱敏凭据与原始通道字段。",
+          "新增本地 tokenizer harness --live 命令查看游标与同步状态，并在服务端提供 200 条/项目环形缓冲与 14 天留存的 /api/harness/session-events 接口。",
+          "Web 控制台 Harness 详情页新增 Live 标签页，合并展示结构化会话事件与状态转移时间线，并区分需升级、未开启与活跃/空闲三态。"
+        ],
+        "en": [
+          "Adds local opt-in Harness Live structured session event sync (--live-session), disabled by default with automatic credential and raw-channel redaction.",
+          "Adds local tokenizer harness --live cursor/status inspection and the server /api/harness/session-events ring buffer (200 events/project, 14-day retention).",
+          "Adds the Live tab to the web console Harness detail page, merging structured session events with HarnessTransition history and distinguishing upgrade-required, disabled, and live/idle states."
+        ]
+      }
     }
   ]
 }

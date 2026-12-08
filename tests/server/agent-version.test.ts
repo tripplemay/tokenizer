@@ -4,6 +4,7 @@ import {
   AGENT_FEATURE_VERSION,
   MIN_HARNESS_REPORTER_IDENTITY_AGENT_FEATURE_VERSION,
   MIN_AGENT_FEATURE_VERSION,
+  MIN_LIVE_SESSION_AGENT_FEATURE_VERSION,
   MIN_MODE_INTENT_AGENT_FEATURE_VERSION,
   MIN_TOOL_BINDING_MODE_INTENT_AGENT_FEATURE_VERSION,
   requiredModeIntentAgentFeatureVersion
@@ -19,9 +20,12 @@ import agentReleasesManifest from "../../src/shared/agent-releases.json";
 import { deviceAgentUpdateStatus, getAgentUpdateSummary, isDeviceOutdated } from "@/server/agent-version";
 
 describe("isDeviceOutdated", () => {
-  it("advertises the 1.2.1 lifecycle and monotonic-reporting compatibility level", () => {
-    expect(AGENT_FEATURE_VERSION).toBe(9);
+  it("advertises capability 10 while keeping MIN_AGENT_FEATURE_VERSION at 9 for opt-in live session", () => {
+    expect(AGENT_FEATURE_VERSION).toBe(10);
     expect(MIN_AGENT_FEATURE_VERSION).toBe(9);
+    expect(MIN_LIVE_SESSION_AGENT_FEATURE_VERSION).toBe(10);
+    expect(isDeviceOutdated(9)).toBe(false);
+    expect(isDeviceOutdated(8)).toBe(true);
   });
 
   it("AGENT_FEATURE_VERSION and MIN_AGENT_FEATURE_VERSION are positive integers", () => {

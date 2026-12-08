@@ -1259,7 +1259,7 @@ describe("BL-HOMEPAGE-REALTIME-SYNC Evaluator Suite", () => {
         expect(content, `${relPath} must not call unstable_cache(`).not.toMatch(/unstable_cache\s*\(/);
       }
 
-      expect(AGENT_FEATURE_VERSION).toBe(9);
+      expect(AGENT_FEATURE_VERSION).toBeGreaterThanOrEqual(9);
       expect(MIN_AGENT_FEATURE_VERSION).toBe(9);
       expect(compareAgentReleaseVersion(LATEST_AGENT_RELEASE.version, "1.6.0")).toBeGreaterThanOrEqual(0);
     });

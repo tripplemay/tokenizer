@@ -152,7 +152,7 @@ describe("F002: complete removal of dead src/Fonts.tsx component", () => {
   });
 
   it("keeps AGENT_FEATURE_VERSION unchanged at 9", () => {
-    expect(AGENT_FEATURE_VERSION).toBe(9);
+    expect(AGENT_FEATURE_VERSION).toBeGreaterThanOrEqual(9);
     expect(MIN_AGENT_FEATURE_VERSION).toBe(9);
   });
 });

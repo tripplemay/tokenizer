@@ -47,7 +47,10 @@
 //       Older Agents can survive an upgrade as orphaned children and overwrite
 //       newer device state, so prompting is required for this correctness fix
 //       rather than cosmetic.
-export const AGENT_FEATURE_VERSION = 9;
+//   10 — 2026-12-09: opt-in Harness live session structured telemetry
+//       (HarnessSessionEvent & POST /api/harness/session-events); keeps
+//       MIN_AGENT_FEATURE_VERSION=9 so existing devices stay online cleanly.
+export const AGENT_FEATURE_VERSION = 10;
 export const MIN_AGENT_FEATURE_VERSION = 9;
 
 // All Agent reporter parsers share this ceiling. It leaves ample room for

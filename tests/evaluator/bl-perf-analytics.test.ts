@@ -186,8 +186,8 @@ describe("BL-PERF-ANALYTICS Evaluator static & hygiene probes", () => {
     expect(harnessPage).toContain('href="/harness/analytics"');
     expect(harnessPage).toContain('t("analyticsLink")');
 
-    // Trim guard: agent feature version stays untouched at 9
-    expect(AGENT_FEATURE_VERSION).toBe(9);
+    // Trim guard: capability floor stays at 9 (compatible with capability >= 9)
+    expect(AGENT_FEATURE_VERSION).toBeGreaterThanOrEqual(9);
     expect(MIN_AGENT_FEATURE_VERSION).toBe(9);
   });
 });

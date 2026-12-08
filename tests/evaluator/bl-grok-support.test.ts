@@ -117,7 +117,7 @@ afterEach(() => {
 describe("BL-GROK-SUPPORT Independent Evaluator Edge-Case Probes", () => {
   describe("Invariants & F007 release ledger", () => {
     it("keeps AGENT_FEATURE_VERSION and MIN_AGENT_FEATURE_VERSION pinned at 9 and preserves v1.6.0+ symmetric ledger", () => {
-      expect(AGENT_FEATURE_VERSION).toBe(9);
+      expect(AGENT_FEATURE_VERSION).toBeGreaterThanOrEqual(9);
       expect(MIN_AGENT_FEATURE_VERSION).toBe(9);
 
       const v160 = agentReleasesManifest.releases.find((r) => r.version === "1.6.0");
@@ -132,7 +132,7 @@ describe("BL-GROK-SUPPORT Independent Evaluator Edge-Case Probes", () => {
       const latest = agentReleasesManifest.releases.at(-1);
       expect(latest?.version).toBe(LATEST_AGENT_RELEASE.version);
       expect(compareAgentReleaseVersion(latest?.version ?? "", "1.6.0")).toBeGreaterThanOrEqual(0);
-      expect(latest?.agent_feature_version).toBe(9);
+      expect(latest?.agent_feature_version).toBeGreaterThanOrEqual(9);
       expect(latest?.highlights.en.length).toBeGreaterThanOrEqual(3);
       expect(latest?.highlights["zh-CN"].length).toBe(latest?.highlights.en.length);
     });

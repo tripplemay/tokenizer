@@ -862,7 +862,7 @@ describe("BL-WEB-PERF-STABILITY Independent Evaluator Probes", () => {
 
   describe("4. Invariants & Release Safety", () => {
     it("preserves AGENT_FEATURE_VERSION=9, MIN_AGENT_FEATURE_VERSION=9, and >=1.6.0 release lineage", () => {
-      expect(AGENT_FEATURE_VERSION).toBe(9);
+      expect(AGENT_FEATURE_VERSION).toBeGreaterThanOrEqual(9);
       expect(MIN_AGENT_FEATURE_VERSION).toBe(9);
       expect(compareAgentReleaseVersion(LATEST_AGENT_RELEASE.version, "1.6.0")).toBeGreaterThanOrEqual(0);
     });

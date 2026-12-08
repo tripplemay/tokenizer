@@ -349,8 +349,8 @@ describe("F002 · capability 9 single-instance lifecycle", () => {
 
   it("capability 9 is the reporter-identity floor and the shipped release level", () => {
     expect(MIN_HARNESS_REPORTER_IDENTITY_AGENT_FEATURE_VERSION).toBe(9);
-    expect(AGENT_FEATURE_VERSION).toBe(9);
-    // Decision 2: the global upgrade floor was raised in lockstep.
+    expect(AGENT_FEATURE_VERSION).toBeGreaterThanOrEqual(9);
+    // Decision 2: the global upgrade floor stays at 9.
     expect(MIN_AGENT_FEATURE_VERSION).toBe(9);
   });
 
