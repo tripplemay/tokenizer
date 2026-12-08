@@ -83,8 +83,12 @@ export default async function HarnessPage() {
           select: {
             id: true,
             name: true,
-            lastHarnessSyncAt: true,
-            harnessSyncStatus: true
+            harnessSync: {
+              select: {
+                attemptedAt: true,
+                status: true
+              }
+            }
           }
         }
       },
@@ -300,8 +304,8 @@ export default async function HarnessPage() {
                       <span>·</span>
                       <span>{p.reportedAt ? formatRelativeTime(p.reportedAt, tRelative, tz) : "—"}</span>
                       <HarnessHealthBadge
-                        status={p.device.harnessSyncStatus}
-                        attemptedAt={p.device.lastHarnessSyncAt}
+                        status={p.device.harnessSync?.status ?? null}
+                        attemptedAt={p.device.harnessSync?.attemptedAt ?? null}
                         nowMs={nowMs}
                         labels={harnessLabels}
                       />

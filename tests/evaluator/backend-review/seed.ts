@@ -301,6 +301,7 @@ async function main() {
 
   // ---- devices + tokens
   const deviceRows: Prisma.DeviceCreateManyInput[] = [];
+  const harnessSyncRows: Prisma.HarnessDeviceSyncCreateManyInput[] = [];
   const tokenRows: Prisma.DeviceTokenCreateManyInput[] = [];
   const enrollRows: Prisma.EnrollmentTokenCreateManyInput[] = [];
   for (const u of USERS) {
@@ -326,11 +327,17 @@ async function main() {
         queueDepth: stale ? 4210 : ri(0, 3),
         lastError: stale ? "fetch failed: ECONNRESET" : null,
         lastErrorAt: stale ? new Date(lastSeen.getTime() - HOUR) : null,
-        lastSyncStatus: stale ? "error" : "ok",
-        lastHarnessSyncAt: u.id === USERS[0].id ? lastSeen : null,
-        harnessSyncStatus: u.id === USERS[0].id ? "ok" : null,
-        harnessDiagnostics: u.id === USERS[0].id ? { repos: 4, lastTickMs: ri(80, 900), relay: "ok" } : Prisma.JsonNull
+        lastSyncStatus: stale ? "error" : "ok"
       });
+      if (u.id === USERS[0].id) {
+        harnessSyncRows.push({
+          deviceId: d.id,
+          userId: u.id,
+          attemptedAt: lastSeen,
+          status: "ok",
+          diagnostics: { repos: 4, lastTickMs: ri(80, 900), relay: "ok" }
+        });
+      }
       // one active token per device, plus revoked history on the heavy devices
       const nTokens = u.id === USERS[0].id ? 3 : 1;
       for (let k = 0; k < nTokens; k++) {
@@ -369,6 +376,10 @@ async function main() {
   }
   await prisma.device.createMany({ data: deviceRows });
   bump("Device", deviceRows.length);
+  if (harnessSyncRows.length > 0) {
+    await prisma.harnessDeviceSync.createMany({ data: harnessSyncRows });
+    bump("HarnessDeviceSync", harnessSyncRows.length);
+  }
   await prisma.deviceToken.createMany({ data: tokenRows });
   bump("DeviceToken", tokenRows.length);
   await prisma.enrollmentToken.createMany({ data: enrollRows });

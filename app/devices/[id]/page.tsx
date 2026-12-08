@@ -110,9 +110,9 @@ export default async function DeviceDetailPage({ params, searchParams }: { param
   const { device, totals, events, byProject, byModel, bySource } = detail;
   const { key: statusKey, color: statusColor } = deviceStatusBadge(device.lastSeenAt?.toISOString() ?? null, Date.now());
   const harness = harnessSnapshotFromPersisted(
-    device.lastHarnessSyncAt,
-    device.harnessSyncStatus,
-    device.harnessDiagnostics
+    device.harnessSync?.attemptedAt ?? null,
+    device.harnessSync?.status ?? null,
+    device.harnessSync?.diagnostics ?? null
   );
   const harnessLabels: HarnessHealthLabels = {
     idle: t("device.diagnostics.harness.status.idle"),
@@ -217,14 +217,14 @@ export default async function DeviceDetailPage({ params, searchParams }: { param
               {t("device.diagnostics.harness.title")}
             </h4>
             <HarnessHealthBadge
-              status={device.harnessSyncStatus}
-              attemptedAt={device.lastHarnessSyncAt}
+              status={device.harnessSync?.status ?? null}
+              attemptedAt={device.harnessSync?.attemptedAt ?? null}
               nowMs={Date.now()}
               labels={harnessLabels}
             />
             <span className="text-xs text-gray-500 dark:text-gray-400">
-              {device.lastHarnessSyncAt
-                ? formatRelativeTime(device.lastHarnessSyncAt, tRelative, tz)
+              {device.harnessSync?.attemptedAt
+                ? formatRelativeTime(device.harnessSync.attemptedAt, tRelative, tz)
                 : t("device.diagnostics.harness.never")}
             </span>
           </div>

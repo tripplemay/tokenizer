@@ -258,7 +258,7 @@ type DeviceUsageAgg = {
   maxOccurredAt: string | null;
 };
 
-type CachedDeviceRecord = Awaited<ReturnType<typeof prisma.device.findMany>>[number];
+type CachedDeviceRecord = Prisma.DeviceGetPayload<{ include: { harnessSync: true } }>;
 
 function maxIsoTimestamp(a: string | null, b: Date | string | null | undefined): string | null {
   if (!b) return a;
@@ -293,9 +293,9 @@ function mergeDevicesWithUsage(devices: CachedDeviceRecord[], usageRows: DeviceU
         lastError: device?.lastError ?? null,
         lastErrorAt: device?.lastErrorAt?.toISOString() ?? null,
         lastSyncStatus: device?.lastSyncStatus ?? null,
-        lastHarnessSyncAt: device?.lastHarnessSyncAt?.toISOString() ?? null,
-        harnessSyncStatus: device?.harnessSyncStatus ?? null,
-        harnessDiagnostics: device?.harnessDiagnostics ?? null,
+        lastHarnessSyncAt: device?.harnessSync?.attemptedAt?.toISOString() ?? null,
+        harnessSyncStatus: device?.harnessSync?.status ?? null,
+        harnessDiagnostics: device?.harnessSync?.diagnostics ?? null,
         totalTokens: agg?.totalTokens ?? 0,
         inputTokens,
         outputTokens,
@@ -379,7 +379,10 @@ type DeviceDetailGroupingRow = {
 // Detail rollup for a single device. Mirrors getProjectDetail() in shape so
 // /devices/[id] can reuse the same table layouts.
 export async function getDeviceDetail(tenantId: string, deviceId: string, range: RangeOption = "all") {
-  const device = await prisma.device.findFirst({ where: { id: deviceId, userId: tenantId } });
+  const device = await prisma.device.findFirst({
+    where: { id: deviceId, userId: tenantId },
+    include: { harnessSync: true }
+  });
   if (!device) {
     return {
       device: null,
@@ -2173,7 +2176,10 @@ async function getHomepageUsageRollupImpl(tenantId: string, range: RangeOption =
 const getSummaryTracked = instrument("getSummary", getSummaryImpl);
 const getDeviceUsageAggTracked = instrument("getDeviceUsageAgg", getDeviceUsageAggImpl);
 const getUserDevicesListTracked = instrument("getUserDevicesList", (tenantId: string) =>
-  prisma.device.findMany({ where: { userId: tenantId } })
+  prisma.device.findMany({
+    where: { userId: tenantId },
+    include: { harnessSync: true }
+  })
 );
 const getProjectSummaryTracked = instrument("getProjectSummary", getProjectSummaryImpl);
 const getDailySummaryTracked = instrument("getDailySummary", getDailySummaryImpl);
