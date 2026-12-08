@@ -23,7 +23,7 @@
       "title": "解耦设备注册成功判据与 deviceName 并清理恒真断言（BL-ENROLL-SUCCESS-PREDICATE）",
       "priority": "low",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "src/shared/enrollment-status.ts 导出 ClaimedEnrollmentDevice、resolveClaimedEnrollment 与 formatEnrollmentSuccessHeading；成功判据仅认 isEnrollmentClaimed(status)，deviceName 为 null/空/纯空白时仍判定成功且标题回落为『新设备已连接』（绝不回落 usedById）；app/_components/enroll-flow-card.tsx 接入上述辅助函数；tests/shared/enrollment-status.test.ts 移除第 14 行恒真断言并补全行为单测；相关 vitest 全绿。"
     },
     {

@@ -4,13 +4,15 @@ import { useEffect, useState } from "react";
 import { MdContentCopy, MdCheckCircle, MdAccessTime, MdRefresh } from "react-icons/md";
 import {
   enrollmentPollDelayMs,
-  isEnrollmentClaimed,
+  formatEnrollmentSuccessHeading,
+  resolveClaimedEnrollment,
+  type ClaimedEnrollmentDevice,
   type EnrollmentStatus
 } from "@/shared/enrollment-status";
 
 type Mode = "idle" | "generating" | "waiting" | "success" | "error";
 
-type ResponseDevice = { deviceId: string; name: string };
+type ResponseDevice = ClaimedEnrollmentDevice;
 
 const POLL_MAX_MS = 10 * 60 * 1000; // stop polling after 10 minutes — token also expires before then
 
@@ -94,11 +96,11 @@ export function EnrollFlowCard({
         });
         if (response.ok) {
           const status = (await response.json()) as EnrollmentStatus;
-          if (isEnrollmentClaimed(status) && status.deviceName && !cancelled) {
-            const device = { deviceId: status.usedById!, name: status.deviceName };
-            setNewDevice(device);
+          const claimed = resolveClaimedEnrollment(status);
+          if (claimed && !cancelled) {
+            setNewDevice(claimed);
             setMode("success");
-            onSuccess?.(device);
+            onSuccess?.(claimed);
             return;
           }
         }
@@ -145,7 +147,9 @@ export function EnrollFlowCard({
             <MdCheckCircle className="h-6 w-6" />
           </span>
           <div className="flex-1">
-            <h3 className="text-base font-bold text-emerald-700 dark:text-emerald-300">已连接:{newDevice.name}</h3>
+            <h3 className="text-base font-bold text-emerald-700 dark:text-emerald-300">
+              {formatEnrollmentSuccessHeading(newDevice.name)}
+            </h3>
             <p className="mt-1 text-sm text-emerald-700/80 dark:text-emerald-200/70">
               客户端在线。首次同步需要 60-90 秒,数据会自动出现在 dashboard 上。
             </p>

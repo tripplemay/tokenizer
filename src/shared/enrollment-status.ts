@@ -5,8 +5,35 @@ export type EnrollmentStatus = {
   expiresAt: string;
 };
 
+export type ClaimedEnrollmentDevice = {
+  deviceId: string;
+  name: string | null;
+};
+
 export function isEnrollmentClaimed(status: Pick<EnrollmentStatus, "usedById">): boolean {
   return typeof status.usedById === "string" && status.usedById.length > 0;
+}
+
+/**
+ * Resolve a claimed enrollment device without gating success on `deviceName`.
+ * Blank or missing display names normalize to `null` instead of falling back
+ * to `usedById` (preventing B2 raw-ID display regression).
+ */
+export function resolveClaimedEnrollment(
+  status: Pick<EnrollmentStatus, "usedById" | "deviceName">
+): ClaimedEnrollmentDevice | null {
+  if (!isEnrollmentClaimed(status)) return null;
+  const trimmed = typeof status.deviceName === "string" ? status.deviceName.trim() : "";
+  return {
+    deviceId: status.usedById!,
+    name: trimmed.length > 0 ? trimmed : null
+  };
+}
+
+/** Format the enrollment success heading without falling back to `usedById`. */
+export function formatEnrollmentSuccessHeading(deviceName: string | null | undefined): string {
+  const trimmed = typeof deviceName === "string" ? deviceName.trim() : "";
+  return trimmed.length > 0 ? `已连接:${trimmed}` : "新设备已连接";
 }
 
 const INITIAL_POLL_DELAY_MS = 1_000;
