@@ -1,0 +1,38 @@
+{
+  "batch_id": "BL-LIVE-SESSION",
+  "fix_round": 1,
+  "created_at": "2026-12-09T06:28:30Z",
+  "waiting": null,
+  "verdicts": [
+    {
+      "feature_id": "F001",
+      "result": "PASS",
+      "evidence": "overall_verdict=PASS | R1 fix commit 82d7924 added github_pat_[A-Za-z0-9_]{20,} to LIVE_CREDENTIAL_PATTERN (src/shared/harness-live.ts:27). Verified across tests/cli/harness-live.test.ts (6/6) and untouched+expanded tests/evaluator/bl-live-session.test.ts (50/50): default-OFF sends zero HTTP requests even inside full runHarnessSync against a real git repo; 6 non-overlapping event kinds (no status_change); 20/project and 256/64 bounds; 20 adversarial credential/raw-channel/path/NUL vectors all scrubbed to null while diffHarnessLiveEvents preserves events; 404 degrades softly without blocking core harness sync; --live and --status JSON contract untouched.",
+      "steps_to_reproduce": "npx vitest run tests/cli/harness-live.test.ts tests/evaluator/bl-live-session.test.ts"
+    },
+    {
+      "feature_id": "F002",
+      "result": "PASS",
+      "evidence": "overall_verdict=PASS | R1 fix commit 82d7924 added github_pat_[A-Za-z0-9_]{20,} to CREDENTIAL_PATTERN (src/server/harness-mode-intent-api.ts:37) and value.includes(\"\\u0000\") to safePersistedSummary (src/server/harness-mode-intent-api.ts:197). postgres_migration_check=PASS (ephemeral postgres:16-alpine eval-live-session-pg cleaned via docker rm -f; npx prisma migrate deploy applied 50/50 migrations including 20261209100000_add_harness_session_events; npx prisma migrate diff --exit-code returned 0 No difference detected; FK ON DELETE CASCADE on HarnessProject->HarnessSessionEvent and User->HarnessSessionEvent and unique (harnessProjectId, seq) verified). Endpoint tests in tests/server/harness-session-events-route.test.ts (12/12) and tests/evaluator/bl-live-session.test.ts (50/50) verify 401/409(fv<10 & missing fv)/413(>64KB)/400(unknown_field, invalid_event_kind, sensitive_summary_data across 20 vectors and batch/feature/fromValue/toValue), seq skipDuplicates, 200-row lowest-seq eviction, 14-day retention pruning, keepalive liveSessionAt, and cross-tenant isolation.",
+      "steps_to_reproduce": "npx vitest run tests/server/harness-session-events-route.test.ts tests/evaluator/bl-live-session.test.ts"
+    },
+    {
+      "feature_id": "F003",
+      "result": "PASS",
+      "evidence": "src/server/harness-detail.ts adds liveSessionAt & bounded sessionEvents (take:50, where:{userId}); app/harness/[id]/page.tsx & views.tsx implement view=live and LiveView with all 4 states (upgrade_required, not_enabled, live <=3m, idle >3m), descending HarnessTransition merge (session before transition on same-ms tie), user timezone formatting, and 100% key-symmetric messages/{en,zh-CN}.json. Verified PASS by tests/server/harness-detail.test.ts (2/2), tests/shared/harness-live-view.test.ts (4/4), and tests/evaluator/bl-live-session.test.ts.",
+      "steps_to_reproduce": "npx vitest run tests/server/harness-detail.test.ts tests/shared/harness-live-view.test.ts tests/evaluator/bl-live-session.test.ts"
+    },
+    {
+      "feature_id": "F004",
+      "result": "PASS",
+      "evidence": "src/shared/agent-feature-version.ts sets AGENT_FEATURE_VERSION=10, MIN_AGENT_FEATURE_VERSION=9, MIN_LIVE_SESSION_AGENT_FEATURE_VERSION=10, and isDeviceOutdated(9)===false / isDeviceOutdated(8)===true; src/shared/agent-releases.json appends 1.8.0 (released_on 2026-12-09, agent_feature_version 10) with symmetric zh-CN/en highlights (3 items each); tests/server/agent-version.test.ts (11/11) and all 10 calibrated historical evaluator fv>=9 assertions pass cleanly.",
+      "steps_to_reproduce": "npx vitest run tests/server/agent-version.test.ts tests/evaluator/bl-agent-release-acceptance.test.ts tests/evaluator/bl-live-session.test.ts"
+    },
+    {
+      "feature_id": "F005",
+      "result": "PASS",
+      "evidence": "overall_verdict=PASS | blocking_defects=[] | R1 independent audit confirms git show 82d7924 fixed D1 & D2 without altering tests/evaluator/bl-live-session.test.ts, framework/ (0 diff), /api/harness/report whitelist (0 diff), or historical migrations (0 diff). Zero console-to-agent config push, default-OFF local opt-in, and v2 raw-tail §6 checklist in docs/specs/BL-LIVE-SESSION-spec.md verified. postgres_migration_check=PASS. Full L1 gates re-verified after final evaluator test edit: lint=PASS (0 errors, 0 warnings), verify=PASS (prisma generate 109ms + tsc --noEmit exit 0), test=PASS (169 passed | 75 skipped (244) files, 2016 passed | 221 skipped (2237) tests, Duration 15.92s, exit 0), build=PASS (prisma generate 108ms + next build compiled 2.6s, 7/7 static pages, exit 0).",
+      "steps_to_reproduce": "npm run lint && npm run verify && env -u BACKEND_REVIEW_DB_URL -u EVAL_PERF_INDEX_DB_URL npm test && env -u AUTH_SECRET npm run build"
+    }
+  ]
+}

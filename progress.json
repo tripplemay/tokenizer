@@ -1,30 +1,32 @@
 {
-  "status": "verifying",
+  "status": "done",
   "user_goal": "Batch 7 实时会话观测（BL-LIVE-SESSION）：交付默认关闭显式 opt-in 的 Agent 结构化会话事件 diff/上报、POST /api/harness/session-events（200 条/项目环形 + 14 天保留 + 严格防注入）、详情页 Live Tab（合并 HarnessTransition 展示统一时间线与三态 LIVE 徽章），以及 fv 9->10 (MIN=9) + 1.8.0 发布。",
   "total_features": 5,
-  "completed_features": 4,
+  "completed_features": 5,
   "fix_rounds": 1,
   "current_sprint": "BL-LIVE-SESSION",
   "dashboard_url": null,
-  "last_updated": "2026-12-08T23:27:00Z",
+  "last_updated": "2026-12-08T23:30:00Z",
   "reference_docs": [
     "docs/analysis/2026-08-08-repo-strategy/batch-plans/BL-LIVE-SESSION.md",
     "docs/specs/BL-LIVE-SESSION-spec.md"
   ],
   "docs": {
     "spec": "docs/specs/BL-LIVE-SESSION-spec.md",
-    "test_cases": null,
-    "signoff": null,
+    "test_cases": "docs/test-cases/BL-LIVE-SESSION-privacy-audit.md",
+    "signoff": "docs/test-reports/BL-LIVE-SESSION-signoff-2026-12-09.md",
     "framework_reviewed": false
   },
   "role_assignments": null,
   "evaluator_feedback": {
     "round_0_verdict": "FAIL",
+    "round_1_verdict": "PASS",
+    "verdict_artifact": "docs/test-reports/BL-LIVE-SESSION-verdict-2026-12-09.json",
     "blocking_defects": [
-      "D1 (F001/F002): LIVE_CREDENTIAL_PATTERN (src/shared/harness-live.ts) & CREDENTIAL_PATTERN (src/server/harness-mode-intent-api.ts) missed github_pat_[A-Za-z0-9_]{20,}",
-      "D2 (F002): safePersistedSummary (src/server/harness-mode-intent-api.ts) missed NUL byte (\\u0000)"
+      "D1 (resolved in 82d7924): LIVE_CREDENTIAL_PATTERN & CREDENTIAL_PATTERN missed github_pat_[A-Za-z0-9_]{20,}",
+      "D2 (resolved in 82d7924): safePersistedSummary missed NUL byte (\\u0000)"
     ],
-    "resolution_status": "Fixed locally in fix round 1; all 4 L1 gates including Evaluator's untouched tests/evaluator/bl-live-session.test.ts passed; awaiting round-1 Evaluator re-verification"
+    "resolution_status": "PASSED in fix_round=1 with 0 remaining blocking defects (F001-F005 5/5 PASS; L1 lint/verify/vitest 2016 passed/next build green)"
   },
   "generator_handoff": {
     "batch": "BL-LIVE-SESSION",
@@ -48,7 +50,7 @@
   "session_notes": {
     "planning": "【BL-LIVE-SESSION planning->building，2026-12-09，0/5】§0a docs/test-reports/user_report/ 为空；§0b 从 backlog.json 取出 BL-LIVE-SESSION（剩余 7 条）；§0c 默认快车道执行。完成 5 项实仓校准（HarnessTransition 去重不在 CLI 复存 status_change、发布版本号 1.8.0、迁移时间戳 20261209100000、10 个历史 fv=9 探针机械列账放宽至 >=9、新增 --live-session/--live 保持 --status 契约不变）。BASE_SHA=089ee76632fc8337a4aeb70f86c45b2849dd0fe9。用户回复「确认」锁盘进 building。",
     "building": "【BL-LIVE-SESSION fix_round=1 -> verifying，2026-12-09，4/5】修复独立 Evaluator 在 R0 发现的 D1（CLI 与服务端凭据正则补入 github_pat_[A-Za-z0-9_]{20,}）与 D2（safePersistedSummary 补入 \\u0000 NUL 字节拒绝）并在单元回归测试中固化。未改动 Evaluator 探针 tests/evaluator/bl-live-session.test.ts；复跑全量 lint / verify / npm test (169 passed files, 2005 passed tests) / next build 全绿，回交 Evaluator 执行 R1 复验。",
-    "verifying": null
+    "verifying": "【BL-LIVE-SESSION verifying->done，2026-12-09，5/5，fix_rounds=1】独立 Evaluator（9b6fe61a）于 R0 检出 D1（github_pat_ 漏检）与 D2（\\u0000 漏检）两项真实缺陷；Generator 于 82d7924 修复后，Evaluator 扩容并重跑对抗探针（tests/evaluator/bl-live-session.test.ts 50/50 通过）、真实 postgres:16-alpine 临时容器校验 20261209100000 增量迁移零漂移与 CASCADE 级联删除（容器已销毁）、确认 framework/ 与 /api/harness/report 与历史迁移零改动，且全量 L1（next lint 0 告警、prisma generate + tsc --noEmit、vitest 169 passed files / 2016 passed tests、next build 7 static pages）全绿。verdict.json 严格模式校验通过（5/5 PASS，fix_round=1），纯本地收口 status=done，未推送远端。"
   },
   "features": [],
   "pending_gate": null,

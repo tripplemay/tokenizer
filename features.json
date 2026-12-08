@@ -39,7 +39,7 @@
       "title": "独立 Evaluator 隐私红线与防注入审计（含迁移核查与全量 L1 复验）",
       "priority": "high",
       "executor": "evaluator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "独立隔离 Evaluator 逐条审计 console-mode.md §6/§8 红线与 v2 raw tail 前置清单，用私钥/Bearer/stdout/ghp_/路径/413/seq重放/201环形淘汰/14天保留做对抗验证，核验 20261209100000 迁移零漂移，新增 shallow-clone/CRLF 安全探针 tests/evaluator/bl-live-session.test.ts 并复验全量 L1，产出 privacy-audit/verdict/signoff 报告并收口 status=done。"
     }
   ]
