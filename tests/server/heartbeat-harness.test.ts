@@ -7,7 +7,8 @@ const mocks = vi.hoisted(() => ({
   updateTimezone: vi.fn(),
   tx: {
     device: { updateMany: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
-    deviceToken: { updateMany: vi.fn() }
+    deviceToken: { updateMany: vi.fn() },
+    harnessDeviceSync: { upsert: vi.fn() }
   }
 }));
 
@@ -66,32 +67,49 @@ describe("device heartbeat Harness diagnostics", () => {
     mocks.tx.deviceToken.updateMany.mockResolvedValue({ count: 1 });
     mocks.tx.device.findUnique.mockResolvedValue({ agentReleaseVersion: null, agentFeatureVersion: null });
     mocks.tx.device.update.mockResolvedValue({ id: "device-1" });
+    mocks.tx.harnessDeviceSync.upsert.mockResolvedValue({ deviceId: "device-1" });
     mocks.transaction.mockImplementation(async (callback: (tx: typeof mocks.tx) => unknown) => callback(mocks.tx));
   });
 
-  it("persists a fully validated snapshot as explicit status/time plus bounded JSON", async () => {
+  it("persists a fully validated snapshot to HarnessDeviceSync without writing legacy Device columns", async () => {
     const response = await POST(request({ agentFeatureVersion: 5, harness: harness() }));
     expect(response.status).toBe(200);
-    expect(mocks.tx.device.update).toHaveBeenCalledWith({
-      where: { id: "device-1" },
-      data: expect.objectContaining({
-        agentFeatureVersion: 5,
-        lastHarnessSyncAt: new Date("2026-07-30T12:00:00.000Z"),
-        harnessSyncStatus: "degraded",
-        harnessDiagnostics: {
-          reported: 2,
-          failed: 1,
-          relayed: 1,
-          modeIntents: 0,
-          issues: [{ operation: "report", project: "tokenizer", code: "http_400", retryable: false }]
-        }
-      })
+    const deviceUpdateData = mocks.tx.device.update.mock.calls[0][0].data;
+    expect(deviceUpdateData).toMatchObject({ agentFeatureVersion: 5 });
+    expect(deviceUpdateData).not.toHaveProperty("lastHarnessSyncAt");
+    expect(deviceUpdateData).not.toHaveProperty("harnessSyncStatus");
+    expect(deviceUpdateData).not.toHaveProperty("harnessDiagnostics");
+    const expectedAttemptedAt = new Date("2026-07-30T12:00:00.000Z");
+    const expectedDiagnostics = {
+      reported: 2,
+      failed: 1,
+      relayed: 1,
+      modeIntents: 0,
+      issues: [{ operation: "report", project: "tokenizer", code: "http_400", retryable: false }]
+    };
+    expect(mocks.tx.harnessDeviceSync.upsert).toHaveBeenCalledWith({
+      where: { deviceId: "device-1" },
+      create: {
+        deviceId: "device-1",
+        userId: "user-1",
+        attemptedAt: expectedAttemptedAt,
+        status: "degraded",
+        diagnostics: expectedDiagnostics
+      },
+      update: {
+        userId: "user-1",
+        attemptedAt: expectedAttemptedAt,
+        status: "degraded",
+        diagnostics: expectedDiagnostics
+      }
     });
     expect(mocks.transaction).toHaveBeenCalledOnce();
     expect(mocks.tx.device.updateMany.mock.invocationCallOrder[0])
       .toBeLessThan(mocks.tx.deviceToken.updateMany.mock.invocationCallOrder[0]);
     expect(mocks.tx.deviceToken.updateMany.mock.invocationCallOrder[0])
       .toBeLessThan(mocks.tx.device.findUnique.mock.invocationCallOrder[0]);
+    expect(mocks.tx.device.update.mock.invocationCallOrder[0])
+      .toBeLessThan(mocks.tx.harnessDeviceSync.upsert.mock.invocationCallOrder[0]);
   });
 
   it("cleans a long/control-character device name without rejecting the hot path", async () => {
@@ -122,6 +140,7 @@ describe("device heartbeat Harness diagnostics", () => {
     expect(data).not.toHaveProperty("reporterTokenPrefix");
     expect(data).not.toHaveProperty("reportedAt");
     expect(data).toHaveProperty("lastSeenAt", expect.any(Date));
+    expect(mocks.tx.harnessDeviceSync.upsert).not.toHaveBeenCalled();
     expect(mocks.tx.deviceToken.updateMany).toHaveBeenCalledWith({
       where: { id: "token-1", deviceId: "device-1", userId: "user-1", revokedAt: null },
       data: { lastUsedAt: expect.any(Date) }
@@ -180,6 +199,7 @@ describe("device heartbeat Harness diagnostics", () => {
     ]) {
       expect(data).not.toHaveProperty(field);
     }
+    expect(mocks.tx.harnessDeviceSync.upsert).not.toHaveBeenCalled();
     expect(mocks.tx.deviceToken.updateMany).toHaveBeenCalledWith({
       where: { id: "token-1", deviceId: "device-1", userId: "user-1", revokedAt: null },
       data: { lastUsedAt: expect.any(Date) }
@@ -234,6 +254,11 @@ describe("device heartbeat Harness diagnostics", () => {
         reportedAt: expect.any(Date)
       })
     });
+    expect(mocks.tx.harnessDeviceSync.upsert).toHaveBeenCalledWith({
+      where: { deviceId: "device-1" },
+      create: expect.objectContaining({ deviceId: "device-1", userId: "user-1", status: "success" }),
+      update: expect.objectContaining({ userId: "user-1", status: "success" })
+    });
   });
 
   it("retries a serialization conflict so the next read can apply the monotonic guard", async () => {
@@ -259,6 +284,7 @@ describe("device heartbeat Harness diagnostics", () => {
     expect(mocks.tx.device.updateMany).toHaveBeenCalledOnce();
     expect(mocks.tx.device.findUnique).not.toHaveBeenCalled();
     expect(mocks.tx.device.update).not.toHaveBeenCalled();
+    expect(mocks.tx.harnessDeviceSync.upsert).not.toHaveBeenCalled();
     expect(mocks.tx.deviceToken.updateMany).toHaveBeenCalledWith({
       where: { id: "token-1", deviceId: "device-1", userId: "user-1", revokedAt: null },
       data: { lastUsedAt: expect.any(Date) }
@@ -302,6 +328,7 @@ describe("device heartbeat Harness diagnostics", () => {
     expect((await response.json()).code).toBe(code);
     expect(mocks.tx.device.update).not.toHaveBeenCalled();
     expect(mocks.tx.deviceToken.updateMany).not.toHaveBeenCalled();
+    expect(mocks.tx.harnessDeviceSync.upsert).not.toHaveBeenCalled();
     expect(mocks.transaction).not.toHaveBeenCalled();
   });
 
@@ -325,22 +352,41 @@ describe("device heartbeat Harness diagnostics", () => {
     expect(body).not.toContain("token=secret");
     expect(mocks.tx.device.update).not.toHaveBeenCalled();
     expect(mocks.tx.deviceToken.updateMany).not.toHaveBeenCalled();
+    expect(mocks.tx.harnessDeviceSync.upsert).not.toHaveBeenCalled();
     expect(mocks.transaction).not.toHaveBeenCalled();
   });
 });
 
-describe("Harness health migration", () => {
-  it("adds exactly the three nullable Device columns without a data backfill", () => {
+describe("Harness health & decouple migrations", () => {
+  it("preserves historical migration and decouples Device columns into HarnessDeviceSync", () => {
     const schema = readFileSync("prisma/schema.prisma", "utf8");
-    const migration = readFileSync(
+    const historicalMigration = readFileSync(
       "prisma/migrations/20260730000000_add_harness_sync_diagnostics/migration.sql",
       "utf8"
     );
-    expect(schema).toContain("lastHarnessSyncAt   DateTime?");
-    expect(schema).toContain("harnessSyncStatus   String?");
-    expect(schema).toContain("harnessDiagnostics  Json?");
-    expect(migration.match(/ALTER TABLE "Device" ADD COLUMN/g)).toHaveLength(3);
-    expect(migration).not.toMatch(/\b(?:UPDATE|INSERT|DELETE)\b/i);
+    const decoupleMigration = readFileSync(
+      "prisma/migrations/20261209000000_add_harness_device_sync/migration.sql",
+      "utf8"
+    );
+
+    expect(historicalMigration.match(/ALTER TABLE "Device" ADD COLUMN/g)).toHaveLength(3);
+    expect(historicalMigration).not.toMatch(/\b(?:UPDATE|INSERT|DELETE)\b/i);
+
+    expect(schema).toContain("model HarnessDeviceSync");
+    expect(schema).toContain("harnessSync         HarnessDeviceSync?");
+    expect(schema).not.toContain("lastHarnessSyncAt");
+    expect(schema).not.toContain("harnessSyncStatus");
+    expect(schema).not.toContain("harnessDiagnostics");
+
+    expect(decoupleMigration.match(/CREATE TABLE "HarnessDeviceSync"/g)).toHaveLength(1);
+    expect(decoupleMigration.match(/INSERT INTO "HarnessDeviceSync"/g)).toHaveLength(1);
+    expect(decoupleMigration).toContain(
+      'FROM "Device"\nWHERE "lastHarnessSyncAt" IS NOT NULL AND "harnessSyncStatus" IS NOT NULL;'
+    );
+    expect(decoupleMigration.match(/ALTER TABLE "Device" DROP COLUMN/g)).toHaveLength(3);
+    expect(decoupleMigration).toContain('DROP COLUMN "lastHarnessSyncAt"');
+    expect(decoupleMigration).toContain('DROP COLUMN "harnessSyncStatus"');
+    expect(decoupleMigration).toContain('DROP COLUMN "harnessDiagnostics"');
   });
 });
 

@@ -175,16 +175,32 @@ export async function POST(request: NextRequest) {
             data.lastErrorAt = diag.lastError ? now : null;
           }
           if ("lastSyncStatus" in diag) data.lastSyncStatus = diag.lastSyncStatus ?? null;
-          if (harness) {
-            data.lastHarnessSyncAt = new Date(harness.attemptedAt);
-            data.harnessSyncStatus = harness.status;
-            data.harnessDiagnostics = harnessDiagnosticsFromSnapshot(harness) as Prisma.InputJsonValue;
-          }
           data.reporterTokenPrefix = token.prefix;
           data.reportedAt = now;
         }
 
         await tx.device.update({ where: { id: device.id }, data });
+
+        if (accepted && harness) {
+          const diagnostics = harnessDiagnosticsFromSnapshot(harness) as Prisma.InputJsonValue;
+          const attemptedAt = new Date(harness.attemptedAt);
+          await tx.harnessDeviceSync.upsert({
+            where: { deviceId: device.id },
+            create: {
+              deviceId: device.id,
+              userId: token.userId,
+              attemptedAt,
+              status: harness.status,
+              diagnostics
+            },
+            update: {
+              userId: token.userId,
+              attemptedAt,
+              status: harness.status,
+              diagnostics
+            }
+          });
+        }
 
         return {
           accepted,
