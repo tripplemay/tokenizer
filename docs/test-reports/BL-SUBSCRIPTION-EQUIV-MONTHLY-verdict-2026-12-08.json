@@ -1,0 +1,38 @@
+{
+  "batch_id": "BL-SUBSCRIPTION-EQUIV-MONTHLY",
+  "fix_round": 0,
+  "created_at": "2026-12-08T06:59:43Z",
+  "waiting": null,
+  "verdicts": [
+    {
+      "feature_id": "F001",
+      "result": "PASS",
+      "evidence": "源码审计 src/shared/subscription-equivalent.ts（零 DB/Next.js 依赖）与实测 vitest：tests/shared/subscription-equivalent.test.ts 14/14 passed；Evaluator 对抗探针 tests/evaluator/bl-subscription-equiv-monthly.test.ts §1-§3 7/7 passed，覆盖 EQUIVALENT_MONTH_SECONDS=2592000、ΣC_k/Σm_k 比值聚合、Cursor 31 天精确折算、±120s 重置抖动合并与 >120s 拆分、>0.005 非单调回落拆分、>=0.999 首次触顶饱和截断、双锚点（delta_only vs full_cycle 及 segIdx>0 强制 delta_only）、30 天套餐变更截断、Antigravity 双池与前缀剥离、GrokBuild 占比剔除与回落 total_pool、多账号重叠/非重叠/共设备 caveat 判定及置信度与 fail-closed 状态机；npm run verify 0 errors。",
+      "steps_to_reproduce": "npx vitest run tests/shared/subscription-equivalent.test.ts tests/evaluator/bl-subscription-equiv-monthly.test.ts && npm run verify"
+    },
+    {
+      "feature_id": "F002",
+      "result": "PASS",
+      "evidence": "源码审计 src/server/subscription-equivalent.ts 与 app/api/quota/equivalent/route.ts 及实测 vitest：tests/server/subscription-equivalent.test.ts 5/5 passed + Evaluator 探针 §4 3/3 passed，验证 QuotaSnapshot 38 天 LAG+LEAD 变更点压缩 CTE、无快照单查询短路、按需 jsonb_to_recordset 前置存在性探测、单次 jsonb_to_recordset UsageEvent 聚合与 getEffectivePrices()/sumCostAcrossModels()（含 DB ModelPrice overlay）对齐；withFreshCache ttlMs=120000 仅挂 quota/usage/modelPrices 标签（不挂 devices/deviceNames/budgets/timezone），心跳零重扫、120s 过期重算、跨租户隔离；GET /api/quota/equivalent 经 requireSession() 鉴权；git diff 52efe79..14f85cd 确认冻结文件 src/server/quota.ts、src/shared/quota-presentation.ts、src/server/fresh-cache.ts、src/shared/agent-feature-version.ts、prisma/schema.prisma 零修改且全局无 unstable_cache(。",
+      "steps_to_reproduce": "git diff --name-only 52efe79..14f85cd -- src/server/quota.ts src/shared/quota-presentation.ts src/server/fresh-cache.ts src/shared/agent-feature-version.ts prisma/schema.prisma && npx vitest run tests/server/subscription-equivalent.test.ts tests/evaluator/bl-subscription-equiv-monthly.test.ts"
+    },
+    {
+      "feature_id": "F003",
+      "result": "PASS",
+      "evidence": "源码审计 app/page.tsx、app/_components/subscription-collapsible.tsx、app/_components/subscription-card.tsx、messages/zh-CN.json、messages/en.json 及 SSR/i18n 测试：tests/shared/subscription-equivalent-ui.test.ts 3/3 passed + Evaluator 探针 §5 2/2 passed，验证 app/page.tsx 并行预热与 <Suspense> <SubscriptionSection> 注入；不传 equivalentMonthly 时保持 100% 向后兼容；传入时在折叠摘要栏与 4 家卡片内嵌轻量 EquivalentMonthlyCallout（无新增 <Card>/shadow-3xl/<details>）；currentPlanLabel XSS 载荷严格 HTML 转义、NaN/Infinity/<=0 USD 安全降级为 \"—\"/隐藏总计胶囊；zh-CN 与 en 的 subscription.equivalent.* 全部叶子键与占位符参数 100% 对称。",
+      "steps_to_reproduce": "npx vitest run tests/shared/subscription-equivalent-ui.test.ts tests/evaluator/bl-subscription-equiv-monthly.test.ts"
+    },
+    {
+      "feature_id": "F004",
+      "result": "PASS",
+      "evidence": "独立全量 L1 复验通过：npx prisma generate 退出 0；npm run lint 0 errors / 0 warnings；npm run verify 0 errors；env -u BACKEND_REVIEW_DB_URL -u EVAL_PERF_INDEX_DB_URL npx vitest run --exclude tests/evaluator/bl-homepage-realtime-sync.test.ts 输出 149 passed | 75 skipped (224) 文件、1759 passed | 221 skipped (1980) 用例；env -u AUTH_SECRET npm run build PASS（/ 与 /api/quota/equivalent 均成功构建）；独立核查 git log --oneline 52efe79..14f85cd -- tests/evaluator/bl-homepage-realtime-sync.test.ts src/server/summaries.ts 输出为空，并实跑该测试复现 468 行 expected +0 to be 1000（326 行硬编码 2026-12-07 跨日日期锁所致，与本批正交且已登记 backlog.json BL-TEST-REALTIME-SYNC-DATE-PIN）。",
+      "steps_to_reproduce": "npm run lint && npm run verify && env -u BACKEND_REVIEW_DB_URL -u EVAL_PERF_INDEX_DB_URL npx vitest run --exclude tests/evaluator/bl-homepage-realtime-sync.test.ts && env -u AUTH_SECRET npm run build"
+    },
+    {
+      "feature_id": "F005",
+      "result": "PASS",
+      "evidence": "隔离上下文独立 Evaluator 逐文件审计 git diff 52efe79..14f85cd 全部源码与 docs/specs/BL-SUBSCRIPTION-EQUIV-MONTHLY-spec.md，新增独立对抗探针 tests/evaluator/bl-subscription-equiv-monthly.test.ts（12/12 passed），独立复验全量 L1 全部通过，产出本 verdict JSON（严格匹配 verdict-artifact.schema.json）与 docs/test-reports/BL-SUBSCRIPTION-EQUIV-MONTHLY-signoff-2026-12-08.md，[L2] 未执行，待部署生产后授权走查。",
+      "steps_to_reproduce": "npx vitest run tests/evaluator/bl-subscription-equiv-monthly.test.ts && python3 -c \"import json; d=json.load(open('docs/test-reports/BL-SUBSCRIPTION-EQUIV-MONTHLY-verdict-2026-12-08.json')); print(len(d['verdicts']))\""
+    }
+  ]
+}

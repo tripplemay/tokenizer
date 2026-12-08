@@ -39,7 +39,7 @@
       "title": "独立隔离 Evaluator 审校、对抗探针实证与 L1 复验",
       "priority": "high",
       "executor": "evaluator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "独立隔离上下文 Evaluator 审计全部源码改动与 spec；新增并全过 tests/evaluator/bl-subscription-equiv-monthly.test.ts；复验全量 L1 通过；产出符合 verdict-artifact.schema.json 的 verdict json 与 signoff 报告并切 status 至 done。"
     }
   ]
