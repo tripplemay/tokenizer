@@ -500,6 +500,8 @@ model HarnessModeIntent {
   stagedCommitSha  String?
   failureCode      String?
   failureDetail    String?
+  /// 失败终态邮件通知 claim 标记（BL-MODE-INTENT-DELIVERY）：null=待通知；发送失败复位重试
+  notifiedAt       DateTime?
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 

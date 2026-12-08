@@ -23,7 +23,7 @@
       "title": "HarnessModeIntent.notifiedAt 增量迁移并复用闸门 Resend 通道实现失败终态通知",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "prisma/schema.prisma 的 HarnessModeIntent 新增可空列 notifiedAt DateTime? 及对应纯增量 SQL 迁移（ALTER TABLE ADD COLUMN），prisma validate/generate 通过；src/server/harness-gate-notify.ts 抽出共用 Resend 发送并导出 renderFailedModeIntentEmail 与 notifyFailedModeIntent（原子 notifiedAt claim 恰一次 + 仅在已 claim 发送失败时复位 null + 8s 超时 + fail-open 永不 throw）；tests/server/harness-gate-notify.test.ts 全绿。"
     },
     {
