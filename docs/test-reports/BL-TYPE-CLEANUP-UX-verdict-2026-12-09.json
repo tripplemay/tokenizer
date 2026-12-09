@@ -1,0 +1,38 @@
+{
+  "batch_id": "BL-TYPE-CLEANUP-UX",
+  "fix_round": 1,
+  "created_at": "2026-12-09T05:14:00Z",
+  "waiting": null,
+  "verdicts": [
+    {
+      "feature_id": "F001",
+      "result": "PASS",
+      "evidence": "tsconfig.json enables compilerOptions.strictNullChecks=true; all 13 dead Horizon UI dependencies (@chakra-ui/{hooks,modal,popover,portal,system,tooltip}, @emotion/{react,styled}, @tanstack/react-table, framer-motion, react-calendar, react-custom-scrollbars-2, recharts) are absent from package.json, package-lock.json, and all app/ and src/ imports; package.json lint script runs 'eslint app src --ext .ts,.tsx --max-warnings=0' (not next lint); removed legacy files (src/AppWrappers.tsx, src/styles/MiniCalendar.css, src/styles/Contact.css, FooterAuthDefault.tsx, MiniCalendar.tsx, Scrollbar.tsx, unused template components) are absent while all 15 active src/components/ files remain working; npm run lint (exit 0), npm run verify (exit 0), and env -u AUTH_SECRET npm run build (exit 0, 7/7 static pages) all passed on HEAD 68354a3758887bc59b05c77faf6cc2ca8e0bc91d. Hard boundaries verified: 0 changes in prisma/, src/cli/, src/shared/agent-feature-version.ts (10/9), src/shared/agent-releases.json (1.8.0), and framework/.",
+      "steps_to_reproduce": "Run git -c core.fileMode=false diff --name-only 41be8b21f7d69d89d4309e1a5bcec93f7b05b5a8..HEAD; run rg -n '@chakra-ui/|@emotion/|@tanstack/react-table|framer-motion|react-calendar|react-custom-scrollbars-2|recharts' app src; run npx vitest run tests/evaluator/bl-type-cleanup-ux.test.ts; run npm run lint && npm run verify."
+    },
+    {
+      "feature_id": "F002",
+      "result": "PASS",
+      "evidence": "Fix round 1 commit 68354a3758887bc59b05c77faf6cc2ca8e0bc91d added 'app' to CLIENT_MESSAGE_NAMESPACES in src/shared/client-messages.ts. Verified: (1) Dark-mode zero-FOUC checks pass across src/shared/theme.ts (resolveInitialTheme + THEME_BOOTSTRAP_SCRIPT VM probes), app/layout.tsx (SSR tokenizer_theme cookie class='dark' + suppressHydrationWarning + static head script), and src/components/navbar/index.tsx (localStorage + cookie sync preserving aria-label='User menu' and >登录<); (2) pickClientMessages shrinks JSON payload by 73.97% on en (43647 -> 11362 bytes) and 74.16% on zh-CN (42603 -> 11010 bytes) while excluding server-only namespaces (home, events, project, device, login, subscription, onboarding, budgetBanner, timezone, common, harness.detail, devices.columns, modelDetail.title); (3) Rendering Navbar with brandText=getActiveRoute(routes, '/admin/pricing') ('app.name') inside NextIntlClientProvider with pickClientMessages(enMessages) resolved >Tokenizer</p> with zero MISSING_MESSAGE errors. Both tests/shared/client-messages-and-theme.test.ts and tests/evaluator/bl-type-cleanup-ux.test.ts F002 probes (3/3) passed.",
+      "steps_to_reproduce": "Run npx vitest run tests/shared/client-messages-and-theme.test.ts tests/evaluator/bl-type-cleanup-ux.test.ts."
+    },
+    {
+      "feature_id": "F003",
+      "result": "PASS",
+      "evidence": "app/_components/chart-a11y-summary.tsx exists and is wired into all 4 (and only 4) ApexCharts components (app/daily-usage-chart.tsx, app/daily-cost-chart.tsx, app/daily-source-chart.tsx, app/devices/daily-device-cost-chart.tsx). SSR rendering across both en and zh-CN verified role='region', localized aria-label, <p class='sr-only'>, <details>, <summary>, <table>, <caption class='sr-only'>, <th scope='col'>, and <th scope='row'>, plus empty-state sr-only summary without an empty <table>. Both tests/shared/chart-a11y.test.ts and tests/evaluator/bl-type-cleanup-ux.test.ts F003 probes (2/2) passed.",
+      "steps_to_reproduce": "Run npx vitest run tests/shared/chart-a11y.test.ts tests/evaluator/bl-type-cleanup-ux.test.ts -t 'F003|F-28'."
+    },
+    {
+      "feature_id": "F004",
+      "result": "PASS",
+      "evidence": "src/shared/enrollment-status.ts preserves 1-arg formatEnrollmentSuccessHeading ('已连接:...' / '新设备已连接') and supports optional localized labels. app/_components/enroll-flow-card.tsx, app/admin/pricing/page.tsx, and app/admin/pricing/pricing-actions.tsx render cleanly in en (zero CJK characters) and zh-CN across empty, populated (all 7 pricing statuses), and autoEnabled states while preserving ScanButton/PricingRowActions try/catch and aria-label/role='alert' contracts. messages/en.json and messages/zh-CN.json have 100% recursive key parity (995 leaf keys each), 100% {placeholder} parity, non-empty strings, and zero CJK in en.json. Both tests/shared/i18n-enroll-pricing.test.ts and tests/evaluator/bl-type-cleanup-ux.test.ts F004 probes (3/3) passed.",
+      "steps_to_reproduce": "Run npx vitest run tests/shared/i18n-enroll-pricing.test.ts tests/evaluator/bl-type-cleanup-ux.test.ts -t 'F004|i18n symmetry'."
+    },
+    {
+      "feature_id": "F005",
+      "result": "PASS",
+      "evidence": "Boundary audit on HEAD 68354a3758887bc59b05c77faf6cc2ca8e0bc91d confirmed 0 changes in prisma/, src/cli/, src/shared/agent-feature-version.ts (10/9), src/shared/agent-releases.json (1.8.0), and framework/. Independent shallow-clone & CRLF-safe probe suite tests/evaluator/bl-type-cleanup-ux.test.ts passed 11/11 (exit 0). All 4 full L1 gates passed sequentially: npm run lint (exit 0, 0 warnings, 0 errors), npm run verify (exit 0, strictNullChecks: true), env -u BACKEND_REVIEW_DB_URL -u EVAL_PERF_INDEX_DB_URL npm test (exit 0: 175 passed | 75 skipped (250) files; 2064 passed | 221 skipped (2285) tests), env -u AUTH_SECRET npm run build (exit 0, 7/7 static pages + dynamic routes).",
+      "steps_to_reproduce": "Run npx vitest run tests/evaluator/bl-type-cleanup-ux.test.ts && npm run lint && npm run verify && env -u BACKEND_REVIEW_DB_URL -u EVAL_PERF_INDEX_DB_URL npm test && env -u AUTH_SECRET npm run build."
+    }
+  ]
+}

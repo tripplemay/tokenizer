@@ -39,7 +39,7 @@
       "title": "独立 Evaluator 边界核查、对抗探针与全量 L1 复验收口",
       "priority": "high",
       "executor": "evaluator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "独立隔离 Evaluator 核查边界不越界（零 prisma/src/cli/fv/agent-releases/framework 改动），实测 strictNullChecks: true、13 死依赖移除、ESLint CLI、client messages 裁剪与全覆盖、暗色 SSR+脚本、4 图表 SSR 数据表、enrollFlow/admin.pricing 双语 SSR；编写 shallow-clone/CRLF 安全探针 tests/evaluator/bl-type-cleanup-ux.test.ts 并复验全量 L1，产出 audit/verdict/signoff 文档后本地收口。"
     }
   ]
