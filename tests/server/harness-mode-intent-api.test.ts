@@ -105,7 +105,7 @@ function modeSnapshot() {
       // formal device catalog, not to Tokenizer's adapter-name heuristics.
       toolCatalog: toolCatalog(),
       familyExclusive: true,
-      issues: []
+      issues: [] as string[]
     },
     gate: { pubInstalled: true, guardMode: "signature", pendingGateId: null },
     machinery: { denyListMerged: true, hooks: ["dispatch"], missing: [] },
@@ -115,7 +115,10 @@ function modeSnapshot() {
       intentExpiresAt: "2026-07-28T12:00:00.000Z",
       execution: {
         profile: "heterogeneous",
-        roleAssignments: { generator: "builder-codex", evaluator: "reviewer-kimi" }
+        roleAssignments: { generator: "builder-codex", evaluator: "reviewer-kimi" } as {
+          generator: string;
+          evaluator: string;
+        } | null
       },
       autonomy: { enabled: false, expiresAt: null }
     }
@@ -169,7 +172,7 @@ function legacyEmptyToolCatalogSnapshot() {
       agents: [],
       toolCatalog: [],
       familyExclusive: null,
-      issues: []
+      issues: [] as string[]
     }
   };
 }

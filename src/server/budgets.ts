@@ -71,10 +71,10 @@ async function computeBudgetStatuses(userId: string, includeDisabled: boolean): 
           where: { userId, id: { in: projectIds } },
           select: { id: true, name: true }
         })
-      : Promise.resolve([])
+      : Promise.resolve([] as Array<{ id: string; name: string }>)
   ]);
 
-  const projectNames = new Map(projects.map((p) => [p.id, p.name]));
+  const projectNames = new Map<string, string>(projects.map((p) => [p.id, p.name] as const));
   const normalizedRows: GroupedUsageRow[] = grouped.map((item) => ({
     model: item.model,
     projectId: item.projectId,

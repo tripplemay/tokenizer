@@ -398,7 +398,14 @@ describe("BL-DATA-COST-HARDENING Evaluator Adversarial Probes", () => {
 
       // Mock UsageEvent rows: 1M input + 0 output on claude-sonnet-4-6 ($3) per building interval (idx % 4 === 0)
       // and 1M output ($15) per fixing interval (idx % 4 === 2)
-      const usageRows = [];
+      const usageRows: Array<{
+        intervalIdx: bigint;
+        model: string;
+        inputTokens: bigint;
+        cachedInputTokens: bigint;
+        cacheWriteTokens: bigint;
+        outputTokens: bigint;
+      }> = [];
       let expectedTotal = 0;
       let expectedRework = 0;
       for (let i = 0; i < 75; i++) {

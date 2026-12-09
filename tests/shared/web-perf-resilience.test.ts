@@ -83,13 +83,14 @@ describe("Navigation UX, streaming, CSS cleanup & resilience (F003)", () => {
   it("removes duplicate Tailwind directives, blocking Google Fonts @imports, and unused global CSS", () => {
     const indexCss = readFileSync(resolve(ROOT, "src/styles/index.css"), "utf8");
     const appCss = readFileSync(resolve(ROOT, "src/styles/App.css"), "utf8");
-    const miniCss = readFileSync(resolve(ROOT, "src/styles/MiniCalendar.css"), "utf8");
     const layoutTsx = readFileSync(resolve(ROOT, "app/layout.tsx"), "utf8");
 
     expect(indexCss).not.toContain("@tailwind");
-    for (const css of [indexCss, appCss, miniCss]) {
+    for (const css of [indexCss, appCss]) {
       expect(css).not.toContain("fonts.googleapis.com");
     }
+    expect(existsSync(resolve(ROOT, "src/styles/MiniCalendar.css"))).toBe(false);
+    expect(existsSync(resolve(ROOT, "src/styles/Contact.css"))).toBe(false);
     expect(layoutTsx).not.toContain("Contact.css");
     expect(layoutTsx).not.toContain("MiniCalendar.css");
   });

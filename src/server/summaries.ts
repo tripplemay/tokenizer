@@ -775,11 +775,15 @@ export async function getModelDetail(tenantId: string, model: string, fromMs: nu
   const projectIds = topProjects.map((r) => r.projectId).filter((id): id is string => Boolean(id));
   const deviceIds = topDevices.map((r) => r.deviceId);
   const [projects, devices] = await Promise.all([
-    projectIds.length ? prisma.project.findMany({ where: { id: { in: projectIds }, userId: tenantId } }) : Promise.resolve([]),
-    deviceIds.length ? prisma.device.findMany({ where: { id: { in: deviceIds }, userId: tenantId } }) : Promise.resolve([])
+    projectIds.length
+      ? prisma.project.findMany({ where: { id: { in: projectIds }, userId: tenantId } })
+      : Promise.resolve([] as Awaited<ReturnType<typeof prisma.project.findMany>>),
+    deviceIds.length
+      ? prisma.device.findMany({ where: { id: { in: deviceIds }, userId: tenantId } })
+      : Promise.resolve([] as Awaited<ReturnType<typeof prisma.device.findMany>>)
   ]);
-  const projectById = new Map(projects.map((p) => [p.id, p]));
-  const deviceById = new Map(devices.map((d) => [d.id, d]));
+  const projectById = new Map(projects.map((p) => [p.id, p] as const));
+  const deviceById = new Map(devices.map((d) => [d.id, d] as const));
 
   const tokenAggregate = { inputTokens, cachedInputTokens, cacheWriteTokens, outputTokens };
 

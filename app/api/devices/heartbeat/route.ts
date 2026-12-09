@@ -142,7 +142,7 @@ export async function POST(request: NextRequest) {
         if (activeToken.count !== 1) throw new DeviceTokenRevokedError();
 
         const current = await tx.device.findUnique({
-          where: { id: body.device.id },
+          where: { id: device.id },
           select: { name: true, agentReleaseVersion: true, agentFeatureVersion: true }
         });
         if (!current) throw new DeviceTokenRevokedError();

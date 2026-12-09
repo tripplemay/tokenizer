@@ -17,8 +17,8 @@ vi.stubGlobal("React", React);
 afterAll(() => vi.unstubAllGlobals());
 
 const MANIFEST_RELEASE_VERSIONS = frameworkReleasesManifest.releases.map((release) => release.version);
-const LATEST_MANIFEST_VERSION = MANIFEST_RELEASE_VERSIONS.at(-1);
-const PREVIOUS_MANIFEST_VERSION = MANIFEST_RELEASE_VERSIONS.at(-2);
+const LATEST_MANIFEST_VERSION = MANIFEST_RELEASE_VERSIONS.at(-1)!;
+const PREVIOUS_MANIFEST_VERSION = MANIFEST_RELEASE_VERSIONS.at(-2)!;
 
 async function renderModeBadges(version: string): Promise<string> {
   const node = await ModeBadges({

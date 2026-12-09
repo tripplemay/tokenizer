@@ -95,7 +95,7 @@ function findElement(
 }
 
 const mockedIds = new Set<string>();
-function mockModule(id: string, factory: () => unknown) {
+function mockModule(id: string, factory: () => Record<string, unknown> | Promise<Record<string, unknown>>) {
   mockedIds.add(id);
   vi.doMock(id, factory);
 }

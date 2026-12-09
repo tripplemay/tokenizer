@@ -51,7 +51,7 @@ function modes() {
       assignments: { generator: "builder-codex", evaluator: "reviewer-kimi" },
       agents: [],
       familyExclusive: true,
-      issues: []
+      issues: [] as string[]
     },
     gate: { pubInstalled: true, guardMode: "signature", pendingGateId: null },
     machinery: { denyListMerged: true, hooks: ["dispatch"], missing: [] },

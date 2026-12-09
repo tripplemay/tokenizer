@@ -119,6 +119,7 @@ describe.skipIf(!DB_URL)("Falsification S2-R1-06: normal unattributed ingest vs 
     expect(nullProjectRanking?.name).toBe("Unknown Project");
     expect(nullProjectRanking?.totalTokens).toBe(1000);
 
+    if (!deviceDetail.device) throw new Error("Expected deviceDetail.device");
     const nullDevicePrj = deviceDetail.byProject.find((p) => p.projectId === null);
     expect(nullDevicePrj?.name).toBe("Unknown Project");
     expect(nullDevicePrj?.totalTokens).toBe(1000);

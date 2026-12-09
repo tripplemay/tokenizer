@@ -1,4 +1,4 @@
-import NextAuth, { type DefaultSession } from "next-auth";
+import NextAuth, { type DefaultSession, type NextAuthConfig } from "next-auth";
 import { PrismaAdapter } from "@auth/prisma-adapter";
 import Resend from "next-auth/providers/resend";
 import { prisma } from "@/server/db";
@@ -31,7 +31,7 @@ declare module "next-auth" {
 const resendKey = process.env.AUTH_RESEND_KEY;
 const emailFrom = process.env.AUTH_EMAIL_FROM ?? "no-reply@token.vpanel.cc";
 
-const providers = [];
+const providers: NextAuthConfig["providers"] = [];
 if (resendKey) {
   providers.push(
     Resend({

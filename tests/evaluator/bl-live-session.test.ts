@@ -46,7 +46,7 @@ function readRepoFile(relPath: string): string {
   return readFileSync(resolve(ROOT, relPath), "utf8").replace(/\r\n/g, "\n");
 }
 
-function mockModule(id: string, factory: () => unknown) {
+function mockModule(id: string, factory: () => Record<string, unknown> | Promise<Record<string, unknown>>) {
   mockedIds.add(id);
   vi.doMock(id, factory);
 }
