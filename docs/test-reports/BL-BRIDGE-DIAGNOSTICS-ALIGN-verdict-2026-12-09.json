@@ -1,0 +1,38 @@
+{
+  "batch_id": "BL-BRIDGE-DIAGNOSTICS-ALIGN",
+  "fix_round": 0,
+  "created_at": "2026-12-09T05:40:00Z",
+  "waiting": null,
+  "verdicts": [
+    {
+      "feature_id": "F001",
+      "result": "PASS",
+      "evidence": "Verified under python3 -I via tests/evaluator/bl-bridge-diagnostics-align.test.ts (probes 1 & 2) and test-vm-bridge-provider.py (41/41 OK): all 4 live modules in .claude/dispatch/transports/ and harness-template/templates/claude/dispatch/transports/ (session_bridge_kimi.py, session-bridge.py, vm-bridge-worker.py, vm-bridge-provider.py) inline the exact 16-entry GUEST_FAILURE_EXIT_CODES (10..25) and FALLBACK_GUEST_FAILURE_CATEGORY = 'guest_unit_failed'. RUNNER_NAMES in vm-bridge-provider.py remains the exact 3 files ('session-bridge.py', 'session_bridge_kimi.py', 'vm-bridge-worker.py'). Adversarial _guest_restricted_unit probe with toxic secrets in stdout/stderr confirmed 10..25 map to exact categories, unknown codes (1, 2, 127, 137, 255) fall back to 'guest_unit_failed', ProviderError exposes .failure_category and 'VM restricted provider unit failed (<category>)', and 0 guest stdout/stderr/prompt/secret substrings leak.",
+      "steps_to_reproduce": "Run npx vitest run tests/evaluator/bl-bridge-diagnostics-align.test.ts in /Users/yixingzhou/project/tokenizer and python3 -m unittest templates/claude/dispatch/test-vm-bridge-provider.py in /Volumes/ORICO/project/harness-template."
+    },
+    {
+      "feature_id": "F002",
+      "result": "PASS",
+      "evidence": "Verified live _materialize_terminal_message and run_acp_native_agent in .claude/dispatch/transports/session_bridge_kimi.py under python3 -I (tests/evaluator/bl-bridge-diagnostics-align.test.ts probe 3) and test-session-bridge-kimi.py (25/25 OK): fresh nested target and pre-existing 0644 single-link regular file are atomically replaced via sibling temp (O_CREAT|O_EXCL|O_WRONLY|O_NOFOLLOW, 0600, fsync, os.replace) with new inode, 0600 mode, st_nlink=1, and zero .tmp leftovers; symlink, multi-link hardlink (st_nlink=2), directory, FIFO, and symlinked parent directory all fail closed with KimiBridgeError(category='terminal_message_write_failed') leaving targets intact; empty and >1MiB payloads fail closed without overwriting existing file. session-bridge.md no longer claims Planner maps to coder and documents D8/D9, failure enums, and local_cli.sandbox boundary; external-bridge-provider.md, agents-registry.schema.json, and agents-registry.example.json clarify local_cli.sandbox applies strictly to local-cli fallback.",
+      "steps_to_reproduce": "Run npx vitest run tests/evaluator/bl-bridge-diagnostics-align.test.ts in /Users/yixingzhou/project/tokenizer and python3 -m unittest templates/claude/dispatch/test-session-bridge-kimi.py in /Volumes/ORICO/project/harness-template."
+    },
+    {
+      "feature_id": "F003",
+      "result": "PASS",
+      "evidence": "Verified /Volumes/ORICO/project/harness-template clean at 4e8bfd74bfd2914ba4fe5737e69934cbec021806 with local tag v1.10.2 pointing to 4e8bfd7 and zero push. VERSION='1.10.2', CHANGELOG.md and harness/framework-releases.json record 2026-12-09 v1.10.2. Re-executed all release/contract/L2/dispatch suites: validate-framework-release-contract.py (ok), test-framework-release-contract.py (12/12 OK), validate-contract-fixtures.py (ok), test-contract-fixtures.py (6/6 OK), test-vm-kimi-l2-probe.py (20/20 OK), test-consume-mode-intent-ledger.py (3/3 OK), test-local-state.sh (4/4 ok), and all 13 templates/claude/dispatch/test-*.py files (all OK; test-lifecycle.py 56 passed, 2 skipped of 58).",
+      "steps_to_reproduce": "In /Volumes/ORICO/project/harness-template, check git rev-parse HEAD v1.10.2^{commit} and run scripts/validate-framework-release-contract.py, scripts/validate-contract-fixtures.py, all tests/test-*.py, templates/claude/dispatch/test-*.py, and templates/claude/dispatch/test-local-state.sh."
+    },
+    {
+      "feature_id": "F004",
+      "result": "PASS",
+      "evidence": "Verified tokenizer sync at 9dce6812 against harness-template v1.10.2: .claude/harness.sh verify reports v1.10.2 (4e8bfd7) with 227 ok files and 1 intentional local modification (codex.json); 55/56 files in framework/templates/claude/dispatch/ match .claude/dispatch/ byte-for-byte; framework/VERSION and harness.json.framework.version both equal '1.10.2'; .agents-registry.json keeps kimi.local_cli.sandbox.env_set.KIMI_CODE_HOME='~/.kimi-code' and adds kimi.notes clarifying local-cli vs subagent.bridge; validate-dispatch.sh registry (15 capabilities) and tool-catalog.py catalog succeed; tests/shared/bridge-diagnostics-align.test.ts passes 4/4.",
+      "steps_to_reproduce": "Run bash .claude/harness.sh verify, bash .claude/dispatch/validate-dispatch.sh registry .agents-registry.json, python3 .claude/dispatch/tool-catalog.py catalog --registry .agents-registry.json --adapters .claude/dispatch/transports/adapters, and npx vitest run tests/shared/bridge-diagnostics-align.test.ts."
+    },
+    {
+      "feature_id": "F005",
+      "result": "PASS",
+      "evidence": "Cross-repo hard boundary audit confirmed zero edits in tokenizer prisma/, src/cli/, src/shared/agent-feature-version.ts (10/9), src/shared/agent-releases.json (1.8.0/fv=10), app/, and messages/ over git diff --name-only ce94c256..HEAD, and clean v1.10.2 (4e8bfd7) in harness-template. Wrote shallow-clone/CRLF-safe adversarial probe suite tests/evaluator/bl-bridge-diagnostics-align.test.ts (4/4 PASS) and re-ran all harness-template suites plus all 4 tokenizer L1 gates after test creation: npm run lint (0 warnings, 0 errors), npm run verify (exit 0), env -u BACKEND_REVIEW_DB_URL -u EVAL_PERF_INDEX_DB_URL npm test (177 passed | 75 skipped files, 2072 passed | 221 skipped tests), env -u AUTH_SECRET npm run build (7/7 static pages + dynamic routes).",
+      "steps_to_reproduce": "Run git -c core.fileMode=false diff --name-only ce94c256..HEAD, execute all 4 tokenizer L1 gates and harness-template suites after writing tests/evaluator/bl-bridge-diagnostics-align.test.ts, and validate this verdict with .claude/autonomous/validate-verdict-artifact.sh."
+    }
+  ]
+}

@@ -39,7 +39,7 @@
       "title": "独立 Evaluator 跨仓核查边界、零泄露与 D8/D9 覆盖探针并复验两仓全量测试后本地收口",
       "priority": "high",
       "executor": "evaluator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "独立隔离 Evaluator 核查两仓硬边界（zero prisma/cli/fv/agent-releases, RUNNER_NAMES 3 文件），实测 10..25 枚举零 stdout/stderr 泄露与 symlink/hardlink/dir/regular D9 覆盖行为，编写 shallow-clone/CRLF 安全探针 tests/evaluator/bl-bridge-diagnostics-align.test.ts，复验 harness-template 与 tokenizer 全部测试与 4 项 L1 门禁，产出 audit/verdict/signoff 后本地收口 done。"
     }
   ]
