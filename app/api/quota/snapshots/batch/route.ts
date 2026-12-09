@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { authenticateDeviceToken, forbidden, unauthorized } from "@/server/auth";
 import { prisma } from "@/server/db";
 import { invalidateUserQuotaCache } from "@/server/fresh-cache";
+import { persistQuotaSnapshotBatch } from "@/server/quota-retention";
 import { parseQuotaSnapshotBatchBody } from "@/shared/quota-batch";
 
 export const dynamic = "force-dynamic";
@@ -23,6 +24,7 @@ export async function POST(request: NextRequest) {
     return Response.json({ received: 0, inserted: 0 });
   }
 
+  const now = new Date();
   const rows = parsed.snapshots.map((s) => ({
     userId: token.userId,
     provider: s.provider,
@@ -33,11 +35,12 @@ export async function POST(request: NextRequest) {
     limitRaw: s.limitRaw != null ? BigInt(s.limitRaw) : null,
     unit: s.unit ?? null,
     resetsAt: s.resetsAt ?? null,
+    capturedAt: now,
     capturedBy: token.deviceId,
     rawJson: s.rawJson === undefined ? Prisma.JsonNull : (s.rawJson as Prisma.InputJsonValue),
   }));
 
-  const result = await prisma.quotaSnapshot.createMany({ data: rows });
+  const result = await persistQuotaSnapshotBatch(prisma, { userId: token.userId, rows, now });
   if (result.count > 0) invalidateUserQuotaCache(token.userId);
   return Response.json({ received: parsed.snapshots.length, inserted: result.count });
 }
