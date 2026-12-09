@@ -1,11 +1,13 @@
 "use client";
 
 import { memo, useMemo } from "react";
+import { useTranslations } from "next-intl";
 import BarChart from "@/components/charts/BarChart";
 import LineChart from "@/components/charts/LineChart";
 import { chartTypeVisuals } from "@/shared/chart-type";
 import { formatUsd } from "@/shared/format";
 import { escapeHtml } from "@/shared/html-escape";
+import { ChartA11ySummary } from "./_components/chart-a11y-summary";
 import { ChartTypeToggle } from "./_components/chart-type-toggle";
 import { useChartType } from "./_components/use-chart-type";
 
@@ -24,6 +26,7 @@ function sameCostRows(prev: DailyCostRow[], next: DailyCostRow[]): boolean {
 
 export const DailyCostChart = memo(
   function DailyCostChart({ data }: { data: DailyCostRow[] }) {
+    const t = useTranslations("chart");
     const [chartType, setChartType, chartTypeReady] = useChartType("daily-cost");
     const visuals = chartTypeVisuals(chartType);
 
@@ -88,8 +91,19 @@ export const DailyCostChart = memo(
       [visuals]
     );
 
+    const label = t("dailyCostLabel");
+    const totalCost = useMemo(() => data.reduce((sum, d) => sum + d.cost, 0), [data]);
+    const tableRows = useMemo(
+      () => data.map((d) => [d.date, formatUsd(d.cost)]),
+      [data]
+    );
+    const a11ySummary =
+      data.length > 0
+        ? t("a11y.summaryTotal", { title: label, count: data.length, total: formatUsd(totalCost) })
+        : t("a11y.emptySummary", { title: label });
+
     return (
-      <div className="flex h-full flex-col">
+      <div role="region" aria-label={label} className="flex h-full flex-col">
         <div className="mb-1 flex justify-end">
           <ChartTypeToggle value={chartType} onChange={setChartType} />
         </div>
@@ -100,6 +114,14 @@ export const DailyCostChart = memo(
             <LineChart chartData={series} chartOptions={options} ready={chartTypeReady} />
           )}
         </div>
+        <ChartA11ySummary
+          title={label}
+          summary={a11ySummary}
+          toggleLabel={t("a11y.showDataTable", { count: tableRows.length })}
+          caption={t("a11y.dataTableCaption", { title: label })}
+          columns={[t("a11y.date"), t("cost")]}
+          rows={tableRows}
+        />
       </div>
     );
   },

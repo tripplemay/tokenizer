@@ -616,7 +616,28 @@
     "total": "总计",
     "bar": "柱状图",
     "line": "折线图",
-    "typeToggle": "图表类型"
+    "typeToggle": "图表类型",
+    "cost": "费用",
+    "tokens": "Tokens",
+    "date": "日期",
+    "device": "设备",
+    "source": "来源",
+    "dailyUsageLabel": "每日 token 用量图表",
+    "dailyCostLabel": "每日费用图表",
+    "dailySourceLabel": "各来源每日用量图表",
+    "dailyDeviceCostLabel": "各设备每日费用图表",
+    "a11y": {
+      "showDataTable": "查看数据表（共 {count} 条）",
+      "dataTableCaption": "{title}数据表",
+      "emptySummary": "{title}：暂无数据。",
+      "summaryTotal": "{title}：共 {count} 个数据点，合计 {total}。",
+      "date": "日期",
+      "value": "数值",
+      "total": "总计",
+      "input": "输入",
+      "output": "输出",
+      "other": "其他"
+    }
   },
   "harness": {
     "pendingGates": "待批闸门",

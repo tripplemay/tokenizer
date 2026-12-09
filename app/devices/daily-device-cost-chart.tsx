@@ -1,11 +1,13 @@
 "use client";
 
 import { memo, useMemo } from "react";
+import { useTranslations } from "next-intl";
 import BarChart from "@/components/charts/BarChart";
 import LineChart from "@/components/charts/LineChart";
 import { chartTypeVisuals } from "@/shared/chart-type";
 import { formatUsd } from "@/shared/format";
 import { escapeHtml } from "@/shared/html-escape";
+import { ChartA11ySummary } from "../_components/chart-a11y-summary";
 import { ChartTypeToggle } from "../_components/chart-type-toggle";
 import { useChartType } from "../_components/use-chart-type";
 
@@ -43,6 +45,7 @@ function sameSeriesProps(
 
 export const DailyDeviceCostChart = memo(
   function DailyDeviceCostChart({ dates, series }: { dates: string[]; series: SeriesItem[] }) {
+    const t = useTranslations("chart");
     const [chartType, setChartType, chartTypeReady] = useChartType("daily-device-cost");
     // Per-device cost composes a daily total, so bar mode stacks. Line mode draws
     // one independent line per device (a stacked line reads as ambiguous bands).
@@ -118,8 +121,28 @@ export const DailyDeviceCostChart = memo(
       [visuals, safeDates, series, colors]
     );
 
+    const label = t("dailyDeviceCostLabel");
+    const { totalCost, tableRows } = useMemo(() => {
+      let grandTotal = 0;
+      const rows = safeDates.map((date, idx) => {
+        let dayTotal = 0;
+        const cells = series.map((s) => {
+          const v = Number(s.data[idx] ?? 0);
+          dayTotal += v;
+          return formatUsd(v);
+        });
+        grandTotal += dayTotal;
+        return [date, ...cells, formatUsd(dayTotal)];
+      });
+      return { totalCost: grandTotal, tableRows: rows };
+    }, [safeDates, series]);
+    const a11ySummary =
+      safeDates.length > 0
+        ? t("a11y.summaryTotal", { title: label, count: safeDates.length, total: formatUsd(totalCost) })
+        : t("a11y.emptySummary", { title: label });
+
     return (
-      <div className="flex h-full flex-col">
+      <div role="region" aria-label={label} className="flex h-full flex-col">
         <div className="mb-1 flex justify-end">
           <ChartTypeToggle value={chartType} onChange={setChartType} />
         </div>
@@ -130,6 +153,14 @@ export const DailyDeviceCostChart = memo(
             <LineChart chartData={series} chartOptions={options} ready={chartTypeReady} />
           )}
         </div>
+        <ChartA11ySummary
+          title={label}
+          summary={a11ySummary}
+          toggleLabel={t("a11y.showDataTable", { count: tableRows.length })}
+          caption={t("a11y.dataTableCaption", { title: label })}
+          columns={[t("a11y.date"), ...series.map((s) => s.name), t("a11y.total")]}
+          rows={tableRows}
+        />
       </div>
     );
   },

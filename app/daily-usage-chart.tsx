@@ -7,6 +7,7 @@ import LineChart from "@/components/charts/LineChart";
 import { chartTypeVisuals } from "@/shared/chart-type";
 import { formatTokens } from "@/shared/format";
 import { escapeHtml } from "@/shared/html-escape";
+import { ChartA11ySummary } from "./_components/chart-a11y-summary";
 import { ChartTypeToggle } from "./_components/chart-type-toggle";
 import { useChartType } from "./_components/use-chart-type";
 
@@ -156,8 +157,28 @@ export const DailyUsageChart = memo(
       };
     }, [visuals, granularity, inputLabel, outputLabel]);
 
+    const label = t("dailyUsageLabel");
+    const totalTokens = useMemo(
+      () => data.reduce((sum, d) => sum + d.inputTokens + d.outputTokens, 0),
+      [data]
+    );
+    const tableRows = useMemo(
+      () =>
+        data.map((d) => [
+          d.date,
+          formatTokens(d.inputTokens),
+          formatTokens(d.outputTokens),
+          formatTokens(d.inputTokens + d.outputTokens)
+        ]),
+      [data]
+    );
+    const a11ySummary =
+      data.length > 0
+        ? t("a11y.summaryTotal", { title: label, count: data.length, total: formatTokens(totalTokens) })
+        : t("a11y.emptySummary", { title: label });
+
     return (
-      <div className="flex h-full flex-col">
+      <div role="region" aria-label={label} className="flex h-full flex-col">
         <div className="mb-1 flex justify-end">
           <ChartTypeToggle value={chartType} onChange={setChartType} />
         </div>
@@ -168,6 +189,14 @@ export const DailyUsageChart = memo(
             <LineChart chartData={series} chartOptions={options} ready={chartTypeReady} />
           )}
         </div>
+        <ChartA11ySummary
+          title={label}
+          summary={a11ySummary}
+          toggleLabel={t("a11y.showDataTable", { count: tableRows.length })}
+          caption={t("a11y.dataTableCaption", { title: label })}
+          columns={[t("a11y.date"), t("a11y.input"), t("a11y.output"), t("a11y.total")]}
+          rows={tableRows}
+        />
       </div>
     );
   },

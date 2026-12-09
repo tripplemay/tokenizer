@@ -616,7 +616,28 @@
     "total": "Total",
     "bar": "Bar",
     "line": "Line",
-    "typeToggle": "Chart type"
+    "typeToggle": "Chart type",
+    "cost": "Cost",
+    "tokens": "Tokens",
+    "date": "Date",
+    "device": "Device",
+    "source": "Source",
+    "dailyUsageLabel": "Daily token usage chart",
+    "dailyCostLabel": "Daily cost chart",
+    "dailySourceLabel": "Daily usage by source chart",
+    "dailyDeviceCostLabel": "Daily cost by device chart",
+    "a11y": {
+      "showDataTable": "View data table ({count} rows)",
+      "dataTableCaption": "{title} data table",
+      "emptySummary": "{title}: no data available.",
+      "summaryTotal": "{title}: {count} data points, total {total}.",
+      "date": "Date",
+      "value": "Value",
+      "total": "Total",
+      "input": "Input",
+      "output": "Output",
+      "other": "Other"
+    }
   },
   "harness": {
     "pendingGates": "Pending gates",
