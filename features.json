@@ -7,7 +7,7 @@
       "title": "harness-template 实现 vm-v1 保留退出码 10..25 封闭失败类别枚举回传与零泄露单测",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "session_bridge_kimi.py、session-bridge.py、vm-bridge-worker.py、vm-bridge-provider.py 内联完全一致的 16 项 GUEST_FAILURE_EXIT_CODES (10..25) 与 FALLBACK_GUEST_FAILURE_CATEGORY='guest_unit_failed'；RUNNER_NAMES 保持 3 文件不变；_guest_restricted_unit 仅依据整数 returncode 映射 category（永不读取 guest stdout/stderr），ProviderError 包含 category 且单测验证全枚举、未知退出码回落与敏感串零泄露。"
     },
     {
@@ -15,7 +15,7 @@
       "title": "harness-template 对齐 terminal-message D9 安全原子覆盖并澄清 registry/文档边界",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "_materialize_terminal_message 使用同目录 0600 temp + fsync + os.replace 原子覆盖普通单链受托文件，并对 symlink/目录/st_nlink!=1 硬链接 fail-closed（category=terminal_message_write_failed）；session-bridge.md 修正过时 coder 映射描述并补全 D8/D9 与失败枚举契约；agents-registry.schema.json / example / external-bridge-provider.md 澄清 local_cli.sandbox 仅用于 local-cli 兜底；相关单测全绿。"
     },
     {
@@ -23,7 +23,7 @@
       "title": "harness-template 本地发版 v1.10.2 并跑通全部契约与 dispatch/L2 探针套件",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "VERSION 升至 1.10.2，framework-releases.json 与 CHANGELOG.md 同步记录 2026-12-09 v1.10.2；validate-framework-release-contract.py、test-framework-release-contract.py、validate-contract-fixtures.py、test-contract-fixtures.py、test-vm-kimi-l2-probe.py、dispatch 全部 unittest 与 test-local-state.sh 全绿；本地打 tag v1.10.2（零 push）。"
     },
     {
@@ -31,7 +31,7 @@
       "title": "tokenizer sync 至 v1.10.2、澄清 .agents-registry.json 并在全量 L1 绿灯下移交 verifying",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "harness.sh sync 与 verify 对齐 v1.10.2 无冲突；.agents-registry.json 保留 kimi.local_cli.sandbox.env_set.KIMI_CODE_HOME 并补充 kimi.notes 澄清边界；新增 tests/shared/bridge-diagnostics-align.test.ts 验证 sync 一致性、注册表校验、10..25 枚举与原子覆盖；tokenizer 全量 lint/verify/vitest/next build 全绿且零 prisma/cli/fv/agent-releases 改动。"
     },
     {

@@ -1,12 +1,12 @@
 {
-  "status": "building",
+  "status": "verifying",
   "user_goal": "Batch 10 vm-v1 Bridge 失败类别回传、terminal-message 覆盖对齐与注册表边界澄清（BL-BRIDGE-DIAGNOSTICS-ALIGN，跨仓：harness-template v1.10.2 + tokenizer sync）。",
   "total_features": 5,
-  "completed_features": 0,
+  "completed_features": 4,
   "fix_rounds": 0,
   "current_sprint": "BL-BRIDGE-DIAGNOSTICS-ALIGN",
   "dashboard_url": null,
-  "last_updated": "2026-12-09T12:27:00Z",
+  "last_updated": "2026-12-09T12:37:00Z",
   "reference_docs": [
     "docs/specs/BL-BRIDGE-DIAGNOSTICS-ALIGN-spec.md",
     "docs/test-reports/BL-NATIVE-SUBAGENT-BRIDGES-reverify2-F003-2026-08-04.md"
@@ -19,10 +19,32 @@
   },
   "role_assignments": null,
   "evaluator_feedback": null,
-  "generator_handoff": null,
+  "generator_handoff": {
+    "batch": "BL-BRIDGE-DIAGNOSTICS-ALIGN",
+    "base_sha": "ce94c256",
+    "harness_template_base_sha": "027c369",
+    "harness_template_release": "v1.10.2 (4e8bfd7)",
+    "harness_template_commits": [
+      "a62cdbb (F001: bounded 16-category guest failure enum via reserved exit codes 10..25)",
+      "6208ca1 (F002: atomic D8/D9 terminal-message overwrite + session/provider docs & registry schema/example)",
+      "4e8bfd7 (F003: local release v1.10.2 + fixtures.json + run-vm-kimi-l2-probe.py D8 alignment + tag v1.10.2)"
+    ],
+    "commits": [
+      "9ba723b5 (spec lock, backlog cleanup & 5-feature ledger)",
+      "bc3d0172 (F004: harness.sh sync v1.10.2, .agents-registry.json kimi.notes boundary & bridge-diagnostics-align.test.ts)"
+    ],
+    "l1_verification": {
+      "harness_template": "PASS (release-contract 12 OK, contract-fixtures 6 OK, test-vm-kimi-l2-probe 20 OK, all 14 dispatch/console python test scripts OK, test-local-state 4/4 ok)",
+      "lint": "PASS (eslint app src --ext .ts,.tsx --max-warnings=0: 0 warnings, 0 errors)",
+      "verify": "PASS (prisma generate && tsc --noEmit: 0 errors)",
+      "test": "PASS (vitest run with BACKEND_REVIEW_DB_URL & EVAL_PERF_INDEX_DB_URL unset: 176 passed | 75 skipped (251) files, 2068 passed | 221 skipped (2289) tests)",
+      "build": "PASS (prisma generate && next build with AUTH_SECRET unset, 7/7 static pages)"
+    },
+    "remaining_evaluator_feature": "F005 (cross-repo boundary audit, zero guest stdout/stderr leak probes, D8/D9 symlink/hardlink/dir/regular overwrite probes, shallow-clone/CRLF-safe tests/evaluator/bl-bridge-diagnostics-align.test.ts & final L1 across both repos)"
+  },
   "session_notes": {
-    "planning": "【BL-BRIDGE-DIAGNOSTICS-ALIGN planning->building，2026-12-09，0/5】完成跨仓实况核查（harness-template v1.10.1 / 027c369；tokenizer ce94c256）：确定采用 POSIX 保留退出码 10..25 封闭映射 16 类 guest failure_category 并严禁 读取 guest stdout/stderr；确定 _materialize_terminal_message 改用同目录 0600 临时文件 + fsync + os.replace 原子覆盖普通单链文件并拒绝 symlink/hardlink/目录；保留 kimi.local_cli.sandbox.env_set.KIMI_CODE_HOME 并通过 schema/示例/文档/kimi.notes 澄清其仅用于 local-cli 兜底。用户确认后锁盘进 building。",
-    "building": null,
+    "planning": "【BL-BRIDGE-DIAGNOSTICS-ALIGN planning->building，2026-12-09，0/5】完成跨仓实况核查（harness-template v1.10.1 / 027c369；tokenizer ce94c256）：确定采用 POSIX 保留退出码 10..25 封闭映射 16 类 guest failure_category 并严禁读取 guest stdout/stderr；确定 _materialize_terminal_message 改用同目录 0600 临时文件 + fsync + os.replace 原子覆盖普通单链文件并拒绝 symlink/hardlink/目录；保留 kimi.local_cli.sandbox.env_set.KIMI_CODE_HOME 并通过 schema/示例/文档/kimi.notes 澄清其仅用于 local-cli 兜底。用户确认后锁盘进 building。",
+    "building": "【BL-BRIDGE-DIAGNOSTICS-ALIGN building->verifying，2026-12-09，4/5】完成跨仓 F001 (a62cdbb)、F002 (6208ca1)、F003 (4e8bfd7 / tag v1.10.2) 及 tokenizer F004 (bc3d0172)：在 harness-template 4 个 transport 文件内联一致的 16 项 GUEST_FAILURE_EXIT_CODES (10..25) 与 guest_unit_failed 回落（保持 RUNNER_NAMES 3 文件），重构 _materialize_terminal_message 为安全原子覆盖（支持 D9 覆盖并阻断 symlink/硬链接/目录），修正过时 docs 与 schema/example 并顺带修复 run-vm-kimi-l2-probe.py 对 D8 deliverable_channels 的预存校验漂移；发版 v1.10.2 后 tokenizer 经 harness.sh sync 无冲突对齐、保留 KIMI_CODE_HOME 并补齐 kimi.notes 澄清，新增 bridge-diagnostics-align.test.ts，两仓及 4 项 L1 全绿，纯本地未推送，移交独立 Evaluator 验收 F005。",
     "verifying": null
   },
   "features": [],
