@@ -1,12 +1,12 @@
 {
-  "status": "building",
+  "status": "verifying",
   "user_goal": "Batch 9 全仓类型收紧与前端工程收尾（BL-TYPE-CLEANUP-UX）：正式启用 tsconfig strictNullChecks: true、清理 13 个零引用 Horizon UI 模板死依赖与无用组件、迁移 ESLint CLI、补齐 F-21 暗色防闪烁与 client messages 按需裁剪、F-28 图表无障碍摘要/数据表，以及 enroll-flow-card / admin/pricing 全量双语 i18n。",
   "total_features": 5,
-  "completed_features": 0,
+  "completed_features": 4,
   "fix_rounds": 0,
   "current_sprint": "BL-TYPE-CLEANUP-UX",
   "dashboard_url": null,
-  "last_updated": "2026-12-09T12:00:00Z",
+  "last_updated": "2026-12-09T12:06:00Z",
   "reference_docs": [
     "docs/test-reports/frontend-code-review-2026-08-10.md",
     "docs/specs/BL-TYPE-CLEANUP-UX-spec.md"
@@ -19,10 +19,27 @@
   },
   "role_assignments": null,
   "evaluator_feedback": null,
-  "generator_handoff": null,
+  "generator_handoff": {
+    "batch": "BL-TYPE-CLEANUP-UX",
+    "base_sha": "41be8b21f7d69d89d4309e1a5bcec93f7b05b5a8",
+    "commits": [
+      "631ab7e (spec lock, backlog cleanup & 5-feature ledger)",
+      "65b36bb (F001 strictNullChecks: true, remove 13 dead deps & 91 legacy files, migrate lint to ESLint CLI)",
+      "5a9ee59 (F002 F-21 zero-FOUC dark mode cookie/SSR/bootstrap script & pickClientMessages trim)",
+      "6043e47f (F003 F-28 ChartA11ySummary region + details table wired across all 4 ApexCharts components)",
+      "787e0e4f (F004 EnrollFlowCard & admin/pricing bilingual i18n, 100% locale parity & SSR tests)"
+    ],
+    "l1_verification": {
+      "lint": "PASS (eslint app src --ext .ts,.tsx --max-warnings=0: 0 warnings, 0 errors)",
+      "verify": "PASS (prisma generate && tsc --noEmit with strictNullChecks: true: 0 errors)",
+      "test": "PASS (vitest run with BACKEND_REVIEW_DB_URL & EVAL_PERF_INDEX_DB_URL unset: 174 passed | 75 skipped (249) files, 2053 passed | 221 skipped (2274) tests)",
+      "build": "PASS (prisma generate && next build with AUTH_SECRET unset, 7/7 static pages)"
+    },
+    "remaining_evaluator_feature": "F005 (boundary invariance, strictNullChecks/dead-dep/ESLint CLI/pickClientMessages/dark-mode/chart-a11y/i18n checks, shallow-clone/CRLF-safe tests/evaluator/bl-type-cleanup-ux.test.ts & final L1)"
+  },
   "session_notes": {
     "planning": "【BL-TYPE-CLEANUP-UX planning->building，2026-12-09，0/5】完成仓库实态盘点与规划锁定：HEAD=41be8b21f7d69d89d4309e1a5bcec93f7b05b5a8；实测 npx tsc --noEmit --strictNullChecks 共 23 处报错（5 生产文件 + 8 测试文件）；确认 13 个 Horizon UI 模板依赖在 app/ 与在用 src/components/ 零引用；确认 Navbar 使用 localStorage('darkmode') 切换 .dark；确认 4 个 ApexCharts 图表与 enroll-flow-card / admin/pricing 需补齐无障碍与双语 i18n。用户回复「确认」，锁定 5 项 Feature 与零 DB/CLI/fv/framework 边界进入 building。",
-    "building": null,
+    "building": "【BL-TYPE-CLEANUP-UX building->verifying，2026-12-09，4/5】完成 F001 (65b36bb)、F002 (5a9ee59)、F003 (6043e47f)、F004 (787e0e4f)：清退 13 个 Horizon UI 死依赖与 91 个无用模板文件、迁移 lint 至 eslint CLI --max-warnings=0、修复全仓 strictNullChecks 报错并正式开启 strictNullChecks: true；新增 src/shared/theme.ts 与 src/shared/client-messages.ts 实现首屏暗色无闪烁（Cookie + SSR html.dark + static bootstrap script）并裁剪 NextIntlClientProvider 载荷；新增 ChartA11ySummary 接入全部 4 个 ApexCharts 图表；抽离 EnrollFlowCard 与 admin/pricing 全量双语文案（保持 formatEnrollmentSuccessHeading 1 参向后兼容与 ScanButton/PricingRowActions 既定无障碍与 try/catch 契约）。全量 L1（eslint / tsc strictNullChecks / vitest 174 passed files, 2053 passed tests / next build）全绿，保持纯本地未推送，移交独立 Evaluator 验收 F005。",
     "verifying": null
   },
   "features": [],

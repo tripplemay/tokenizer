@@ -7,7 +7,7 @@
       "title": "清理 13 个零引用模板依赖与无用组件、迁移 ESLint CLI 并启用 strictNullChecks",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "package.json 移除 13 个零引用模板死依赖且 lint 迁移为 eslint app src --ext .ts,.tsx --max-warnings=0；清理未使用的 legacy 模板组件及 MiniCalendar/Contact CSS 并更新 web-perf-resilience.test.ts；修复 5 个生产文件与 8 个测试文件共 23 处报错并在 tsconfig.json 启用 strictNullChecks: true；lint/verify/相关单测全绿。"
     },
     {
@@ -15,7 +15,7 @@
       "title": "F-21 暗色首屏防闪烁（Cookie + SSR + 内联脚本）与 Client Messages 按需裁剪",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "新增 src/shared/theme.ts 与 src/shared/client-messages.ts；app/layout.tsx 服务端读 cookie 设置 html.dark 与内联 THEME_BOOTSTRAP_SCRIPT，并仅向 NextIntlClientProvider 传入 pickClientMessages 裁剪后文案（体积缩减 >50% 且全量覆盖所有 use client 组件 useTranslations 命名空间）；Navbar 同步写入 localStorage 与 cookie；单测与 verify/lint 全绿。"
     },
     {
@@ -23,7 +23,7 @@
       "title": "F-28 四个 ApexCharts 图表无障碍区域、摘要与可展开数据表",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "新增 app/_components/chart-a11y-summary.tsx 并在 daily-usage-chart.tsx、daily-cost-chart.tsx、daily-source-chart.tsx、devices/daily-device-cost-chart.tsx 四个图表接入 role='region' aria-label 与双语可展开语义 <table>；messages/{en,zh-CN}.json chart.a11y 对称；tests/shared/chart-a11y.test.ts 覆盖 en/zh-CN SSR 渲染。"
     },
     {
@@ -31,7 +31,7 @@
       "title": "EnrollFlowCard 与 admin/pricing 全量双语 i18n、全量键对称及 L1 门禁移交",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "formatEnrollmentSuccessHeading 保留 1 参兼容并支持可选 labels；enroll-flow-card.tsx、admin/pricing/page.tsx、pricing-actions.tsx 全量抽离双语文案；messages/en.json 与 messages/zh-CN.json 键全量对称；tests/shared/i18n-enroll-pricing.test.ts 与全量 L1（lint/verify/npm test/next build）全绿并推进至 verifying。"
     },
     {
