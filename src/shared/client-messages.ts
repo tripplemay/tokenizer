@@ -1,6 +1,7 @@
 import type { AbstractIntlMessages } from "next-intl";
 
 export const CLIENT_MESSAGE_NAMESPACES = [
+  "app",
   "nav",
   "relative",
   "clientStatus",

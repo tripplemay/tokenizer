@@ -190,6 +190,7 @@ describe("pickClientMessages pruning & full client key coverage", () => {
       ]) {
         expect(pruned).not.toHaveProperty(excluded);
       }
+      expect(getNestedPath(pruned, "app.name")).toBe("Tokenizer");
       expect(getNestedPath(pruned, "harness.detail")).toBeUndefined();
       expect(getNestedPath(pruned, "devices.columns")).toBeUndefined();
       expect(getNestedPath(pruned, "modelDetail.title")).toBeUndefined();
