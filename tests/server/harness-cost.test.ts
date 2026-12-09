@@ -20,11 +20,17 @@ vi.mock("next/cache", () => ({
 }));
 
 import {
+  aggregateOverflowPhases,
+  MAX_CURRENT_BATCH_TRANSITIONS,
   MAX_PHASE_INTERVALS,
   CLOSED_BATCH_NOW_MS,
+  HARNESS_COST_BOUNDARY_GAP_WARN_MS,
+  HARNESS_COST_STALE_WINDOW_MS,
   batchCostCacheNowMs,
   buildPhaseIntervals,
+  computeMaxBoundaryGapMs,
   getBatchCost,
+  loadCurrentBatchTransitionsMap,
   type TransitionLike
 } from "../../src/server/harness-cost";
 import { estimateCost } from "../../src/shared/model-pricing";
@@ -98,21 +104,21 @@ describe("buildPhaseIntervals（纯函数，无 prisma mock 依赖）", () => {
     expect(intervals[0].start.toISOString()).toBe("2026-08-10T10:00:00.000Z");
   });
 
-  it("merges oldest intervals beyond the cap instead of growing unbounded", () => {
+  it("preserves all intervals beyond 60 without mutating phase or fixRounds labels (F-31 fix)", () => {
     const seq: TransitionLike[] = [];
     for (let i = 0; i < MAX_PHASE_INTERVALS + 20; i += 1) {
       seq.push(
         t({
-          fromStatus: i === 0 ? null : "fixing",
+          fromStatus: i === 0 ? null : i % 2 === 0 ? "reverifying" : "fixing",
           toStatus: i % 2 === 0 ? "fixing" : "reverifying",
-          fixRounds: Math.floor(i / 2),
+          fixRounds: Math.floor(i / 2) + 1,
           observedAt: new Date(Date.UTC(2026, 7, 10, 0, i)).toISOString()
         })
       );
     }
     const intervals = buildPhaseIntervals(seq, NOW);
-    expect(intervals).toHaveLength(MAX_PHASE_INTERVALS);
-    // 合并方向：最旧被吸收——首区间起点仍是全序列最早时刻，窗口无缝
+    expect(intervals).toHaveLength(MAX_PHASE_INTERVALS + 20);
+    expect(intervals[0]).toMatchObject({ phase: "fixing", fixRounds: 1 });
     expect(intervals[0].start.toISOString()).toBe("2026-08-10T00:00:00.000Z");
     for (let i = 1; i < intervals.length; i += 1) {
       expect(intervals[i].start.getTime()).toBe(intervals[i - 1].end.getTime());
@@ -371,5 +377,149 @@ describe("getBatchCost", () => {
     await getBatchCost("active-user", { projectId: "p1", repoKey: null }, TRANSITIONS, NOW.getTime());
     await getBatchCost("active-user", { projectId: "p1", repoKey: null }, TRANSITIONS, NOW.getTime() + 60_000);
     expect(mocks.prisma.$queryRaw).toHaveBeenCalledTimes(2);
+  });
+
+  it("caps stale non-done batches at reportedAt after 15min offline and freezes cache key", async () => {
+    const staleReportedAt = new Date(NOW.getTime() - HARNESS_COST_STALE_WINDOW_MS - 60_000);
+    const activeReportedAt = new Date(NOW.getTime() - HARNESS_COST_STALE_WINDOW_MS + 60_000);
+
+    const cappedIntervals = buildPhaseIntervals(TRANSITIONS, NOW, { reportedAt: staleReportedAt });
+    const cappedLast = cappedIntervals.at(-1)!;
+    expect(cappedLast.openEnded).toBe(false);
+    expect(cappedLast.staleClosed).toBe(true);
+    expect(cappedLast.end.getTime()).toBe(staleReportedAt.getTime());
+
+    // Active within 15min remains openEnded
+    const liveIntervals = buildPhaseIntervals(TRANSITIONS, NOW, { reportedAt: activeReportedAt });
+    expect(liveIntervals.at(-1)!.openEnded).toBe(true);
+    expect(liveIntervals.at(-1)!.staleClosed).toBeUndefined();
+
+    // Cache key freezes deterministically once stale across subsequent 30s ticks
+    const expectedFrozenKey = staleReportedAt.getTime() + HARNESS_COST_STALE_WINDOW_MS + 1;
+    expect(batchCostCacheNowMs(TRANSITIONS, NOW.getTime(), { reportedAt: staleReportedAt })).toBe(expectedFrozenKey);
+    expect(batchCostCacheNowMs(TRANSITIONS, NOW.getTime() + 120_000, { reportedAt: staleReportedAt })).toBe(
+      expectedFrozenKey
+    );
+
+    const r1 = await getBatchCost("stale-user", { projectId: "p1", repoKey: null }, TRANSITIONS, NOW.getTime(), {
+      reportedAt: staleReportedAt
+    });
+    const r2 = await getBatchCost("stale-user", { projectId: "p1", repoKey: null }, TRANSITIONS, NOW.getTime() + 120_000, {
+      reportedAt: staleReportedAt
+    });
+    expect(mocks.prisma.$queryRaw).toHaveBeenCalledOnce();
+    expect(r1).toMatchObject({
+      staleCapped: true,
+      staleCappedAtIso: staleReportedAt.toISOString(),
+      windowEndIso: staleReportedAt.toISOString()
+    });
+    expect(r1?.phases.at(-1)).toMatchObject({ openEnded: false, staleClosed: true });
+    expect(r2).toEqual(r1);
+  });
+
+  it("prices all >60 intervals accurately without relabeling phases and aggregates display rows cleanly", async () => {
+    const seq: TransitionLike[] = [];
+    for (let i = 0; i < 75; i += 1) {
+      const isFixing = i >= 45;
+      seq.push(
+        t({
+          fromStatus: i === 0 ? null : isFixing ? "fixing" : "building",
+          toStatus: isFixing ? "fixing" : "building",
+          fixRounds: isFixing ? 1 : 0,
+          observedAt: new Date(Date.UTC(2026, 7, 10, 0, i)).toISOString()
+        })
+      );
+    }
+
+    mocks.prisma.$queryRaw.mockResolvedValue(
+      Array.from({ length: 75 }, (_, intervalIdx) => ({
+        intervalIdx,
+        model: "gpt-5.6-sol",
+        inputTokens: 0n,
+        cachedInputTokens: 0n,
+        cacheWriteTokens: 0n,
+        outputTokens: 1_000n
+      }))
+    );
+
+    const result = await getBatchCost(
+      "agg-user",
+      { projectId: "p1", repoKey: null },
+      seq,
+      Date.UTC(2026, 7, 10, 1, 16)
+    );
+    expect(result).not.toBeNull();
+    expect(result!.phasesAggregated).toBe(true);
+    expect(result!.phases.length).toBeLessThanOrEqual(MAX_PHASE_INTERVALS);
+    expect(result!.phases.map((p) => [p.phase, p.fixRounds, p.aggregatedCount])).toEqual([
+      ["building", 0, 45],
+      ["fixing", 1, 30]
+    ]);
+    expect(result!.totalComputeTokens).toBe(75_000);
+    expect(result!.reworkComputeTokens).toBe(30_000);
+
+    const small = aggregateOverflowPhases(result!.phases, 60);
+    expect(small.aggregated).toBe(false);
+  });
+
+  it("computes max observedAfter gap only for the current batch and flags >= 5m gaps", async () => {
+    const seq: TransitionLike[] = [
+      t({
+        fromStatus: null,
+        toStatus: "building",
+        toBatch: "BL-OLD",
+        observedAfter: "2026-08-10T01:00:00.000Z",
+        observedAt: "2026-08-10T05:00:00.000Z"
+      }),
+      t({
+        fromStatus: "done",
+        toStatus: "building",
+        toBatch: "BL-CUR",
+        batchBoundary: true,
+        observedAfter: "2026-08-10T09:50:00.000Z",
+        observedAt: "2026-08-10T10:00:00.000Z"
+      }),
+      t({
+        fromStatus: "building",
+        toStatus: "verifying",
+        toBatch: "BL-CUR",
+        observedAfter: "2026-08-10T10:59:00.000Z",
+        observedAt: "2026-08-10T11:00:00.000Z"
+      })
+    ];
+    expect(computeMaxBoundaryGapMs(seq)).toBe(10 * 60_000);
+    expect(HARNESS_COST_BOUNDARY_GAP_WARN_MS).toBe(5 * 60_000);
+
+    const res = await getBatchCost("gap-user", { projectId: "p1", repoKey: null }, seq, NOW.getTime());
+    expect(res).toMatchObject({
+      maxBoundaryGapMs: 10 * 60_000,
+      hasLargeBoundaryGap: true
+    });
+  });
+
+  it("loadCurrentBatchTransitionsMap keeps >100 current-batch transitions and marks >maxTransitions truncated", async () => {
+    const rows = Array.from({ length: 121 }, (_, idx) => ({
+      harnessProjectId: "hp-1",
+      fromStatus: idx === 0 ? "done" : "building",
+      toStatus: idx % 2 === 0 ? "building" : "verifying",
+      toBatch: "BL-BIG",
+      batchBoundary: idx === 0,
+      fixRounds: 0,
+      observedAfter: null,
+      observedAt: new Date(Date.UTC(2026, 7, 10, 0, idx))
+    }));
+    mocks.prisma.$queryRaw.mockResolvedValueOnce(rows);
+
+    const fullMap = await loadCurrentBatchTransitionsMap("user-1", ["hp-1", "hp-empty"]);
+    expect(fullMap.get("hp-1")).toMatchObject({ truncated: false });
+    expect(fullMap.get("hp-1")?.transitions).toHaveLength(121);
+    expect(fullMap.get("hp-empty")).toEqual({ transitions: [], truncated: false });
+    expect(MAX_CURRENT_BATCH_TRANSITIONS).toBe(500);
+
+    mocks.prisma.$queryRaw.mockResolvedValueOnce(rows);
+    const cappedMap = await loadCurrentBatchTransitionsMap("user-1", ["hp-1"], 120);
+    expect(cappedMap.get("hp-1")?.truncated).toBe(true);
+    expect(cappedMap.get("hp-1")?.transitions).toHaveLength(120);
+    expect((cappedMap.get("hp-1")?.transitions[0].observedAt as Date).toISOString()).toBe("2026-08-10T00:01:00.000Z");
   });
 });
