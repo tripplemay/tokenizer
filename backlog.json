@@ -1,15 +1,5 @@
 [
   {
-    "id": "BL-BRIDGE-DIAGNOSTICS-ALIGN",
-    "title": "vm-v1 Bridge 失败类别回传、terminal-message 覆盖对齐与注册表边界澄清（跨仓）",
-    "description": "合并原三项 Bridge/Registry 待办（因用户仍在生产工作流中使用 vm-v1 Kimi bridge）：(1) 先在 harness-template 仓实现 provider 受限枚举回传 guest 失败类别（零模型文本/guest 内容），避免偶发故障每次烧掉 2400s；(2) 对齐 terminal-message O_EXCL 与 D9 受托路径覆盖语义（driver 允许覆盖或 D8 规格明确例外）并 sync 回 tokenizer；(3) 澄清 .agents-registry.json 中 kimi.local_cli.sandbox.env_set.KIMI_CODE_HOME 仅供 local-cli 兜底、subagent.bridge 不读取（不破坏 local_cli）。",
-    "decisions": [
-      "2026-08-04 原三项裁决登记；2026-12-09 用户确认仍在用 vm-v1 bridge 并同意合并为一个跨仓小批次。"
-    ],
-    "confirmed_at": "2026-12-09T04:05:00Z",
-    "priority": "medium"
-  },
-  {
     "id": "BL-STEERING-V1",
     "title": "签名任务指令通道（pause/cancel/note）——第三种签名下行，跨仓批次",
     "description": "按 2026-12-09 实仓校准版实施：先在 harness-template 仓落契约并发版 v1.11.0（steering.schema.json + validate-steering.sh + test-steering.py + console-mode.md §3.5/§8.1 + autodrive halt 消费）；再在 tokenizer 实现 HarnessSteeringDirective 表 + 签发/撤销/relay API + agent 同步第 5 步（steering.json 建议槽位，交互呈报人类/自主作 halt，永不直接改 status/features）+ Activity/Live 时间线。fv 10→11（沿用 Batch 7 策略：保持 MIN_AGENT_FEATURE_VERSION=9 并设独立 MIN_STEERING_AGENT_FEATURE_VERSION=11 精准门控 UI 签发按钮）+ Agent v1.9.0；F005 跨仓双向契约与端到端往返验收。详细方案见 batch-plans/BL-STEERING-V1.md。",

@@ -1,56 +1,29 @@
 {
-  "status": "done",
-  "user_goal": "Batch 9 全仓类型收紧与前端工程收尾（BL-TYPE-CLEANUP-UX）：正式启用 tsconfig strictNullChecks: true、清理 13 个零引用 Horizon UI 模板死依赖与无用组件、迁移 ESLint CLI、补齐 F-21 暗色防闪烁与 client messages 按需裁剪、F-28 图表无障碍摘要/数据表，以及 enroll-flow-card / admin/pricing 全量双语 i18n。",
+  "status": "building",
+  "user_goal": "Batch 10 vm-v1 Bridge 失败类别回传、terminal-message 覆盖对齐与注册表边界澄清（BL-BRIDGE-DIAGNOSTICS-ALIGN，跨仓：harness-template v1.10.2 + tokenizer sync）。",
   "total_features": 5,
-  "completed_features": 5,
-  "fix_rounds": 1,
-  "current_sprint": "BL-TYPE-CLEANUP-UX",
+  "completed_features": 0,
+  "fix_rounds": 0,
+  "current_sprint": "BL-BRIDGE-DIAGNOSTICS-ALIGN",
   "dashboard_url": null,
-  "last_updated": "2026-12-09T12:15:00Z",
+  "last_updated": "2026-12-09T12:27:00Z",
   "reference_docs": [
-    "docs/test-reports/frontend-code-review-2026-08-10.md",
-    "docs/specs/BL-TYPE-CLEANUP-UX-spec.md"
+    "docs/specs/BL-BRIDGE-DIAGNOSTICS-ALIGN-spec.md",
+    "docs/test-reports/BL-NATIVE-SUBAGENT-BRIDGES-reverify2-F003-2026-08-04.md"
   ],
   "docs": {
-    "spec": "docs/specs/BL-TYPE-CLEANUP-UX-spec.md",
-    "test_cases": "docs/test-cases/BL-TYPE-CLEANUP-UX-audit.md",
-    "signoff": "docs/test-reports/BL-TYPE-CLEANUP-UX-signoff-2026-12-09.md",
+    "spec": "docs/specs/BL-BRIDGE-DIAGNOSTICS-ALIGN-spec.md",
+    "test_cases": null,
+    "signoff": null,
     "framework_reviewed": false
   },
   "role_assignments": null,
-  "evaluator_feedback": {
-    "round_0_verdict": "FAIL",
-    "round_1_verdict": "PASS",
-    "verdict_artifact": "docs/test-reports/BL-TYPE-CLEANUP-UX-verdict-2026-12-09.json",
-    "blocking_defects": [],
-    "round_0_defects_fixed": [
-      "B1 (F002): CLIENT_MESSAGE_NAMESPACES in src/shared/client-messages.ts omitted \"app\", causing non-sidebar routes where getActiveRoute() returns \"app.name\" to render literal \"app.name\" instead of \"Tokenizer\"; fixed in 68354a37."
-    ],
-    "resolution_status": "PASSED in round 1 with 0 blocking defects (F001-F005 5/5 PASS; pickClientMessages shrinks payloads by ~74% with 0 missing client keys, full L1 vitest 175 passed files / 2064 passed tests, eslint 0 warnings, strictNullChecks: true 0 errors, next build 7/7 static pages all green)"
-  },
-  "generator_handoff": {
-    "batch": "BL-TYPE-CLEANUP-UX",
-    "base_sha": "41be8b21f7d69d89d4309e1a5bcec93f7b05b5a8",
-    "commits": [
-      "631ab7e (spec lock, backlog cleanup & 5-feature ledger)",
-      "65b36bb (F001 strictNullChecks: true, remove 13 dead deps & 91 legacy files, migrate lint to ESLint CLI)",
-      "5a9ee59 (F002 F-21 zero-FOUC dark mode cookie/SSR/bootstrap script & pickClientMessages trim)",
-      "6043e47f (F003 F-28 ChartA11ySummary region + details table wired across all 4 ApexCharts components)",
-      "787e0e4f (F004 EnrollFlowCard & admin/pricing bilingual i18n, 100% locale parity & SSR tests)",
-      "68354a37 (Fix Round 1: include app namespace in CLIENT_MESSAGE_NAMESPACES)"
-    ],
-    "l1_verification": {
-      "lint": "PASS (eslint app src --ext .ts,.tsx --max-warnings=0: 0 warnings, 0 errors)",
-      "verify": "PASS (prisma generate && tsc --noEmit with strictNullChecks: true: 0 errors)",
-      "test": "PASS (vitest run with BACKEND_REVIEW_DB_URL & EVAL_PERF_INDEX_DB_URL unset: 175 passed | 75 skipped (250) files, 2064 passed | 221 skipped (2285) tests)",
-      "build": "PASS (prisma generate && next build with AUTH_SECRET unset, 7/7 static pages)"
-    },
-    "remaining_evaluator_feature": "F005 completed (round 1 PASS)"
-  },
+  "evaluator_feedback": null,
+  "generator_handoff": null,
   "session_notes": {
-    "planning": "【BL-TYPE-CLEANUP-UX planning->building，2026-12-09，0/5】完成仓库实态盘点与规划锁定：HEAD=41be8b21f7d69d89d4309e1a5bcec93f7b05b5a8；实测 npx tsc --noEmit --strictNullChecks 共 23 处报错（5 生产文件 + 8 测试文件）；确认 13 个 Horizon UI 模板依赖在 app/ 与在用 src/components/ 零引用；确认 Navbar 使用 localStorage('darkmode') 切换 .dark；确认 4 个 ApexCharts 图表与 enroll-flow-card / admin/pricing 需补齐无障碍与双语 i18n。用户回复「确认」，锁定 5 项 Feature 与零 DB/CLI/fv/framework 边界进入 building。",
-    "building": "【BL-TYPE-CLEANUP-UX building->verifying，2026-12-09，4/5】完成 F001 (65b36bb)、F002 (5a9ee59)、F003 (6043e47f)、F004 (787e0e4f)：清退 13 个 Horizon UI 死依赖与 91 个无用模板文件、迁移 lint 至 eslint CLI --max-warnings=0、修复全仓 strictNullChecks 报错并正式开启 strictNullChecks: true；新增 src/shared/theme.ts 与 src/shared/client-messages.ts 实现首屏暗色无闪烁（Cookie + SSR html.dark + static bootstrap script）并裁剪 NextIntlClientProvider 载荷；新增 ChartA11ySummary 接入全部 4 个 ApexCharts 图表；抽离 EnrollFlowCard 与 admin/pricing 全量双语文案（保持 formatEnrollmentSuccessHeading 1 参向后兼容与 ScanButton/PricingRowActions 既定无障碍与 try/catch 契约）。全量 L1（eslint / tsc strictNullChecks / vitest 174 passed files, 2053 passed tests / next build）全绿，保持纯本地未推送，移交独立 Evaluator 验收 F005。",
-    "verifying": "【BL-TYPE-CLEANUP-UX verifying->done，2026-12-09，5/5，fix_rounds=1】独立 Evaluator（c9e2f5de）第 0 轮发现 1 条阻断：CLIENT_MESSAGE_NAMESPACES 遗漏 \"app\" 导致非侧边栏路由 Navbar 无法解析 t(\"app.name\")；Fix Round 1（68354a37）补入 \"app\" 并补充断言后，第 1 轮复核一次性 5/5 PASS、0 阻断。确认边界不变式完全遵守（零 prisma/src/cli/fv/agent-releases/framework 改动），pickClientMessages 载荷缩减 73.97% (en) / 74.16% (zh-CN)，messages/{en,zh-CN}.json 995 个叶键 100% 对称；新增探针 tests/evaluator/bl-type-cleanup-ux.test.ts (11/11 PASS) 并复验全量 lint (0 告警) / verify (strictNullChecks: true) / vitest (175 passed files, 2064 passed tests) / next build (7/7 static pages) 全绿；纯本地收口 status=done，未推送远端。"
+    "planning": "【BL-BRIDGE-DIAGNOSTICS-ALIGN planning->building，2026-12-09，0/5】完成跨仓实况核查（harness-template v1.10.1 / 027c369；tokenizer ce94c256）：确定采用 POSIX 保留退出码 10..25 封闭映射 16 类 guest failure_category 并严禁 读取 guest stdout/stderr；确定 _materialize_terminal_message 改用同目录 0600 临时文件 + fsync + os.replace 原子覆盖普通单链文件并拒绝 symlink/hardlink/目录；保留 kimi.local_cli.sandbox.env_set.KIMI_CODE_HOME 并通过 schema/示例/文档/kimi.notes 澄清其仅用于 local-cli 兜底。用户确认后锁盘进 building。",
+    "building": null,
+    "verifying": null
   },
   "features": [],
   "pending_gate": null,

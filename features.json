@@ -1,46 +1,46 @@
 {
-  "batch": "BL-TYPE-CLEANUP-UX",
-  "spec": "docs/specs/BL-TYPE-CLEANUP-UX-spec.md",
+  "batch": "BL-BRIDGE-DIAGNOSTICS-ALIGN",
+  "spec": "docs/specs/BL-BRIDGE-DIAGNOSTICS-ALIGN-spec.md",
   "features": [
     {
       "id": "F001",
-      "title": "清理 13 个零引用模板依赖与无用组件、迁移 ESLint CLI 并启用 strictNullChecks",
+      "title": "harness-template 实现 vm-v1 保留退出码 10..25 封闭失败类别枚举回传与零泄露单测",
       "priority": "high",
       "executor": "generator",
-      "status": "completed",
-      "acceptance": "package.json 移除 13 个零引用模板死依赖且 lint 迁移为 eslint app src --ext .ts,.tsx --max-warnings=0；清理未使用的 legacy 模板组件及 MiniCalendar/Contact CSS 并更新 web-perf-resilience.test.ts；修复 5 个生产文件与 8 个测试文件共 23 处报错并在 tsconfig.json 启用 strictNullChecks: true；lint/verify/相关单测全绿。"
+      "status": "pending",
+      "acceptance": "session_bridge_kimi.py、session-bridge.py、vm-bridge-worker.py、vm-bridge-provider.py 内联完全一致的 16 项 GUEST_FAILURE_EXIT_CODES (10..25) 与 FALLBACK_GUEST_FAILURE_CATEGORY='guest_unit_failed'；RUNNER_NAMES 保持 3 文件不变；_guest_restricted_unit 仅依据整数 returncode 映射 category（永不读取 guest stdout/stderr），ProviderError 包含 category 且单测验证全枚举、未知退出码回落与敏感串零泄露。"
     },
     {
       "id": "F002",
-      "title": "F-21 暗色首屏防闪烁（Cookie + SSR + 内联脚本）与 Client Messages 按需裁剪",
+      "title": "harness-template 对齐 terminal-message D9 安全原子覆盖并澄清 registry/文档边界",
       "priority": "high",
       "executor": "generator",
-      "status": "completed",
-      "acceptance": "新增 src/shared/theme.ts 与 src/shared/client-messages.ts；app/layout.tsx 服务端读 cookie 设置 html.dark 与内联 THEME_BOOTSTRAP_SCRIPT，并仅向 NextIntlClientProvider 传入 pickClientMessages 裁剪后文案（体积缩减 >50% 且全量覆盖所有 use client 组件 useTranslations 命名空间）；Navbar 同步写入 localStorage 与 cookie；单测与 verify/lint 全绿。"
+      "status": "pending",
+      "acceptance": "_materialize_terminal_message 使用同目录 0600 temp + fsync + os.replace 原子覆盖普通单链受托文件，并对 symlink/目录/st_nlink!=1 硬链接 fail-closed（category=terminal_message_write_failed）；session-bridge.md 修正过时 coder 映射描述并补全 D8/D9 与失败枚举契约；agents-registry.schema.json / example / external-bridge-provider.md 澄清 local_cli.sandbox 仅用于 local-cli 兜底；相关单测全绿。"
     },
     {
       "id": "F003",
-      "title": "F-28 四个 ApexCharts 图表无障碍区域、摘要与可展开数据表",
+      "title": "harness-template 本地发版 v1.10.2 并跑通全部契约与 dispatch/L2 探针套件",
       "priority": "high",
       "executor": "generator",
-      "status": "completed",
-      "acceptance": "新增 app/_components/chart-a11y-summary.tsx 并在 daily-usage-chart.tsx、daily-cost-chart.tsx、daily-source-chart.tsx、devices/daily-device-cost-chart.tsx 四个图表接入 role='region' aria-label 与双语可展开语义 <table>；messages/{en,zh-CN}.json chart.a11y 对称；tests/shared/chart-a11y.test.ts 覆盖 en/zh-CN SSR 渲染。"
+      "status": "pending",
+      "acceptance": "VERSION 升至 1.10.2，framework-releases.json 与 CHANGELOG.md 同步记录 2026-12-09 v1.10.2；validate-framework-release-contract.py、test-framework-release-contract.py、validate-contract-fixtures.py、test-contract-fixtures.py、test-vm-kimi-l2-probe.py、dispatch 全部 unittest 与 test-local-state.sh 全绿；本地打 tag v1.10.2（零 push）。"
     },
     {
       "id": "F004",
-      "title": "EnrollFlowCard 与 admin/pricing 全量双语 i18n、全量键对称及 L1 门禁移交",
+      "title": "tokenizer sync 至 v1.10.2、澄清 .agents-registry.json 并在全量 L1 绿灯下移交 verifying",
       "priority": "high",
       "executor": "generator",
-      "status": "completed",
-      "acceptance": "formatEnrollmentSuccessHeading 保留 1 参兼容并支持可选 labels；enroll-flow-card.tsx、admin/pricing/page.tsx、pricing-actions.tsx 全量抽离双语文案；messages/en.json 与 messages/zh-CN.json 键全量对称；tests/shared/i18n-enroll-pricing.test.ts 与全量 L1（lint/verify/npm test/next build）全绿并推进至 verifying。"
+      "status": "pending",
+      "acceptance": "harness.sh sync 与 verify 对齐 v1.10.2 无冲突；.agents-registry.json 保留 kimi.local_cli.sandbox.env_set.KIMI_CODE_HOME 并补充 kimi.notes 澄清边界；新增 tests/shared/bridge-diagnostics-align.test.ts 验证 sync 一致性、注册表校验、10..25 枚举与原子覆盖；tokenizer 全量 lint/verify/vitest/next build 全绿且零 prisma/cli/fv/agent-releases 改动。"
     },
     {
       "id": "F005",
-      "title": "独立 Evaluator 边界核查、对抗探针与全量 L1 复验收口",
+      "title": "独立 Evaluator 跨仓核查边界、零泄露与 D8/D9 覆盖探针并复验两仓全量测试后本地收口",
       "priority": "high",
       "executor": "evaluator",
-      "status": "completed",
-      "acceptance": "独立隔离 Evaluator 核查边界不越界（零 prisma/src/cli/fv/agent-releases/framework 改动），实测 strictNullChecks: true、13 死依赖移除、ESLint CLI、client messages 裁剪与全覆盖、暗色 SSR+脚本、4 图表 SSR 数据表、enrollFlow/admin.pricing 双语 SSR；编写 shallow-clone/CRLF 安全探针 tests/evaluator/bl-type-cleanup-ux.test.ts 并复验全量 L1，产出 audit/verdict/signoff 文档后本地收口。"
+      "status": "pending",
+      "acceptance": "独立隔离 Evaluator 核查两仓硬边界（zero prisma/cli/fv/agent-releases, RUNNER_NAMES 3 文件），实测 10..25 枚举零 stdout/stderr 泄露与 symlink/hardlink/dir/regular D9 覆盖行为，编写 shallow-clone/CRLF 安全探针 tests/evaluator/bl-bridge-diagnostics-align.test.ts，复验 harness-template 与 tokenizer 全部测试与 4 项 L1 门禁，产出 audit/verdict/signoff 后本地收口 done。"
     }
   ]
 }
