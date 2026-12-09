@@ -1,0 +1,38 @@
+{
+  "batch_id": "BL-DATA-COST-HARDENING",
+  "fix_round": 0,
+  "created_at": "2026-12-09T04:32:00Z",
+  "waiting": null,
+  "verdicts": [
+    {
+      "feature_id": "F001",
+      "result": "PASS",
+      "evidence": "prisma/schema.prisma and additive migration 20261209120000_add_quota_latest_and_retention_index verified on ephemeral postgres:16-alpine (tokenizer_eval seeded pre-batch + tokenizer_eval_deploy clean deploy): backfill chose newest capturedAt with id DESC tie-break, idempotent re-run inserted 0 rows, prisma migrate diff --exit-code returned 0, EXPLAIN hit QuotaLatest_userId_idx and QuotaSnapshot_userId_capturedAt_idx, Device DELETE set capturedBy NULL, User DELETE cascaded, persistQuotaSnapshotBatch rejected stale overwrite (0.75 kept over dOld) and pruned 60d/50d snapshots while keeping 25d snapshots (38d subscription-equivalent lookback intact: computeSubscriptionEquivalentMonthly succeeded) and >45d offline QuotaLatest row. Unit probes in tests/evaluator/bl-data-cost-hardening.test.ts (4/4 F-37 tests) and tests/server/quota-retention.test.ts passed.",
+      "steps_to_reproduce": "Spin up postgres:16-alpine on port 55439; apply first 50 migrations, seed QuotaSnapshot across 60d/25d/current/tie-break, apply 20261209120000 migration SQL, run prisma migrate diff --exit-code, run live-pg-quota.ts & live-pg-equiv.ts, and run npx vitest run tests/evaluator/bl-data-cost-hardening.test.ts."
+    },
+    {
+      "feature_id": "F002",
+      "result": "PASS",
+      "evidence": "src/server/quota.ts getQuotaLatestImpl reads QuotaLatest LEFT JOIN Device WHERE userId = $userId first and falls back to QuotaSnapshot DISTINCT ON only when rows.length === 0. Verified on real Postgres 16: u1 read from QuotaLatest (0.88 current + 0.40 offline >45d card preserved after prune), u2 with direct QuotaSnapshot rows only fell back cleanly (0.66), and legacy probe tests/server/quota-account-db.probe.test.ts passed 2/2 against postgres:16-alpine. Unit mock probe confirmed single QuotaLatest query on hit and fallback on empty.",
+      "steps_to_reproduce": "Run live-pg-quota.ts and EVAL_F005_DB_URL=... DATABASE_URL=... npx vitest run tests/server/quota-account-db.probe.test.ts against migrated postgres:16-alpine; run npx vitest run tests/evaluator/bl-data-cost-hardening.test.ts."
+    },
+    {
+      "feature_id": "F003",
+      "result": "PASS",
+      "evidence": "src/server/harness-cost.ts F-31 hardening verified: (1) 15m stale non-done cap closes at max(open.start, reportedAt) with staleClosed:true/openEnded:false and freezes batchCostCacheNowMs at reportedAtMs + 15m + 1ms across advancing ticks, resuming live when reportedAt updates; (2) loadCurrentBatchTransitionsMap single CTE SQL loaded all 115 BL-CUR rows out of 130 (after 15 BL-OLD + batchBoundary=true) on real Postgres 16 with truncated:false and chronological ASC order, and capped 505 rows at newest 500 with truncated:true; (3) >60 intervals (76 intervals) preserved exact totalCostUsd and reworkCostUsd without relabeling phases while setting phasesAggregated:true; (4) computeMaxBoundaryGapMs excluded pre-boundary gaps and flagged >=5m current-batch gaps.",
+      "steps_to_reproduce": "Run live-pg-harness.ts against postgres:16-alpine for 130-row boundary and 505-row cap verification; run npx vitest run tests/evaluator/bl-data-cost-hardening.test.ts and tests/server/harness-cost.test.ts."
+    },
+    {
+      "feature_id": "F004",
+      "result": "PASS",
+      "evidence": "app/harness/[id]/page.tsx and app/projects/[id]/page.tsx both wire loadCurrentBatchTransitionsMap, quantizedNowMs, reportedAt, and transitionsTruncated with zero take:100 truncation; real-Postgres cache-key parity probe tests/evaluator/bl-cost-batch-v1-f003-cachekey-db.probe.test.ts passed 2/2. BatchCostSection SSR prerender in both en and zh-CN rendered staleCapped, hasLargeBoundaryGap, phasesAggregated, transitionsTruncated, aggregatedCount (x3), and fixRounds (#2). messages/en.json and messages/zh-CN.json showed 100% key and placeholder symmetry under harness.detail.cost and project.harnessCost.",
+      "steps_to_reproduce": "Run EVAL_F003_DB_URL=... DATABASE_URL=... npx vitest run tests/evaluator/bl-cost-batch-v1-f003-cachekey-db.probe.test.ts; run npx vitest run tests/evaluator/bl-data-cost-hardening.test.ts."
+    },
+    {
+      "feature_id": "F005",
+      "result": "PASS",
+      "evidence": "Boundary audit over git diff --name-only 69ec78fb74b212703c76b783197334248e54a6bd..HEAD confirmed 0 edits in framework/, src/cli/, src/shared/agent-feature-version.ts (10/9), src/shared/agent-releases.json (1.8.0), and historical migrations. Created shallow-clone & CRLF-safe tests/evaluator/bl-data-cost-hardening.test.ts (13/13 PASS) and re-ran all 4 L1 gates after test creation: npm run lint (0 warnings, 0 errors), npm run verify (exit 0), env -u BACKEND_REVIEW_DB_URL -u EVAL_PERF_INDEX_DB_URL npm test (171 passed | 75 skipped files, 2040 passed | 221 skipped tests), env -u AUTH_SECRET npm run build (7/7 static pages + dynamic routes). Ephemeral container eval-data-cost-pg cleaned up via docker rm -f.",
+      "steps_to_reproduce": "Run git diff --stat 69ec78fb74b212703c76b783197334248e54a6bd..HEAD; execute all 4 L1 gates after writing tests/evaluator/bl-data-cost-hardening.test.ts; validate verdict JSON with .claude/autonomous/validate-verdict-artifact.sh."
+    }
+  ]
+}

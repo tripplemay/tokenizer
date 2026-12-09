@@ -39,7 +39,7 @@
       "title": "独立 Evaluator 真库迁移回填、EXPLAIN、对抗探针与全量 L1 复验",
       "priority": "high",
       "executor": "evaluator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "独立隔离 Evaluator 核查边界不越界（零 CLI/fv/framework/历史迁移改动）；临时 postgres:16-alpine 容器实测 50 迁移+种子数据->20261209120000 迁移回填一致、migrate diff exit 0、单调 UPSERT、45 天清理不破坏 38 天等效订阅与离线最新卡、EXPLAIN 命中索引及 >100 流转全量加载；新增 shallow-clone/CRLF 安全探针 tests/evaluator/bl-data-cost-hardening.test.ts 并复验全量 L1，产出 audit/verdict/signoff 后收口。"
     }
   ]
