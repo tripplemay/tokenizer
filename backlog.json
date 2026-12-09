@@ -1,72 +1,32 @@
 [
   {
+    "id": "BL-TYPE-CLEANUP-UX",
+    "title": "全仓 strictNullChecks 类型收紧、死依赖清理与前端收尾（F-22/F-21/F-28/i18n）",
+    "description": "解决 tsconfig strictNullChecks: true 全仓 21 处类型报错并正式启用；清理零引用的模板死依赖（recharts / @chakra-ui/* / framer-motion / react-calendar）及无用 legacy 组件（MiniCalendar / AppWrappers）；将 next lint 迁移至 ESLint CLI；补齐 F-21 暗色主题首屏防闪烁与 client messages 按需裁剪、F-28 图表无障碍摘要/隐藏数据表，以及 enroll-flow-card / admin/pricing 全量双语 i18n（从原 BL-FRONTEND-TECH-DEBT 剔除已完成 F-12/F-29 及高耗低效 F-23 Playwright 后重整）。",
+    "decisions": [
+      "2026-12-09 用户确认将原 8 项整理清洗后拆入本批，紧接 BL-DATA-COST-HARDENING 之后执行。"
+    ],
+    "confirmed_at": "2026-12-09T04:05:00Z",
+    "priority": "medium"
+  },
+  {
+    "id": "BL-BRIDGE-DIAGNOSTICS-ALIGN",
+    "title": "vm-v1 Bridge 失败类别回传、terminal-message 覆盖对齐与注册表边界澄清（跨仓）",
+    "description": "合并原三项 Bridge/Registry 待办（因用户仍在生产工作流中使用 vm-v1 Kimi bridge）：(1) 先在 harness-template 仓实现 provider 受限枚举回传 guest 失败类别（零模型文本/guest 内容），避免偶发故障每次烧掉 2400s；(2) 对齐 terminal-message O_EXCL 与 D9 受托路径覆盖语义（driver 允许覆盖或 D8 规格明确例外）并 sync 回 tokenizer；(3) 澄清 .agents-registry.json 中 kimi.local_cli.sandbox.env_set.KIMI_CODE_HOME 仅供 local-cli 兜底、subagent.bridge 不读取（不破坏 local_cli）。",
+    "decisions": [
+      "2026-08-04 原三项裁决登记；2026-12-09 用户确认仍在用 vm-v1 bridge 并同意合并为一个跨仓小批次。"
+    ],
+    "confirmed_at": "2026-12-09T04:05:00Z",
+    "priority": "medium"
+  },
+  {
     "id": "BL-STEERING-V1",
     "title": "签名任务指令通道（pause/cancel/note）——第三种签名下行，跨仓批次",
-    "description": "框架先落契约（steering.schema.json + validate-steering.sh + console-mode.md §3.5 + 红线修订，框架 ≈v1.9.0）→ tokenizer 实现 HarnessSteeringDirective 表 + 签发/relay API + agent 中继（仿 mode intent 全套：敌意解析/验签/文件锁/ACK 状态机）。机器侧槽位=独立根文件 steering.json（不进 progress.json 热文件也不进 harness.json 账本）；语义红线：建议槽位非控制通道——交互模式阶段边界呈报人类、自主模式作 halt 条件，永不直接改 status/features。fv→11 且 MIN 同步（不升级则签发的 pause 永远无人拉取）；F005 跨仓独立验收含双向契约实测。详细方案：batch-plans/BL-STEERING-V1.md。执行序：中期 #11。",
+    "description": "按 2026-12-09 实仓校准版实施：先在 harness-template 仓落契约并发版 v1.11.0（steering.schema.json + validate-steering.sh + test-steering.py + console-mode.md §3.5/§8.1 + autodrive halt 消费）；再在 tokenizer 实现 HarnessSteeringDirective 表 + 签发/撤销/relay API + agent 同步第 5 步（steering.json 建议槽位，交互呈报人类/自主作 halt，永不直接改 status/features）+ Activity/Live 时间线。fv 10→11（沿用 Batch 7 策略：保持 MIN_AGENT_FEATURE_VERSION=9 并设独立 MIN_STEERING_AGENT_FEATURE_VERSION=11 精准门控 UI 签发按钮）+ Agent v1.9.0；F005 跨仓双向契约与端到端往返验收。详细方案见 batch-plans/BL-STEERING-V1.md。",
     "decisions": [
-      "用户 2026-08-09 确认三阶段路线图。"
+      "2026-08-09 确认三阶段路线图；2026-12-09 用户确认基于 v1.10.1 / fv=10 基线校准后置执行。"
     ],
-    "confirmed_at": "2026-08-09T04:21:08Z",
+    "confirmed_at": "2026-12-09T04:05:00Z",
     "priority": "medium"
-  },
-  {
-    "id": "BL-GATE-EVIDENCE-UPLOAD",
-    "title": "闸门 evidence 内容上传与内联查看（协议批次）",
-    "description": "从 BL-GATE-INBOX 剥离：evidence 内容在机器上，需独立上传端点（report 上限 256KB 塞不下 512KB 级取证文件）+ AGENT_FEATURE_VERSION bump + docs/ 白名单与体积上限（对齐通道 A console/server.py 先例 ≤512KB）。待 GATE-INBOX 先行版验证触达价值后再排期。",
-    "decisions": [
-      "2026-08-09 规划裁剪产物，来源 batch-plans/BL-GATE-INBOX.md Out 节。"
-    ],
-    "confirmed_at": "2026-08-09T04:21:08Z",
-    "priority": "low"
-  },
-  {
-    "id": "BL-CRED-ROTATE-API",
-    "title": "设备凭据轮换 API 化（需独立威胁建模）",
-    "description": "从 BL-AGENT-SUPPLY-CHAIN 剥离：静态 deviceToken 自轮换端点会把「token 被盗」升级为「设备被锁死」，需要 grace window / 审计 / 二因子式设计。前置：SUPPLY-CHAIN 的手动 SOP 落地并验证 re-enroll 吊销语义。",
-    "decisions": [
-      "2026-08-09 规划裁剪产物，来源 batch-plans/BL-AGENT-SUPPLY-CHAIN.md 风险节 6。"
-    ],
-    "confirmed_at": "2026-08-09T04:21:08Z",
-    "priority": "low"
-  },
-  {
-    "id": "BL-REGISTRY-LAZY-FIELD-CLEANUP",
-    "title": "清理 registry 中对 bridge 路径无效的惰性 sandbox 字段",
-    "description": "kimi integration 的 sandbox.env_set.KIMI_CODE_HOME=~/.kimi-code 是 local-cli 时代遗留,vm-v1 bridge 路径全文不引用 env_set/sandbox,易被误读为 bridge 会触碰用户 Kimi 状态。剥离或注释该字段,并核对其他 integration 是否有同类惰性字段。来源:BL-NATIVE-SUBAGENT-BRIDGES reverify2-F003 §9.4,FIX2 决议点 4。",
-    "decisions": [
-      "用户 2026-08-04 裁决入 backlog,下批处理,本批不动 registry。"
-    ],
-    "confirmed_at": "2026-08-04T06:20:00Z",
-    "priority": "low"
-  },
-  {
-    "id": "BL-BRIDGE-GUEST-FAILURE-TAXONOMY",
-    "title": "provider 以受限枚举回传 guest 侧 bridge 失败类别",
-    "description": "vm-v1 bridge 的 guest 失败当前只映射为通用 'VM restricted provider unit failed'，driver 抛出的具体错误类别（如 'returned no terminal-message deliverable'）按设计不外泄，导致偶发失败每次烧掉一次 wall-clock（最坏 2400s）且无法定位。改为 provider 以白名单枚举回传 driver 错误类别（只传类别，不传任何模型文本/guest 内容）。来源：BL-NATIVE-SUBAGENT-BRIDGES reverify3-F003 §9.1。",
-    "decisions": [
-      "用户 2026-08-04 裁决登记；白名单枚举、零模型文本是硬边界。"
-    ],
-    "confirmed_at": "2026-08-04T08:28:14Z",
-    "priority": "medium"
-  },
-  {
-    "id": "BL-BRIDGE-D8-D9-OVERWRITE-ALIGNMENT",
-    "title": "对齐 terminal-message 通道与 D9 受托路径覆盖语义",
-    "description": "terminal-message 通道以 O_EXCL 物化 artifact，受托路径已存在于 copy-in baseline 时会 fail-closed——D9『受托路径是合法覆盖点』目前仅对 file 通道可达。要么 driver 允许受托路径覆盖（与 D9 对齐），要么在 D8 规格写明该例外。来源：BL-NATIVE-SUBAGENT-BRIDGES reverify3-F003 §9.2。",
-    "decisions": [
-      "用户 2026-08-04 裁决登记。"
-    ],
-    "confirmed_at": "2026-08-04T08:28:14Z",
-    "priority": "low"
-  },
-  {
-    "id": "BL-FRONTEND-TECH-DEBT",
-    "title": "前端代码评审结构性与迁移延后项（8 项：F-37/F-22/F-23/F-12/F-21/F-28/F-29/F-31）",
-    "description": "从 BL-FRONTEND-REVIEW-REMAINDER 拆分出的结构性/P3/需 DB 迁移收尾项（docs/test-reports/frontend-code-review-2026-08-10.md）：F-37 QuotaSnapshot 冷热表或保留策略（需迁移）、F-22 strictNullChecks: true 全仓开启与旧依赖清理、F-23 Playwright E2E 框架、F-12 Recharts 动态分包与字体清理、F-21 API 限流与 CSRF 专项审计、F-28/F-29 图表无障碍数据表与设计 token 清理、F-31 harness-cost stale-window 重构，及 enroll-flow-card / admin/pricing 全量 i18n 抽取。",
-    "decisions": [
-      "2026-12-09 Batch 5 spec lock 确认拆出，不阻塞 BL-DEVICE-DECOUPLE。"
-    ],
-    "confirmed_at": "2026-12-09T00:01:56Z",
-    "priority": "low"
   }
 ]

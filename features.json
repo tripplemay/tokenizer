@@ -1,46 +1,46 @@
 {
-  "batch": "BL-LIVE-SESSION",
-  "spec": "docs/specs/BL-LIVE-SESSION-spec.md",
+  "batch": "BL-DATA-COST-HARDENING",
+  "spec": "docs/specs/BL-DATA-COST-HARDENING-spec.md",
   "features": [
     {
       "id": "F001",
-      "title": "共享契约、Agent 侧会话事件派生上报引擎与 CLI 开关（默认关闭）",
+      "title": "QuotaLatest 当前态表、45 天留存索引迁移与单调 UPSERT + 限频清理",
       "priority": "high",
       "executor": "generator",
-      "status": "completed",
-      "acceptance": "新增 src/shared/harness-live.ts（6 类非重叠白名单事件、20 条/项目与 256/64 字符上限、sanitizeLiveEventDetail 凭据/原始通道置空、classifyLiveSessionState 与 mergeLiveTimeline）；harness-health.ts 补 live_session；src/cli/harness-live.ts + config.ts + harness.ts + index.ts + harness-command.ts 实现默认关闭的 opt-in diff 上报（--live-session / --no-live-session、harness --live），404 静默降级不阻塞现有三步，tests/cli/harness-live.test.ts 全绿。"
+      "status": "pending",
+      "acceptance": "prisma/schema.prisma 与纯增量+幂等回填迁移 20261209120000_add_quota_latest_and_retention_index 新增 QuotaLatest 表与 QuotaSnapshot_userId_capturedAt_idx 索引；src/server/quota-retention.ts 与 POST /api/quota/snapshots/batch 实现事务内单调 UPSERT 与同批去重，提交后按用户限频有界清理超过 45 天快照（>38 天等效窗口）；兼容历史轻量 mock；prisma validate/generate 与 tests/server/quota-retention.test.ts 全绿。"
     },
     {
       "id": "F002",
-      "title": "服务端 HarnessSessionEvent 环形缓冲表与 POST /api/harness/session-events 端点",
+      "title": "getQuotaLatest 切换直读 QuotaLatest 并保留 QuotaSnapshot 回落兼容",
       "priority": "high",
       "executor": "generator",
-      "status": "completed",
-      "acceptance": "prisma/schema.prisma 与纯增量迁移 20261209100000_add_harness_session_events 新增 HarnessSessionEvent 表与 HarnessProject.liveSessionAt；src/server/harness-session-events.ts 与 app/api/harness/session-events/route.ts 实现 401/409(fv<10)/413(>64KB)/400 unknown_field 与 safePersistedSummary 防线、seq skipDuplicates 幂等、空事件 keepalive、14 天保留清理、200 条环形上限及跨租户隔离，tests/server/harness-session-events-route.test.ts 全绿。"
+      "status": "pending",
+      "acceptance": "src/server/quota.ts 的 getQuotaLatestImpl 优先单次 O(窗口数) 查询 QuotaLatest LEFT JOIN Device，仅该用户 QuotaLatest 为空时回落 QuotaSnapshot DISTINCT ON 查询；返回契约与缓存 tag 不变；tests/server/quota.test.ts 覆盖主读、回落与全空场景。"
     },
     {
       "id": "F003",
-      "title": "详情页 Live Tab（/harness/[id]?view=live）、三态 LIVE 徽章与双语 i18n",
+      "title": "src/server/harness-cost.ts F-31 四项加固（失联封口/边界全量/零改标/间隙追踪）",
       "priority": "high",
       "executor": "generator",
-      "status": "completed",
-      "acceptance": "src/server/harness-detail.ts 补 liveSessionAt 与 sessionEvents(take:50)；app/harness/[id]/page.tsx 与 views.tsx 新增 view=live 与 LiveView（合并 sessionEvents + HarnessTransition 降序时间线，3 分钟 LIVE 徽章与三态区分：fv<10 需升级 / 未开启 opt-in / 已开启无活动）；messages/{en,zh-CN}.json 100% 对称；tests/server/harness-detail.test.ts 与 tests/shared/harness-live-view.test.ts 全绿。"
+      "status": "pending",
+      "acceptance": "harness-cost.ts 实现：15 分钟失联窗口封口至 reportedAt 且缓存键冻结；新增单次 CTE SQL 批量加载器 loadCurrentBatchTransitionsMap（当前批次边界起查，上限 500 消除 100 条截断）；移除 >60 区间改写阶段标签循环，单次 SQL 精准计费并在展示 >60 行时按 (phase, fixRounds) 同类归并；计算并暴露 observedAfter 最大边界间隙 maxBoundaryGapMs；tests/server/harness-cost.test.ts 覆盖全边界。"
     },
     {
       "id": "F004",
-      "title": "能力版本推进（fv 9->10, MIN=9）、1.8.0 发布账本与全量 L1",
+      "title": "页面共享加载器接入、失联与边界间隙双语披露及全量 L1 门禁",
       "priority": "high",
       "executor": "generator",
-      "status": "completed",
-      "acceptance": "AGENT_FEATURE_VERSION=10、MIN_AGENT_FEATURE_VERSION=9、MIN_LIVE_SESSION_AGENT_FEATURE_VERSION=10（isDeviceOutdated(9)===false）；agent-releases.json 追加 1.8.0；校准 agent-version.test.ts 及 10 个历史 fv 断言为 >=9；全量 lint/verify/npm test/next build 全绿并移交 verifying。"
+      "status": "pending",
+      "acceptance": "app/harness/[id]/page.tsx、views.tsx 与 app/projects/[id]/page.tsx 共用 loadCurrentBatchTransitionsMap 并传入 reportedAt，保证同窗口缓存键与金额一致；messages/{en,zh-CN}.json 100% 对称；清晰披露失联封口、>=5 分钟边界间隙、同类归并、>500 截断并更新 precisionNote；全量 lint/verify/npm test/next build 全绿并移交 verifying。"
     },
     {
       "id": "F005",
-      "title": "独立 Evaluator 隐私红线与防注入审计（含迁移核查与全量 L1 复验）",
+      "title": "独立 Evaluator 真库迁移回填、EXPLAIN、对抗探针与全量 L1 复验",
       "priority": "high",
       "executor": "evaluator",
-      "status": "completed",
-      "acceptance": "独立隔离 Evaluator 逐条审计 console-mode.md §6/§8 红线与 v2 raw tail 前置清单，用私钥/Bearer/stdout/ghp_/路径/413/seq重放/201环形淘汰/14天保留做对抗验证，核验 20261209100000 迁移零漂移，新增 shallow-clone/CRLF 安全探针 tests/evaluator/bl-live-session.test.ts 并复验全量 L1，产出 privacy-audit/verdict/signoff 报告并收口 status=done。"
+      "status": "pending",
+      "acceptance": "独立隔离 Evaluator 核查边界不越界（零 CLI/fv/framework/历史迁移改动）；临时 postgres:16-alpine 容器实测 50 迁移+种子数据->20261209120000 迁移回填一致、migrate diff exit 0、单调 UPSERT、45 天清理不破坏 38 天等效订阅与离线最新卡、EXPLAIN 命中索引及 >100 流转全量加载；新增 shallow-clone/CRLF 安全探针 tests/evaluator/bl-data-cost-hardening.test.ts 并复验全量 L1，产出 audit/verdict/signoff 后收口。"
     }
   ]
 }

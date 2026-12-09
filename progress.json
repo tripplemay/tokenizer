@@ -1,56 +1,29 @@
 {
-  "status": "done",
-  "user_goal": "Batch 7 实时会话观测（BL-LIVE-SESSION）：交付默认关闭显式 opt-in 的 Agent 结构化会话事件 diff/上报、POST /api/harness/session-events（200 条/项目环形 + 14 天保留 + 严格防注入）、详情页 Live Tab（合并 HarnessTransition 展示统一时间线与三态 LIVE 徽章），以及 fv 9->10 (MIN=9) + 1.8.0 发布。",
+  "status": "building",
+  "user_goal": "Batch 8 数据留存与批次成本口径加固（BL-DATA-COST-HARDENING）：解决 QuotaSnapshot 无界增长与首页查询退化（F-37：QuotaLatest 当前态表 + 45 天限频有界清理 + 索引优化），并彻底修复 Harness 批次成本计算在 Agent 离线持续计费、100 条截断、>60 区间改写阶段标签及 observedAfter 间隙未披露四类口径偏差（F-31）。",
   "total_features": 5,
-  "completed_features": 5,
-  "fix_rounds": 1,
-  "current_sprint": "BL-LIVE-SESSION",
+  "completed_features": 0,
+  "fix_rounds": 0,
+  "current_sprint": "BL-DATA-COST-HARDENING",
   "dashboard_url": null,
-  "last_updated": "2026-12-08T23:30:00Z",
+  "last_updated": "2026-12-09T04:16:00Z",
   "reference_docs": [
-    "docs/analysis/2026-08-08-repo-strategy/batch-plans/BL-LIVE-SESSION.md",
-    "docs/specs/BL-LIVE-SESSION-spec.md"
+    "docs/test-reports/frontend-code-review-2026-08-10.md",
+    "docs/specs/BL-DATA-COST-HARDENING-spec.md"
   ],
   "docs": {
-    "spec": "docs/specs/BL-LIVE-SESSION-spec.md",
-    "test_cases": "docs/test-cases/BL-LIVE-SESSION-privacy-audit.md",
-    "signoff": "docs/test-reports/BL-LIVE-SESSION-signoff-2026-12-09.md",
+    "spec": "docs/specs/BL-DATA-COST-HARDENING-spec.md",
+    "test_cases": null,
+    "signoff": null,
     "framework_reviewed": false
   },
   "role_assignments": null,
-  "evaluator_feedback": {
-    "round_0_verdict": "FAIL",
-    "round_1_verdict": "PASS",
-    "verdict_artifact": "docs/test-reports/BL-LIVE-SESSION-verdict-2026-12-09.json",
-    "blocking_defects": [
-      "D1 (resolved in 82d7924): LIVE_CREDENTIAL_PATTERN & CREDENTIAL_PATTERN missed github_pat_[A-Za-z0-9_]{20,}",
-      "D2 (resolved in 82d7924): safePersistedSummary missed NUL byte (\\u0000)"
-    ],
-    "resolution_status": "PASSED in fix_round=1 with 0 remaining blocking defects (F001-F005 5/5 PASS; L1 lint/verify/vitest 2016 passed/next build green)"
-  },
-  "generator_handoff": {
-    "batch": "BL-LIVE-SESSION",
-    "base_sha": "089ee76632fc8337a4aeb70f86c45b2849dd0fe9",
-    "commits": [
-      "dfd8d3b (spec lock & 5-feature ledger)",
-      "3b0d284 (F001 shared contract, CLI opt-in live session sync & --live)",
-      "116afc7 (F002 HarnessSessionEvent table, migration 20261209100000 & POST /api/harness/session-events)",
-      "676e2fc (F003 LiveView tab, 3-state badge, transition merge & symmetric i18n)",
-      "1d95c34 (F004 AGENT_FEATURE_VERSION=10, MIN=9, agent-releases 1.8.0 & test calibration)",
-      "fix_round_1 (redact github_pat_ fine-grained tokens + reject \\u0000 NUL byte in safePersistedSummary)"
-    ],
-    "l1_verification": {
-      "lint": "PASS (next lint: 0 warnings, 0 errors)",
-      "verify": "PASS (prisma generate && tsc --noEmit)",
-      "test": "PASS (vitest run with BACKEND_REVIEW_DB_URL & EVAL_PERF_INDEX_DB_URL unset: 169 passed | 75 skipped (244) files, 2005 passed | 221 skipped (2226) tests, including untouched tests/evaluator/bl-live-session.test.ts 39/39)",
-      "build": "PASS (prisma generate && next build with AUTH_SECRET unset)"
-    },
-    "remaining_evaluator_feature": "F005 (round-1 re-verification after D1 & D2 fixes, updated privacy-audit/verdict/signoff)"
-  },
+  "evaluator_feedback": null,
+  "generator_handoff": null,
   "session_notes": {
-    "planning": "【BL-LIVE-SESSION planning->building，2026-12-09，0/5】§0a docs/test-reports/user_report/ 为空；§0b 从 backlog.json 取出 BL-LIVE-SESSION（剩余 7 条）；§0c 默认快车道执行。完成 5 项实仓校准（HarnessTransition 去重不在 CLI 复存 status_change、发布版本号 1.8.0、迁移时间戳 20261209100000、10 个历史 fv=9 探针机械列账放宽至 >=9、新增 --live-session/--live 保持 --status 契约不变）。BASE_SHA=089ee76632fc8337a4aeb70f86c45b2849dd0fe9。用户回复「确认」锁盘进 building。",
-    "building": "【BL-LIVE-SESSION fix_round=1 -> verifying，2026-12-09，4/5】修复独立 Evaluator 在 R0 发现的 D1（CLI 与服务端凭据正则补入 github_pat_[A-Za-z0-9_]{20,}）与 D2（safePersistedSummary 补入 \\u0000 NUL 字节拒绝）并在单元回归测试中固化。未改动 Evaluator 探针 tests/evaluator/bl-live-session.test.ts；复跑全量 lint / verify / npm test (169 passed files, 2005 passed tests) / next build 全绿，回交 Evaluator 执行 R1 复验。",
-    "verifying": "【BL-LIVE-SESSION verifying->done，2026-12-09，5/5，fix_rounds=1】独立 Evaluator（9b6fe61a）于 R0 检出 D1（github_pat_ 漏检）与 D2（\\u0000 漏检）两项真实缺陷；Generator 于 82d7924 修复后，Evaluator 扩容并重跑对抗探针（tests/evaluator/bl-live-session.test.ts 50/50 通过）、真实 postgres:16-alpine 临时容器校验 20261209100000 增量迁移零漂移与 CASCADE 级联删除（容器已销毁）、确认 framework/ 与 /api/harness/report 与历史迁移零改动，且全量 L1（next lint 0 告警、prisma generate + tsc --noEmit、vitest 169 passed files / 2016 passed tests、next build 7 static pages）全绿。verdict.json 严格模式校验通过（5/5 PASS，fix_round=1），纯本地收口 status=done，未推送远端。"
+    "planning": "【BL-DATA-COST-HARDENING planning->building，2026-12-09，0/5】§0a user_report 为空；§0b 按用户确认重组并清理 backlog.json（关闭 BL-CRED-ROTATE-API 与已完成 F-12/F-29，暂缓 BL-GATE-EVIDENCE-UPLOAD 与 F-23 Playwright，保留 BL-TYPE-CLEANUP-UX、BL-BRIDGE-DIAGNOSTICS-ALIGN、BL-STEERING-V1 三条）；§0c 默认快车道执行。完成 5 项实仓校准：45 天留存安全覆盖 38 天等效订阅；QuotaLatest + QuotaSnapshot 空表兼容回落；15min 失联封口与 reportedAt 冻结缓存键；单 SQL CTE loadCurrentBatchTransitionsMap(上限500) 消除 100 条截断与改标；observedAfter >=5min 间隙双语披露。BASE_SHA=69ec78fb74b212703c76b783197334248e54a6bd。用户回复「确认」锁盘进 building。",
+    "building": null,
+    "verifying": null
   },
   "features": [],
   "pending_gate": null,
