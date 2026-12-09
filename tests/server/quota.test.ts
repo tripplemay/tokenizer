@@ -78,10 +78,35 @@ describe("getQuotaLatest account grouping", () => {
     expect(latest.byProvider["codex-chatgpt"]).toBe(accounts[1]);
 
     const query = (mocks.queryRaw.mock.calls[0][0] as TemplateStringsArray).join("?");
-    expect(query).toContain('DISTINCT ON (q."provider", q."accountKey", q."windowKey")');
-    expect(query).toContain('ORDER BY q."provider", q."accountKey", q."windowKey", q."capturedAt" DESC');
+    expect(mocks.queryRaw).toHaveBeenCalledTimes(1);
+    expect(query).toContain('FROM "QuotaLatest" q');
+    expect(query).toContain('ORDER BY q."provider", q."accountKey", q."windowKey"');
     expect(query).toContain('WHERE q."userId" = ?');
     expect(mocks.queryRaw.mock.calls[0].slice(1)).toEqual(["user-1"]);
+  });
+
+  it("falls back to QuotaSnapshot DISTINCT ON when QuotaLatest has no rows for the user", async () => {
+    mocks.queryRaw
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([row({ accountKey: "account-fallback" })]);
+
+    const latest = await getQuotaLatest("user-legacy");
+    expect(latest.byProvider["codex-chatgpt"].accountKey).toBe("account-fallback");
+    expect(mocks.queryRaw).toHaveBeenCalledTimes(2);
+    const primaryQuery = (mocks.queryRaw.mock.calls[0][0] as TemplateStringsArray).join("?");
+    const fallbackQuery = (mocks.queryRaw.mock.calls[1][0] as TemplateStringsArray).join("?");
+    expect(primaryQuery).toContain('FROM "QuotaLatest" q');
+    expect(fallbackQuery).toContain('DISTINCT ON (q."provider", q."accountKey", q."windowKey")');
+    expect(fallbackQuery).toContain('FROM "QuotaSnapshot" q');
+    expect(fallbackQuery).toContain('ORDER BY q."provider", q."accountKey", q."windowKey", q."capturedAt" DESC');
+    expect(mocks.queryRaw.mock.calls[1].slice(1)).toEqual(["user-legacy"]);
+  });
+
+  it("returns empty maps when both QuotaLatest and QuotaSnapshot are empty", async () => {
+    mocks.queryRaw.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+    const latest = await getQuotaLatest("user-empty");
+    expect(latest).toEqual({ byProvider: {}, accountsByProvider: {} });
+    expect(mocks.queryRaw).toHaveBeenCalledTimes(2);
   });
 
   it("keeps every account-level field equivalent for a single account", async () => {

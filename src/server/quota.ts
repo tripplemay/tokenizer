@@ -46,17 +46,34 @@ type LatestRow = {
 };
 
 async function getQuotaLatestImpl(userId: string): Promise<QuotaLatest> {
-  const rows = await prisma.$queryRaw<LatestRow[]>`
-    SELECT DISTINCT ON (q."provider", q."accountKey", q."windowKey")
+  // Primary read: O(active windows) from the compact current-state table.
+  let rows = await prisma.$queryRaw<LatestRow[]>`
+    SELECT
       q."provider", q."windowKey", q."accountKey",
       q."utilization", q."usedRaw", q."limitRaw", q."unit",
       q."resetsAt", q."capturedAt", q."capturedBy", q."rawJson",
       d."name" AS "deviceName"
-    FROM "QuotaSnapshot" q
+    FROM "QuotaLatest" q
     LEFT JOIN "Device" d ON d."id" = q."capturedBy"
     WHERE q."userId" = ${userId}
-    ORDER BY q."provider", q."accountKey", q."windowKey", q."capturedAt" DESC
+    ORDER BY q."provider", q."accountKey", q."windowKey"
   `;
+
+  // Compatibility fallback: if QuotaLatest has no rows for this user yet (e.g.
+  // direct QuotaSnapshot inserts in legacy DB probes), scan QuotaSnapshot once.
+  if (rows.length === 0) {
+    rows = await prisma.$queryRaw<LatestRow[]>`
+      SELECT DISTINCT ON (q."provider", q."accountKey", q."windowKey")
+        q."provider", q."windowKey", q."accountKey",
+        q."utilization", q."usedRaw", q."limitRaw", q."unit",
+        q."resetsAt", q."capturedAt", q."capturedBy", q."rawJson",
+        d."name" AS "deviceName"
+      FROM "QuotaSnapshot" q
+      LEFT JOIN "Device" d ON d."id" = q."capturedBy"
+      WHERE q."userId" = ${userId}
+      ORDER BY q."provider", q."accountKey", q."windowKey", q."capturedAt" DESC
+    `;
+  }
 
   const grouped = new Map<string, Map<string, QuotaLatestProvider>>();
   for (const r of rows) {
