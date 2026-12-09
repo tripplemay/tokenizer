@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 
 type Price = { input: number | null; cacheRead: number | null; cacheWrite: number | null; output: number | null };
 
@@ -21,6 +22,7 @@ const PRICE_FIELDS = ["input", "cacheRead", "cacheWrite", "output"] as const;
 
 export function PricingRowActions({ modelKey, status, price }: { modelKey: string; status: string; price: Price }) {
   const router = useRouter();
+  const t = useTranslations("admin.pricing.actions");
   const [pending, start] = useTransition();
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -78,7 +80,7 @@ export function PricingRowActions({ modelKey, status, price }: { modelKey: strin
             }
             className="rounded bg-brand-500 px-2 py-0.5 text-xs font-medium text-white disabled:opacity-50"
           >
-            Save
+            {t("save")}
           </button>
           <button
             disabled={pending}
@@ -88,7 +90,7 @@ export function PricingRowActions({ modelKey, status, price }: { modelKey: strin
             }}
             className="px-2 py-0.5 text-xs text-gray-500"
           >
-            Cancel
+            {t("cancel")}
           </button>
         </div>
       ) : (
@@ -99,7 +101,7 @@ export function PricingRowActions({ modelKey, status, price }: { modelKey: strin
               onClick={() => run({ modelKey, action: "approve" })}
               className="rounded bg-green-600 px-2 py-0.5 text-xs font-medium text-white disabled:opacity-50"
             >
-              Approve
+              {t("approve")}
             </button>
           ) : null}
           <button
@@ -107,7 +109,7 @@ export function PricingRowActions({ modelKey, status, price }: { modelKey: strin
             onClick={() => setEditing(true)}
             className="rounded border border-gray-300 px-2 py-0.5 text-xs text-navy-700 dark:border-white/20 dark:text-white"
           >
-            Edit
+            {t("edit")}
           </button>
           {status !== "rejected" ? (
             <button
@@ -115,7 +117,7 @@ export function PricingRowActions({ modelKey, status, price }: { modelKey: strin
               onClick={() => run({ modelKey, action: "reject" })}
               className="rounded border border-gray-300 px-2 py-0.5 text-xs text-red-600 dark:border-white/20"
             >
-              Reject
+              {t("reject")}
             </button>
           ) : null}
           <button
@@ -123,7 +125,7 @@ export function PricingRowActions({ modelKey, status, price }: { modelKey: strin
             onClick={() => run({ modelKey, action: "relookup" })}
             className="rounded border border-gray-300 px-2 py-0.5 text-xs text-gray-600 dark:border-white/20 dark:text-gray-300"
           >
-            Re-lookup
+            {t("relookup")}
           </button>
         </div>
       )}
@@ -134,6 +136,7 @@ export function PricingRowActions({ modelKey, status, price }: { modelKey: strin
 
 export function ScanButton() {
   const router = useRouter();
+  const t = useTranslations("admin.pricing.actions");
   const [pending, start] = useTransition();
   const [message, setMessage] = useState<string | null>(null);
   const [isError, setIsError] = useState(false);
@@ -150,11 +153,16 @@ export function ScanButton() {
         });
         const body = (await res.json().catch(() => ({}))) as { error?: string; summary?: { toDetect?: number; toAutoFree?: number } };
         if (res.ok) {
-          setMessage(`detected ${body.summary?.toDetect ?? 0}, free ${body.summary?.toAutoFree ?? 0}`);
+          setMessage(
+            t("scanResult", {
+              detected: body.summary?.toDetect ?? 0,
+              free: body.summary?.toAutoFree ?? 0
+            })
+          );
           router.refresh();
         } else {
           setIsError(true);
-          setMessage(body.error ?? `HTTP ${res.status}`);
+          setMessage(body.error ?? t("httpError", { status: res.status }));
         }
       } catch (e) {
         setIsError(true);
@@ -178,7 +186,7 @@ export function ScanButton() {
         onClick={scan}
         className="rounded-lg bg-brand-500 px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50"
       >
-        {pending ? "Scanning…" : "Scan now"}
+        {pending ? t("scanning") : t("scanNow")}
       </button>
     </div>
   );

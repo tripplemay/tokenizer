@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getTranslations } from "next-intl/server";
 import { MdArrowBack, MdPriceCheck } from "react-icons/md";
 import Card from "@/components/card";
 import { requireAdmin } from "@/server/auth-session";
@@ -19,9 +20,19 @@ const STATUS_STYLES: Record<string, string> = {
   rejected: "bg-gray-100 text-gray-500 dark:bg-white/10 dark:text-gray-400"
 };
 
-function StatusBadge({ status }: { status: string }) {
+const PRICING_STATUS_KEYS = new Set([
+  "pending_review",
+  "detected",
+  "failed",
+  "auto_applied",
+  "approved",
+  "ignored",
+  "rejected"
+]);
+
+function StatusBadge({ status, label }: { status: string; label: string }) {
   const style = STATUS_STYLES[status] ?? "bg-gray-100 text-gray-600 dark:bg-white/10 dark:text-gray-300";
-  return <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${style}`}>{status}</span>;
+  return <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${style}`}>{label}</span>;
 }
 
 function priceCell(row: PricingQueueRow) {
@@ -35,7 +46,10 @@ function priceCell(row: PricingQueueRow) {
 
 export default async function PricingAdminPage() {
   await requireAdmin("/admin/pricing");
-  const { rows, counts } = await getPricingQueue();
+  const [{ rows, counts }, t] = await Promise.all([
+    getPricingQueue(),
+    getTranslations("admin.pricing")
+  ]);
   const autoEnabled = isAutoPricingEnabled();
   const actionable = (counts["pending_review"] ?? 0) + (counts["detected"] ?? 0) + (counts["failed"] ?? 0);
 
@@ -44,14 +58,17 @@ export default async function PricingAdminPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <Link href="/" className="inline-flex items-center gap-1 text-xs font-medium text-brand-500 hover:underline">
-            <MdArrowBack className="h-4 w-4" /> Back
+            <MdArrowBack className="h-4 w-4" /> {t("back")}
           </Link>
           <h1 className="mt-1 flex items-center gap-2 text-2xl font-bold text-navy-700 dark:text-white">
-            <MdPriceCheck className="h-6 w-6 text-brand-500" /> Model pricing
+            <MdPriceCheck className="h-6 w-6 text-brand-500" /> {t("title")}
           </h1>
           <p className="mt-1 text-sm text-gray-500">
-            {rows.length} tracked · {actionable} awaiting action · auto-lookup{" "}
-            <span className={autoEnabled ? "text-green-600" : "text-gray-500"}>{autoEnabled ? "on" : "off"}</span>
+            {t("summaryTracked", { count: rows.length })} · {t("summaryActionable", { count: actionable })} ·{" "}
+            {t("autoLookupPrefix")}{" "}
+            <span className={autoEnabled ? "text-green-600" : "text-gray-500"}>
+              {autoEnabled ? t("autoLookupOn") : t("autoLookupOff")}
+            </span>
           </p>
         </div>
         <ScanButton />
@@ -60,9 +77,11 @@ export default async function PricingAdminPage() {
       {!autoEnabled ? (
         <Card extra="p-4">
           <p className="text-sm text-gray-600 dark:text-gray-300">
-            Auto-lookup is disabled (<code className="font-mono text-xs">PRICING_AUTO_ENABLED</code> unset). New models are still
-            detected and queued here; set a price with <span className="font-medium">Edit → Save</span> to make it take effect
-            immediately (no redeploy). Enable the env flag to have LiteLLM / OpenRouter pre-fill candidate prices.
+            {t("autoDisabledPrefix")}
+            <code className="font-mono text-xs">PRICING_AUTO_ENABLED</code>
+            {t("autoDisabledMiddle")}
+            <span className="font-medium">{t("autoDisabledAction")}</span>
+            {t("autoDisabledSuffix")}
           </p>
         </Card>
       ) : null}
@@ -72,20 +91,21 @@ export default async function PricingAdminPage() {
           <table className="w-full text-left text-sm">
             <thead className="bg-gray-50 text-gray-500 dark:bg-white/5">
               <tr>
-                <th className="px-4 py-3">Model</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Billable tokens</th>
-                <th className="px-4 py-3 text-right">Price in / out (/Mtok)</th>
-                <th className="px-4 py-3">Source</th>
-                <th className="px-4 py-3 text-right">Actions</th>
+                <th className="px-4 py-3">{t("columns.model")}</th>
+                <th className="px-4 py-3">{t("columns.status")}</th>
+                <th className="px-4 py-3 text-right">{t("columns.billableTokens")}</th>
+                <th className="px-4 py-3 text-right">{t("columns.price")}</th>
+                <th className="px-4 py-3">{t("columns.source")}</th>
+                <th className="px-4 py-3 text-right">{t("columns.actions")}</th>
               </tr>
             </thead>
             <tbody>
               {rows.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="px-4 py-8 text-center text-gray-500">
-                    No models tracked yet. Click <span className="font-medium">Scan now</span> to discover unpriced models from
-                    existing usage.
+                    {t("emptyBefore")}
+                    <span className="font-medium">{t("emptyAction")}</span>
+                    {t("emptyAfter")}
                   </td>
                 </tr>
               ) : (
@@ -98,14 +118,17 @@ export default async function PricingAdminPage() {
                       {row.notes ? <div className="text-xs text-gray-400">{row.notes}</div> : null}
                     </td>
                     <td className="px-4 py-3">
-                      <StatusBadge status={row.status} />
+                      <StatusBadge
+                        status={row.status}
+                        label={PRICING_STATUS_KEYS.has(row.status) ? t(`statusLabels.${row.status}`) : row.status}
+                      />
                     </td>
                     <td className="px-4 py-3 text-right">{formatTokens(row.billableTokens)}</td>
                     <td className="px-4 py-3 text-right">{priceCell(row)}</td>
                     <td className="px-4 py-3">
                       {row.sourceUrl ? (
                         <a href={row.sourceUrl} target="_blank" rel="noreferrer" className="text-brand-500 hover:underline">
-                          {row.source ?? "source"}
+                          {row.source ?? t("sourceFallback")}
                         </a>
                       ) : (
                         <span className="text-gray-500">{row.source ?? "—"}</span>

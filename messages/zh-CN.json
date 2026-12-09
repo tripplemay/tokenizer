@@ -602,7 +602,72 @@
       "expires": "过期时间:{time}",
       "expiresUnknown": "未知",
       "logout": "退出登录"
+    },
+    "pricing": {
+      "back": "返回",
+      "title": "模型定价",
+      "summaryTracked": "已追踪 {count} 个",
+      "summaryActionable": "{count} 个待处理",
+      "autoLookupPrefix": "自动查价",
+      "autoLookupOn": "已开启",
+      "autoLookupOff": "已关闭",
+      "autoDisabledPrefix": "自动查价已关闭（未设置 ",
+      "autoDisabledMiddle": "）。新模型仍会自动发现并进入队列；点击 ",
+      "autoDisabledAction": "编辑 → 保存",
+      "autoDisabledSuffix": " 设置价格后立即生效（无需重新部署）。开启该环境变量后，系统将通过 LiteLLM / OpenRouter 自动预填候选价格。",
+      "columns": {
+        "model": "模型",
+        "status": "状态",
+        "billableTokens": "计费 tokens",
+        "price": "输入 / 输出单价（$/Mtok）",
+        "source": "来源",
+        "actions": "操作"
+      },
+      "emptyBefore": "暂未追踪任何模型。点击 ",
+      "emptyAction": "立即扫描",
+      "emptyAfter": " 从现有用量中发现未定价模型。",
+      "sourceFallback": "来源",
+      "statusLabels": {
+        "pending_review": "待审核",
+        "detected": "已探测",
+        "failed": "失败",
+        "auto_applied": "自动生效",
+        "approved": "已批准",
+        "ignored": "已忽略",
+        "rejected": "已拒绝"
+      },
+      "actions": {
+        "save": "保存",
+        "cancel": "取消",
+        "approve": "批准",
+        "edit": "编辑",
+        "reject": "拒绝",
+        "relookup": "重新查价",
+        "scanNow": "立即扫描",
+        "scanning": "扫描中…",
+        "scanResult": "发现 {detected} 个，免费 {free} 个",
+        "httpError": "HTTP {status}"
+      }
     }
+  },
+  "enrollFlow": {
+    "generateFailed": "生成安装命令失败",
+    "statusCreateFailed": "创建安装状态失败",
+    "pollTimeout": "超时，未检测到新设备。请确认终端命令已成功运行，或重新生成命令。",
+    "connectedPrefix": "已连接:",
+    "newDeviceConnected": "新设备已连接",
+    "connectedSubtitle": "客户端在线。首次同步需要 60-90 秒，数据会自动出现在 dashboard 上。",
+    "addAnother": "继续添加另一台",
+    "generateCommand": "生成安装命令",
+    "generating": "正在生成...",
+    "expiresIn": "有效期 {time}",
+    "defaultDuration": "30 分钟",
+    "expiredSuffix": "(已过期,请重新生成)",
+    "copy": "复制",
+    "copied": "已复制",
+    "waiting": "等待客户端首次上线... 一旦连接成功这里会自动显示。",
+    "secondsOnly": "{seconds} 秒",
+    "minutesSeconds": "{minutes} 分 {seconds} 秒"
   },
   "footer": {
     "copyright": "© {year} Tokenizer — 编程 token 用量追踪。"

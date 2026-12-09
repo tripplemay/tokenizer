@@ -30,10 +30,20 @@ export function resolveClaimedEnrollment(
   };
 }
 
+export type EnrollmentHeadingLabels = {
+  connectedPrefix?: string;
+  newDeviceConnected?: string;
+};
+
 /** Format the enrollment success heading without falling back to `usedById`. */
-export function formatEnrollmentSuccessHeading(deviceName: string | null | undefined): string {
+export function formatEnrollmentSuccessHeading(
+  deviceName: string | null | undefined,
+  labels?: EnrollmentHeadingLabels
+): string {
   const trimmed = typeof deviceName === "string" ? deviceName.trim() : "";
-  return trimmed.length > 0 ? `已连接:${trimmed}` : "新设备已连接";
+  const prefix = labels?.connectedPrefix ?? "已连接:";
+  const fallback = labels?.newDeviceConnected ?? "新设备已连接";
+  return trimmed.length > 0 ? `${prefix}${trimmed}` : fallback;
 }
 
 const INITIAL_POLL_DELAY_MS = 1_000;

@@ -602,7 +602,72 @@
       "expires": "Expires: {time}",
       "expiresUnknown": "unknown",
       "logout": "Sign out"
+    },
+    "pricing": {
+      "back": "Back",
+      "title": "Model pricing",
+      "summaryTracked": "{count} tracked",
+      "summaryActionable": "{count} awaiting action",
+      "autoLookupPrefix": "auto-lookup",
+      "autoLookupOn": "on",
+      "autoLookupOff": "off",
+      "autoDisabledPrefix": "Auto-lookup is disabled (",
+      "autoDisabledMiddle": " unset). New models are still detected and queued here; set a price with ",
+      "autoDisabledAction": "Edit → Save",
+      "autoDisabledSuffix": " to make it take effect immediately (no redeploy). Enable the env flag to have LiteLLM / OpenRouter pre-fill candidate prices.",
+      "columns": {
+        "model": "Model",
+        "status": "Status",
+        "billableTokens": "Billable tokens",
+        "price": "Price in / out (/Mtok)",
+        "source": "Source",
+        "actions": "Actions"
+      },
+      "emptyBefore": "No models tracked yet. Click ",
+      "emptyAction": "Scan now",
+      "emptyAfter": " to discover unpriced models from existing usage.",
+      "sourceFallback": "source",
+      "statusLabels": {
+        "pending_review": "pending review",
+        "detected": "detected",
+        "failed": "failed",
+        "auto_applied": "auto applied",
+        "approved": "approved",
+        "ignored": "ignored",
+        "rejected": "rejected"
+      },
+      "actions": {
+        "save": "Save",
+        "cancel": "Cancel",
+        "approve": "Approve",
+        "edit": "Edit",
+        "reject": "Reject",
+        "relookup": "Re-lookup",
+        "scanNow": "Scan now",
+        "scanning": "Scanning…",
+        "scanResult": "detected {detected}, free {free}",
+        "httpError": "HTTP {status}"
+      }
     }
+  },
+  "enrollFlow": {
+    "generateFailed": "Failed to generate install command",
+    "statusCreateFailed": "Failed to create enrollment status",
+    "pollTimeout": "Timed out without detecting a new device. Verify the terminal command succeeded, or generate a new command.",
+    "connectedPrefix": "Connected: ",
+    "newDeviceConnected": "New device connected",
+    "connectedSubtitle": "Client is online. Initial sync takes 60-90 seconds, after which data appears automatically on your dashboard.",
+    "addAnother": "Add another device",
+    "generateCommand": "Generate install command",
+    "generating": "Generating...",
+    "expiresIn": "Expires in {time}",
+    "defaultDuration": "30 min",
+    "expiredSuffix": "(expired, please regenerate)",
+    "copy": "Copy",
+    "copied": "Copied",
+    "waiting": "Waiting for client first check-in... This panel updates automatically once connected.",
+    "secondsOnly": "{seconds}s",
+    "minutesSeconds": "{minutes}m {seconds}s"
   },
   "footer": {
     "copyright": "© {year} Tokenizer — coding token usage tracker."
