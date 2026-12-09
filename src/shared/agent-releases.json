@@ -158,7 +158,8 @@
           "Adds local tokenizer harness --live cursor/status inspection and the server /api/harness/session-events ring buffer (200 events/project, 14-day retention).",
           "Adds the Live tab to the web console Harness detail page, merging structured session events with HarnessTransition history and distinguishing upgrade-required, disabled, and live/idle states."
         ]
-      }
+      },
+      "commit": "666b75fe0d50fa3e5e7109328ead0e3b307d5db7"
     }
   ]
 }
