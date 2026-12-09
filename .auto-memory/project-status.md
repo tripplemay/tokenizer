@@ -5,15 +5,16 @@ type: project
 ---
 ## 当前批次与近期交付
 
-- **BL-LIVE-SESSION（Batch 7）：done & 已部署生产（2026-12-09，5/5 PASS，`fix_rounds=1`，部署 commit `1d0cb3d`，`agent/v1.8.0` → `666b75f`，`Deploy VPS` `#48219274483`）**。
-  - **结构化 Live 会话（v1 默认关闭显式 opt-in）**：CLI 新增 `--live-session` / `--no-live-session` 与 `harness --live`，仅上报 6 类白名单结构化事件（不含 `status_change` 与 raw log），404 软降级；服务端新增纯增量迁移 `20261209100000_add_harness_session_events`（`HarnessSessionEvent` 200 条/项目环形缓冲 + 14 天清理 + `HarnessProject.liveSessionAt`）及 `POST /api/harness/session-events`；Web 详情页新增 `/harness/[id]?view=live` 合并 `HarnessTransition` 并展示 4 态视图；`AGENT_FEATURE_VERSION` 升至 `10`（`MIN=9` 不强推升级），`agent-releases.json` 发行 `1.8.0`。
-  - **独立验收与修复**：R0 检出 `github_pat_` 与 `\u0000` 两项阻断并于 `82d7924` 修复；R1 对抗探针（`tests/evaluator/bl-live-session.test.ts` 50/50）与临时 `postgres:16-alpine` 迁移零漂移/Cascade 全绿（`npm test` 2016 passed）。
+- **BL-DATA-COST-HARDENING（Batch 8）：done & 已部署生产（2026-12-09，5/5 PASS，`fix_rounds=0`，部署 commit `93f5cbe`，`Deploy VPS` `#48229284768`，零 CLI/`fv` 改动）**。
+  - **配额留存优化（F-37）**：新增 `QuotaLatest` 当前态表与增量/幂等回填迁移 `20261209120000` + `QuotaSnapshot_userId_capturedAt_idx` 索引；入库同事务单调 UPSERT + 每用户 6h 限频 `ctid LIMIT 2000` 清理 >45 天快照（安全覆盖 38 天等效订阅与离线最新卡）；`getQuotaLatest` 主读 `QuotaLatest`（空时回落 `QuotaSnapshot`）。
+  - **批次成本口径加固（F-31）**：`harness-cost` 新增 15m 失联封口至 `reportedAt` 且冻结缓存键、单次 CTE SQL 加载器 `loadCurrentBatchTransitionsMap`（上限 500 消除 100 条截断）、>60 同阶段归并零改标及 `observedAfter >= 5m` 间隙双语披露。
+  - **独立验收**：临时 `postgres:16-alpine` 实测 50 迁移+种子→回填/`migrate diff` exit 0/`EXPLAIN` 索引命中/CASCADE/130 流转全绿；`tests/evaluator/bl-data-cost-hardening.test.ts`（13/13）与全量 `vitest`（2040 passed）全绿。
 - **近期已部署生产**：
-  - `BL-DEVICE-DECOUPLE`（`fix_rounds=0`）+ `BL-FRONTEND-REVIEW-REMAINDER`（15 项，P1 清零）：合批部署 `f17a449`（`Deploy VPS` `#48123130580`）。
-  - `BL-PERF-ANALYTICS` + `BL-MODE-INTENT-DELIVERY`（`#48057777278`）；`BL-QUOTA-PROVIDERS`（`#48044658164`）；`BL-CI-SIGTERM-HYGIENE`（`#48029753423`）。
-- **线上验证（`#48219274483`）**：Linux `Verify`（2m37s）/ Windows `Verify (Windows)`（3m33s）/ `Deploy`（9m45s）全绿；`/api/health` 返回 `ok:true`（`1d0cb3d03e75dc1e445240d8860a659d8537c800`），`/api/agent/releases` 返回 `1.8.0`（`agent/v1.8.0` / `666b75fe` / `fv:10`），`/login` 200，`POST /api/harness/session-events` 无鉴权返回 401。
+  - `BL-LIVE-SESSION`（Batch 7，`fix_rounds=1`）：`#48219274483`（`1d0cb3d`，`agent/v1.8.0` → `666b75f`，`fv=10/MIN=9`）；本机 Agent 已升级并开启 `--live-session`（`trackedCursors=7`）。
+  - `BL-DEVICE-DECOUPLE` + `BL-FRONTEND-REVIEW-REMAINDER`（`f17a449`，`#48123130580`）；`BL-PERF-ANALYTICS` + `BL-MODE-INTENT-DELIVERY`（`#48057777278`）。
+- **线上验证（`#48229284768`）**：Linux（2m02s）/ Windows（3m02s）/ `Deploy`（9m21s）全绿；`/api/health` 返回 `ok:true`（`93f5cbedbb2980a13d3703bfb7ece19a947e9bee`），`/api/agent/releases` 保持 `1.8.0`（`666b75fe` / `fv:10`），`/login` 200，`GET /api/quota/latest` 307，`POST /api/quota/snapshots/batch` 无鉴权 401。
 
 ## 已知边界与待办队列
 
-- `[L2]` 待用 Resend 实网触发 1 次 failed mode intent 邮件与 Kimi 活跃会话 `GET /usages` 核查；`backlog.json` 剩余 7 条。
-- `BACKEND_REVIEW_DB_URL` / `EVAL_PERF_INDEX_DB_URL` 为 scratch Postgres 门控探针。
+- `backlog.json` 剩余 **3** 条：`BL-TYPE-CLEANUP-UX`（推荐下一批，`F-22/21/28` + i18n）、`BL-BRIDGE-DIAGNOSTICS-ALIGN`（跨仓 `vm-v1` bridge 诊断 + 注册表澄清）、`BL-STEERING-V1`（跨仓 `pause`/`cancel`/`note` 下行通道）。
+- `[L2]` 待用 Resend 实网触发 1 次 failed mode intent 邮件；`BACKEND_REVIEW_DB_URL` / `EVAL_PERF_INDEX_DB_URL` 为 scratch Postgres 门控探针。
