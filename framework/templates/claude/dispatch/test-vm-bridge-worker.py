@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import importlib.util
 import io
@@ -273,6 +274,32 @@ class VmBridgeWorkerTests(unittest.TestCase):
             if write_fd >= 0:
                 os.close(write_fd)
             os.close(read_fd)
+
+    def test_propagates_reserved_exit_code_category_from_bridge_runner_and_timeout(self) -> None:
+        self.assertEqual(worker.GUEST_FAILURE_EXIT_CODES["terminal_message_empty"], 17)
+        err = worker.WorkerError("bridge failed", category="terminal_message_empty")
+        with contextlib.redirect_stderr(io.StringIO()), patch.object(worker, "run", side_effect=err), patch.object(
+            worker.sys,
+            "argv",
+            [
+                "vm-bridge-worker.py",
+                "run",
+                "--target", "/tmp/t.json",
+                "--envelope", "/tmp/e.json",
+                "--worktree", "/tmp/w",
+                "--worker-state-root", "/tmp/s",
+                "--receipt", "/tmp/r.json",
+                "--timeout-s", "30",
+            ],
+        ):
+            self.assertEqual(worker.main(), 17)
+
+        missing_cat = worker.WorkerError("artifact missing", category="artifact_missing")
+        self.assertEqual(worker.GUEST_FAILURE_EXIT_CODES[missing_cat.category], 20)
+        self.assertEqual(
+            worker.GUEST_FAILURE_CATEGORY_BY_EXIT_CODE[22],
+            "worker_timeout",
+        )
 
 
 if __name__ == "__main__":

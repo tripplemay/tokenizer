@@ -92,12 +92,13 @@ from running an unrelated program with another CLI's scoped credentials.
 
 Kimi's native `plan` Agent is read-only and cannot write the mandatory
 schema-checked `planner-proposal` artifact. Therefore the verified Kimi
-manifest maps Planner to native `coder`, Generator to `coder`, and Evaluator
-to `explore`; this does not change the Harness role contracts. The manifest
-alone is not a public route: it still needs the strict provider's fresh plan
-and launch proofs. The framework does not publish a Codex bridge on the
-strength of `thread/fork`: a fork has a distinct session tree and is not a
-same-session subagent.
+manifest maps Planner to native `plan` with `deliverable_channels: {"planner":
+"terminal-message"}`, Generator to `coder` (`file`), and Evaluator to
+`explore` (`file`); this preserves vendor read-only semantics without relaxing
+Harness role contracts. The manifest alone is not a public route: it still
+needs the strict provider's fresh plan and launch proofs. The framework does
+not publish a Codex bridge on the strength of `thread/fork`: a fork has a
+distinct session tree and is not a same-session subagent.
 
 ## Dormant App Server Driver
 
@@ -124,3 +125,29 @@ protocol-compatible CLI is deliberately hidden until its provider bundle and
 credential driver prove they can execute it. A new wire contract, credential
 flow, or provider kind requires a framework driver, protocol tests, negative
 isolation tests, and a real isolated lifecycle probe before publication.
+
+## Deliverable Overwrite Semantics (D8 / D9 Alignment)
+
+- For both `file` and `terminal-message` channels, the commissioned artifact
+  path in `deliverable.artifact` is the sole permitted overwrite target (D9).
+- When materializing a `terminal-message` deliverable, the driver creates a
+  sibling temporary file (`O_CREAT | O_EXCL | O_NOFOLLOW`, mode `0600`), syncs
+  it to disk, and atomically replaces the target only if no entry exists or
+  the existing target is a regular single-link file (`st_nlink == 1`). Symlinks,
+  directories, FIFOs, and hardlinks always fail closed (`terminal_message_write_failed`).
+
+## Failure Diagnostics & Registry Sandbox Boundary
+
+- When a guest VM bridge unit fails, the guest runner/worker exits with a
+  reserved status code (`10..25`) encoding only a closed failure category enum
+  (`acp_process_error`, `acp_protocol_error`, `acp_prompt_incomplete`,
+  `acp_swarm_disallowed`, `acp_agent_call_missing`, `acp_agent_binding_mismatch`,
+  `acp_child_incomplete`, `terminal_message_empty`, `terminal_message_too_large`,
+  `terminal_message_write_failed`, `artifact_missing`, `artifact_binding_invalid`,
+  `worker_timeout`, `worker_cancelled`, `receipt_validation_failed`,
+  `worker_setup_failed`; unknown exits fall back to `guest_unit_failed`). The
+  provider never reads or forwards guest `stdout`/`stderr`, prompts, paths, or
+  model text.
+- `.agents-registry.json` `local_cli.sandbox` settings (including
+  `env_set.KIMI_CODE_HOME`) apply exclusively to `local-cli` execution fallback.
+  The `subagent.bridge` (`vm-v1`) provider never reads `local_cli.sandbox`.

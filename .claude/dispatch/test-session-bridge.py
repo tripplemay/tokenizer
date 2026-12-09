@@ -361,7 +361,10 @@ class SessionBridgeRunnerTests(unittest.TestCase):
                 patch.object(runner, "run_bridge") as run_bridge,
             ):
                 parser.return_value.parse_args.return_value = args
-                self.assertEqual(runner.main(), 2)
+                self.assertEqual(
+                    runner.main(),
+                    runner.GUEST_FAILURE_EXIT_CODES["receipt_validation_failed"],
+                )
                 run_bridge.assert_not_called()
         finally:
             os.close(descriptor)
@@ -384,6 +387,18 @@ class SessionBridgeRunnerTests(unittest.TestCase):
         with patch.object(runner.os, "geteuid", return_value=501):
             with self.assertRaisesRegex(runner.SessionBridgeError, "root supervisor"):
                 runner._require_root_result_supervisor()
+
+    def test_propagates_kimi_bridge_error_category_via_reserved_exit_code(self) -> None:
+        def fail_with_swarm(**_kwargs: object) -> dict[str, str]:
+            raise runner.KimiBridgeError(
+                "Kimi ACP native AgentSwarm is not permitted",
+                category="acp_swarm_disallowed",
+            )
+
+        with self.assertRaises(runner.SessionBridgeError) as ctx:
+            self.invoke_bridge(acp_side_effect=fail_with_swarm)
+        self.assertEqual(ctx.exception.category, "acp_swarm_disallowed")
+        self.assertEqual(runner.GUEST_FAILURE_EXIT_CODES[ctx.exception.category], 13)
 
 
 if __name__ == "__main__":

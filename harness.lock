@@ -1,8 +1,8 @@
 {
   "lock_version": 1,
   "framework": {
-    "version": "1.10.1",
-    "commit": "027c369"
+    "version": "1.10.2",
+    "commit": "4e8bfd7"
   },
   "managed": {
     ".claude/agents/evaluator.md": {
@@ -77,13 +77,13 @@
     },
     ".claude/dispatch/agents-registry.example.json": {
       "src": "templates/claude/dispatch/agents-registry.example.json",
-      "sha256": "f29a4e0ebf0cb6a512e6e17ff1c1ca684f645bc4f98f47fa38ab05bccd1e60a5",
-      "upstream": "f29a4e0ebf0cb6a512e6e17ff1c1ca684f645bc4f98f47fa38ab05bccd1e60a5"
+      "sha256": "f82ac116c3eac7532b01d7d0414171581bd526f98438eb7311aaeba019311905",
+      "upstream": "f82ac116c3eac7532b01d7d0414171581bd526f98438eb7311aaeba019311905"
     },
     ".claude/dispatch/agents-registry.schema.json": {
       "src": "templates/claude/dispatch/agents-registry.schema.json",
-      "sha256": "1a020a00b037480801f599edbdbfbb32f2fd9e052ec4ec2611584e422f4f6a47",
-      "upstream": "1a020a00b037480801f599edbdbfbb32f2fd9e052ec4ec2611584e422f4f6a47"
+      "sha256": "91bcabcae6d0dfc6ee32f7b71d508ee48860cc268a3e46e6b9606769350516ae",
+      "upstream": "91bcabcae6d0dfc6ee32f7b71d508ee48860cc268a3e46e6b9606769350516ae"
     },
     ".claude/dispatch/dispatch-envelope.schema.json": {
       "src": "templates/claude/dispatch/dispatch-envelope.schema.json",
@@ -187,8 +187,8 @@
     },
     "framework/CHANGELOG.md": {
       "src": "CHANGELOG.md",
-      "sha256": "82ba80555267ceffd46e94d044fe1fa6a5429a301c9b35cacbb422b6c2b33da6",
-      "upstream": "82ba80555267ceffd46e94d044fe1fa6a5429a301c9b35cacbb422b6c2b33da6"
+      "sha256": "e891d11199cd8ca1885264251fc818a30264971d743b5b2001da8c8a0ad23288",
+      "upstream": "e891d11199cd8ca1885264251fc818a30264971d743b5b2001da8c8a0ad23288"
     },
     "framework/README.md": {
       "src": "README.md",
@@ -197,8 +197,8 @@
     },
     "framework/VERSION": {
       "src": "VERSION",
-      "sha256": "118705d21506adb8d7c06a51156bb59497679f644fb4ae3d14bbbfc366643124",
-      "upstream": "118705d21506adb8d7c06a51156bb59497679f644fb4ae3d14bbbfc366643124"
+      "sha256": "50020f5178d4e42fca05b2455fbe25f0a8a19b7537bab9fa87429ec5ebe20de1",
+      "upstream": "50020f5178d4e42fca05b2455fbe25f0a8a19b7537bab9fa87429ec5ebe20de1"
     },
     "framework/bootstrap.sh": {
       "src": "bootstrap.sh",
@@ -467,13 +467,13 @@
     },
     "framework/templates/claude/dispatch/agents-registry.example.json": {
       "src": "templates/claude/dispatch/agents-registry.example.json",
-      "sha256": "f29a4e0ebf0cb6a512e6e17ff1c1ca684f645bc4f98f47fa38ab05bccd1e60a5",
-      "upstream": "f29a4e0ebf0cb6a512e6e17ff1c1ca684f645bc4f98f47fa38ab05bccd1e60a5"
+      "sha256": "f82ac116c3eac7532b01d7d0414171581bd526f98438eb7311aaeba019311905",
+      "upstream": "f82ac116c3eac7532b01d7d0414171581bd526f98438eb7311aaeba019311905"
     },
     "framework/templates/claude/dispatch/agents-registry.schema.json": {
       "src": "templates/claude/dispatch/agents-registry.schema.json",
-      "sha256": "1a020a00b037480801f599edbdbfbb32f2fd9e052ec4ec2611584e422f4f6a47",
-      "upstream": "1a020a00b037480801f599edbdbfbb32f2fd9e052ec4ec2611584e422f4f6a47"
+      "sha256": "91bcabcae6d0dfc6ee32f7b71d508ee48860cc268a3e46e6b9606769350516ae",
+      "upstream": "91bcabcae6d0dfc6ee32f7b71d508ee48860cc268a3e46e6b9606769350516ae"
     },
     "framework/templates/claude/dispatch/dispatch-envelope.schema.json": {
       "src": "templates/claude/dispatch/dispatch-envelope.schema.json",
@@ -712,8 +712,8 @@
     },
     "framework/harness/framework-releases.json": {
       "src": "harness/framework-releases.json",
-      "sha256": "99507a3c16d6f618dd12deb9c60d66ce3b58f3e75ba1b675bb0de18d56eaaacf",
-      "upstream": "99507a3c16d6f618dd12deb9c60d66ce3b58f3e75ba1b675bb0de18d56eaaacf"
+      "sha256": "dc27b797fa1e447df1acfa8889ac20abee31293e7b8e10381064ff329949cce2",
+      "upstream": "dc27b797fa1e447df1acfa8889ac20abee31293e7b8e10381064ff329949cce2"
     },
     ".claude/agents/planner-proposal.md": {
       "src": "templates/claude/agents/planner-proposal.md",
@@ -937,13 +937,13 @@
     },
     ".claude/dispatch/test-session-bridge-kimi.py": {
       "src": "templates/claude/dispatch/test-session-bridge-kimi.py",
-      "sha256": "d8f4814d787ecb9f5c0814b35c698e4e12752ee5633f5cc6c849b611d8630d65",
-      "upstream": "d8f4814d787ecb9f5c0814b35c698e4e12752ee5633f5cc6c849b611d8630d65"
+      "sha256": "b8cedf37acbf25eb37112e22d207a2a4b92b93aeb120791da21ec1a37446be62",
+      "upstream": "b8cedf37acbf25eb37112e22d207a2a4b92b93aeb120791da21ec1a37446be62"
     },
     ".claude/dispatch/test-session-bridge.py": {
       "src": "templates/claude/dispatch/test-session-bridge.py",
-      "sha256": "f47eb81e60b7fcead3e46382a1582ed8c1637c4a98c610cf039abf0ade337c94",
-      "upstream": "f47eb81e60b7fcead3e46382a1582ed8c1637c4a98c610cf039abf0ade337c94"
+      "sha256": "c0de237e05732406d33cadc9f01d062bfb1274455d0e644a655535a93d8fa44b",
+      "upstream": "c0de237e05732406d33cadc9f01d062bfb1274455d0e644a655535a93d8fa44b"
     },
     ".claude/dispatch/transports/bridges/kimi-acp-native-agent.json": {
       "src": "templates/claude/dispatch/transports/bridges/kimi-acp-native-agent.json",
@@ -952,13 +952,13 @@
     },
     ".claude/dispatch/transports/session-bridge.md": {
       "src": "templates/claude/dispatch/transports/session-bridge.md",
-      "sha256": "0a9d7e1792d06d1560bf0041633f99228463fd4df6f0259fa14fdf1660c0d081",
-      "upstream": "0a9d7e1792d06d1560bf0041633f99228463fd4df6f0259fa14fdf1660c0d081"
+      "sha256": "320bfff044b1d25d328ec9e89ee067467e866678d9b2dea0882f96ac62a028d0",
+      "upstream": "320bfff044b1d25d328ec9e89ee067467e866678d9b2dea0882f96ac62a028d0"
     },
     ".claude/dispatch/transports/session-bridge.py": {
       "src": "templates/claude/dispatch/transports/session-bridge.py",
-      "sha256": "a1c68f91c46c4b6d94399fa12f04fd9f569b5a58249c7624f47212625724442d",
-      "upstream": "a1c68f91c46c4b6d94399fa12f04fd9f569b5a58249c7624f47212625724442d"
+      "sha256": "a2e9d3d6f755c310c1b20c099f3b7e4bd4245e8ac989ec4e738f40b2dab491d1",
+      "upstream": "a2e9d3d6f755c310c1b20c099f3b7e4bd4245e8ac989ec4e738f40b2dab491d1"
     },
     ".claude/dispatch/transports/session_bridge_codex.py": {
       "src": "templates/claude/dispatch/transports/session_bridge_codex.py",
@@ -967,8 +967,8 @@
     },
     ".claude/dispatch/transports/session_bridge_kimi.py": {
       "src": "templates/claude/dispatch/transports/session_bridge_kimi.py",
-      "sha256": "42cb8d983de07f6b8136fe5f6cec3abeacee9c726f8c440b8c68b62ed1742cf8",
-      "upstream": "42cb8d983de07f6b8136fe5f6cec3abeacee9c726f8c440b8c68b62ed1742cf8"
+      "sha256": "f3345151b3282f46da45b8124b1cc09c7b45bd40c9c9eb184c43f121d696dd4d",
+      "upstream": "f3345151b3282f46da45b8124b1cc09c7b45bd40c9c9eb184c43f121d696dd4d"
     },
     "framework/templates/claude/dispatch/subagent-bridge.schema.json": {
       "src": "templates/claude/dispatch/subagent-bridge.schema.json",
@@ -982,13 +982,13 @@
     },
     "framework/templates/claude/dispatch/test-session-bridge-kimi.py": {
       "src": "templates/claude/dispatch/test-session-bridge-kimi.py",
-      "sha256": "d8f4814d787ecb9f5c0814b35c698e4e12752ee5633f5cc6c849b611d8630d65",
-      "upstream": "d8f4814d787ecb9f5c0814b35c698e4e12752ee5633f5cc6c849b611d8630d65"
+      "sha256": "b8cedf37acbf25eb37112e22d207a2a4b92b93aeb120791da21ec1a37446be62",
+      "upstream": "b8cedf37acbf25eb37112e22d207a2a4b92b93aeb120791da21ec1a37446be62"
     },
     "framework/templates/claude/dispatch/test-session-bridge.py": {
       "src": "templates/claude/dispatch/test-session-bridge.py",
-      "sha256": "f47eb81e60b7fcead3e46382a1582ed8c1637c4a98c610cf039abf0ade337c94",
-      "upstream": "f47eb81e60b7fcead3e46382a1582ed8c1637c4a98c610cf039abf0ade337c94"
+      "sha256": "c0de237e05732406d33cadc9f01d062bfb1274455d0e644a655535a93d8fa44b",
+      "upstream": "c0de237e05732406d33cadc9f01d062bfb1274455d0e644a655535a93d8fa44b"
     },
     "framework/templates/claude/dispatch/transports/bridges/kimi-acp-native-agent.json": {
       "src": "templates/claude/dispatch/transports/bridges/kimi-acp-native-agent.json",
@@ -997,13 +997,13 @@
     },
     "framework/templates/claude/dispatch/transports/session-bridge.md": {
       "src": "templates/claude/dispatch/transports/session-bridge.md",
-      "sha256": "0a9d7e1792d06d1560bf0041633f99228463fd4df6f0259fa14fdf1660c0d081",
-      "upstream": "0a9d7e1792d06d1560bf0041633f99228463fd4df6f0259fa14fdf1660c0d081"
+      "sha256": "320bfff044b1d25d328ec9e89ee067467e866678d9b2dea0882f96ac62a028d0",
+      "upstream": "320bfff044b1d25d328ec9e89ee067467e866678d9b2dea0882f96ac62a028d0"
     },
     "framework/templates/claude/dispatch/transports/session-bridge.py": {
       "src": "templates/claude/dispatch/transports/session-bridge.py",
-      "sha256": "a1c68f91c46c4b6d94399fa12f04fd9f569b5a58249c7624f47212625724442d",
-      "upstream": "a1c68f91c46c4b6d94399fa12f04fd9f569b5a58249c7624f47212625724442d"
+      "sha256": "a2e9d3d6f755c310c1b20c099f3b7e4bd4245e8ac989ec4e738f40b2dab491d1",
+      "upstream": "a2e9d3d6f755c310c1b20c099f3b7e4bd4245e8ac989ec4e738f40b2dab491d1"
     },
     "framework/templates/claude/dispatch/transports/session_bridge_codex.py": {
       "src": "templates/claude/dispatch/transports/session_bridge_codex.py",
@@ -1012,13 +1012,13 @@
     },
     "framework/templates/claude/dispatch/transports/session_bridge_kimi.py": {
       "src": "templates/claude/dispatch/transports/session_bridge_kimi.py",
-      "sha256": "42cb8d983de07f6b8136fe5f6cec3abeacee9c726f8c440b8c68b62ed1742cf8",
-      "upstream": "42cb8d983de07f6b8136fe5f6cec3abeacee9c726f8c440b8c68b62ed1742cf8"
+      "sha256": "f3345151b3282f46da45b8124b1cc09c7b45bd40c9c9eb184c43f121d696dd4d",
+      "upstream": "f3345151b3282f46da45b8124b1cc09c7b45bd40c9c9eb184c43f121d696dd4d"
     },
     ".claude/dispatch/transports/external-bridge-provider.md": {
       "src": "templates/claude/dispatch/transports/external-bridge-provider.md",
-      "sha256": "7333af005864da59ae0cd89f73457cde8d6ca78b4fb474d6b98ffa9ab22171e5",
-      "upstream": "7333af005864da59ae0cd89f73457cde8d6ca78b4fb474d6b98ffa9ab22171e5"
+      "sha256": "e249091aba7094be9d8e29c717526497925cee0e7bf3a4b69a5748fbd049ff4d",
+      "upstream": "e249091aba7094be9d8e29c717526497925cee0e7bf3a4b69a5748fbd049ff4d"
     },
     ".claude/dispatch/transports/external-bridge-provider.schema.json": {
       "src": "templates/claude/dispatch/transports/external-bridge-provider.schema.json",
@@ -1027,8 +1027,8 @@
     },
     "framework/templates/claude/dispatch/transports/external-bridge-provider.md": {
       "src": "templates/claude/dispatch/transports/external-bridge-provider.md",
-      "sha256": "7333af005864da59ae0cd89f73457cde8d6ca78b4fb474d6b98ffa9ab22171e5",
-      "upstream": "7333af005864da59ae0cd89f73457cde8d6ca78b4fb474d6b98ffa9ab22171e5"
+      "sha256": "e249091aba7094be9d8e29c717526497925cee0e7bf3a4b69a5748fbd049ff4d",
+      "upstream": "e249091aba7094be9d8e29c717526497925cee0e7bf3a4b69a5748fbd049ff4d"
     },
     "framework/templates/claude/dispatch/transports/external-bridge-provider.schema.json": {
       "src": "templates/claude/dispatch/transports/external-bridge-provider.schema.json",
@@ -1047,13 +1047,13 @@
     },
     ".claude/dispatch/test-vm-bridge-provider.py": {
       "src": "templates/claude/dispatch/test-vm-bridge-provider.py",
-      "sha256": "e8194688661be2f9b7c7328bd32ed32821e285bdb81da5b03c4ec8ec06e0658b",
-      "upstream": "e8194688661be2f9b7c7328bd32ed32821e285bdb81da5b03c4ec8ec06e0658b"
+      "sha256": "8ac20ec7328bb058b311c93688ada9a8b9a998ab1c7700603c284d4418bf13ef",
+      "upstream": "8ac20ec7328bb058b311c93688ada9a8b9a998ab1c7700603c284d4418bf13ef"
     },
     ".claude/dispatch/test-vm-bridge-worker.py": {
       "src": "templates/claude/dispatch/test-vm-bridge-worker.py",
-      "sha256": "875598a8555d3a7c251e72f1240cd72e7bcc8409df74dca700f9c4383f66e2a1",
-      "upstream": "875598a8555d3a7c251e72f1240cd72e7bcc8409df74dca700f9c4383f66e2a1"
+      "sha256": "0ba9472b31f37761c9f674a23ff778993fbeca04b659d34762072672c9fb7d77",
+      "upstream": "0ba9472b31f37761c9f674a23ff778993fbeca04b659d34762072672c9fb7d77"
     },
     ".claude/dispatch/transports/external-bridge-provider-attestation.schema.json": {
       "src": "templates/claude/dispatch/transports/external-bridge-provider-attestation.schema.json",
@@ -1062,13 +1062,13 @@
     },
     ".claude/dispatch/transports/vm-bridge-provider.py": {
       "src": "templates/claude/dispatch/transports/vm-bridge-provider.py",
-      "sha256": "d9f0943079550ebeb8a39a13e57875ae37d1eabace010d789bf28ea1d3ea85d9",
-      "upstream": "d9f0943079550ebeb8a39a13e57875ae37d1eabace010d789bf28ea1d3ea85d9"
+      "sha256": "d52127d8a20810e408f6fc3a13d6fc1f5760b11ddb8462476313019ec310ae2f",
+      "upstream": "d52127d8a20810e408f6fc3a13d6fc1f5760b11ddb8462476313019ec310ae2f"
     },
     ".claude/dispatch/transports/vm-bridge-worker.py": {
       "src": "templates/claude/dispatch/transports/vm-bridge-worker.py",
-      "sha256": "8d430c551a1c74f46eb7aab75a987c65e511bee1b67bfc0833b7cef89721b5e4",
-      "upstream": "8d430c551a1c74f46eb7aab75a987c65e511bee1b67bfc0833b7cef89721b5e4"
+      "sha256": "3021a374adda5d1cce2d2c777dbf5b879513ca0ebd2c82b6316dbffd6a984e16",
+      "upstream": "3021a374adda5d1cce2d2c777dbf5b879513ca0ebd2c82b6316dbffd6a984e16"
     },
     ".claude/dispatch/validate-active-return-route.py": {
       "src": "templates/claude/dispatch/validate-active-return-route.py",
@@ -1092,13 +1092,13 @@
     },
     "framework/templates/claude/dispatch/test-vm-bridge-provider.py": {
       "src": "templates/claude/dispatch/test-vm-bridge-provider.py",
-      "sha256": "e8194688661be2f9b7c7328bd32ed32821e285bdb81da5b03c4ec8ec06e0658b",
-      "upstream": "e8194688661be2f9b7c7328bd32ed32821e285bdb81da5b03c4ec8ec06e0658b"
+      "sha256": "8ac20ec7328bb058b311c93688ada9a8b9a998ab1c7700603c284d4418bf13ef",
+      "upstream": "8ac20ec7328bb058b311c93688ada9a8b9a998ab1c7700603c284d4418bf13ef"
     },
     "framework/templates/claude/dispatch/test-vm-bridge-worker.py": {
       "src": "templates/claude/dispatch/test-vm-bridge-worker.py",
-      "sha256": "875598a8555d3a7c251e72f1240cd72e7bcc8409df74dca700f9c4383f66e2a1",
-      "upstream": "875598a8555d3a7c251e72f1240cd72e7bcc8409df74dca700f9c4383f66e2a1"
+      "sha256": "0ba9472b31f37761c9f674a23ff778993fbeca04b659d34762072672c9fb7d77",
+      "upstream": "0ba9472b31f37761c9f674a23ff778993fbeca04b659d34762072672c9fb7d77"
     },
     "framework/templates/claude/dispatch/transports/external-bridge-provider-attestation.schema.json": {
       "src": "templates/claude/dispatch/transports/external-bridge-provider-attestation.schema.json",
@@ -1107,13 +1107,13 @@
     },
     "framework/templates/claude/dispatch/transports/vm-bridge-provider.py": {
       "src": "templates/claude/dispatch/transports/vm-bridge-provider.py",
-      "sha256": "d9f0943079550ebeb8a39a13e57875ae37d1eabace010d789bf28ea1d3ea85d9",
-      "upstream": "d9f0943079550ebeb8a39a13e57875ae37d1eabace010d789bf28ea1d3ea85d9"
+      "sha256": "d52127d8a20810e408f6fc3a13d6fc1f5760b11ddb8462476313019ec310ae2f",
+      "upstream": "d52127d8a20810e408f6fc3a13d6fc1f5760b11ddb8462476313019ec310ae2f"
     },
     "framework/templates/claude/dispatch/transports/vm-bridge-worker.py": {
       "src": "templates/claude/dispatch/transports/vm-bridge-worker.py",
-      "sha256": "8d430c551a1c74f46eb7aab75a987c65e511bee1b67bfc0833b7cef89721b5e4",
-      "upstream": "8d430c551a1c74f46eb7aab75a987c65e511bee1b67bfc0833b7cef89721b5e4"
+      "sha256": "3021a374adda5d1cce2d2c777dbf5b879513ca0ebd2c82b6316dbffd6a984e16",
+      "upstream": "3021a374adda5d1cce2d2c777dbf5b879513ca0ebd2c82b6316dbffd6a984e16"
     },
     "framework/templates/claude/dispatch/validate-active-return-route.py": {
       "src": "templates/claude/dispatch/validate-active-return-route.py",

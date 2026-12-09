@@ -14,6 +14,7 @@ import os
 import pwd
 import queue
 import re
+import secrets
 import shutil
 import signal
 import stat
@@ -68,8 +69,36 @@ _WORKER_ENV_ALLOWLIST = frozenset({
 _REQUIRED_WORKER_ENV = frozenset({"HOME", "TMPDIR"})
 
 
+GUEST_FAILURE_EXIT_CODES: dict[str, int] = {
+    "acp_process_error": 10,
+    "acp_protocol_error": 11,
+    "acp_prompt_incomplete": 12,
+    "acp_swarm_disallowed": 13,
+    "acp_agent_call_missing": 14,
+    "acp_agent_binding_mismatch": 15,
+    "acp_child_incomplete": 16,
+    "terminal_message_empty": 17,
+    "terminal_message_too_large": 18,
+    "terminal_message_write_failed": 19,
+    "artifact_missing": 20,
+    "artifact_binding_invalid": 21,
+    "worker_timeout": 22,
+    "worker_cancelled": 23,
+    "receipt_validation_failed": 24,
+    "worker_setup_failed": 25,
+}
+GUEST_FAILURE_CATEGORY_BY_EXIT_CODE: dict[int, str] = {
+    code: category for category, code in GUEST_FAILURE_EXIT_CODES.items()
+}
+FALLBACK_GUEST_FAILURE_CATEGORY = "guest_unit_failed"
+
+
 class KimiBridgeError(RuntimeError):
     """The ACP peer did not prove a native child-agent execution."""
+
+    def __init__(self, message: str, *, category: str = "acp_protocol_error") -> None:
+        super().__init__(message)
+        self.category = category if category in GUEST_FAILURE_EXIT_CODES else "acp_protocol_error"
 
 
 @dataclass(frozen=True)
@@ -81,13 +110,22 @@ class _WorkerIdentity:
 def _harnessvm_identity() -> _WorkerIdentity:
     """Return the one unprivileged identity allowed to execute vendor code."""
     if os.name != "posix" or os.geteuid() != 0:
-        raise KimiBridgeError("Kimi provider bridge must run as root before dropping privileges")
+        raise KimiBridgeError(
+            "Kimi provider bridge must run as root before dropping privileges",
+            category="worker_setup_failed",
+        )
     try:
         entry = pwd.getpwnam(_WORKER_USER)
     except KeyError as exc:
-        raise KimiBridgeError("Kimi provider worker identity is unavailable") from exc
+        raise KimiBridgeError(
+            "Kimi provider worker identity is unavailable",
+            category="worker_setup_failed",
+        ) from exc
     if entry.pw_name != _WORKER_USER or entry.pw_uid <= 0 or entry.pw_gid <= 0:
-        raise KimiBridgeError("Kimi provider worker identity is invalid")
+        raise KimiBridgeError(
+            "Kimi provider worker identity is invalid",
+            category="worker_setup_failed",
+        )
     return _WorkerIdentity(uid=entry.pw_uid, gid=entry.pw_gid)
 
 
@@ -127,11 +165,11 @@ def _private_worker_directory(
     path: Path, root: Path, identity: _WorkerIdentity, label: str
 ) -> Path:
     if not path.is_absolute():
-        raise KimiBridgeError(f"{label} must be absolute")
+        raise KimiBridgeError(f"{label} must be absolute", category="worker_setup_failed")
     try:
         entry = path.lstat()
     except OSError as exc:
-        raise KimiBridgeError(f"{label} is unavailable") from exc
+        raise KimiBridgeError(f"{label} is unavailable", category="worker_setup_failed") from exc
     if (
         stat.S_ISLNK(entry.st_mode)
         or not stat.S_ISDIR(entry.st_mode)
@@ -139,10 +177,10 @@ def _private_worker_directory(
         or entry.st_gid != identity.gid
         or stat.S_IMODE(entry.st_mode) & 0o077
     ):
-        raise KimiBridgeError(f"{label} ownership or mode is invalid")
+        raise KimiBridgeError(f"{label} ownership or mode is invalid", category="worker_setup_failed")
     resolved = path.resolve()
     if resolved == root or not _inside(root, resolved):
-        raise KimiBridgeError(f"{label} escapes the worker state root")
+        raise KimiBridgeError(f"{label} escapes the worker state root", category="worker_setup_failed")
     return resolved
 
 
@@ -159,22 +197,40 @@ def _provider_worker_environment(
     Coordinator's KIMI_CODE_HOME, credentials, OAuth state, or host environment.
     """
     if worker_state_root is None:
-        raise KimiBridgeError("Kimi ACP bridge requires a provider worker state root")
+        raise KimiBridgeError(
+            "Kimi ACP bridge requires a provider worker state root",
+            category="worker_setup_failed",
+        )
     if not isinstance(worker_env, Mapping):
-        raise KimiBridgeError("Kimi ACP bridge requires a provider worker environment")
+        raise KimiBridgeError(
+            "Kimi ACP bridge requires a provider worker environment",
+            category="worker_setup_failed",
+        )
     environment: dict[str, str] = {}
     for key, value in worker_env.items():
         if not isinstance(key, str) or key not in _WORKER_ENV_ALLOWLIST:
-            raise KimiBridgeError("Kimi provider worker environment contains an unsupported key")
+            raise KimiBridgeError(
+                "Kimi provider worker environment contains an unsupported key",
+                category="worker_setup_failed",
+            )
         if not isinstance(value, str) or not value or "\x00" in value:
-            raise KimiBridgeError("Kimi provider worker environment value is invalid")
+            raise KimiBridgeError(
+                "Kimi provider worker environment value is invalid",
+                category="worker_setup_failed",
+            )
         environment[key] = value
     if not _REQUIRED_WORKER_ENV.issubset(environment):
-        raise KimiBridgeError("Kimi provider worker environment is incomplete")
+        raise KimiBridgeError(
+            "Kimi provider worker environment is incomplete",
+            category="worker_setup_failed",
+        )
     try:
         root_stat = worker_state_root.lstat()
         if stat.S_ISLNK(root_stat.st_mode) or not stat.S_ISDIR(root_stat.st_mode):
-            raise KimiBridgeError("Kimi provider worker state root is invalid")
+            raise KimiBridgeError(
+                "Kimi provider worker state root is invalid",
+                category="worker_setup_failed",
+            )
         root = worker_state_root.resolve()
         if identity is not None:
             if (
@@ -182,39 +238,63 @@ def _provider_worker_environment(
                 or root_stat.st_gid != identity.gid
                 or stat.S_IMODE(root_stat.st_mode) & 0o077
             ):
-                raise KimiBridgeError("Kimi provider worker state root ownership or mode is invalid")
+                raise KimiBridgeError(
+                    "Kimi provider worker state root ownership or mode is invalid",
+                    category="worker_setup_failed",
+                )
             for key in ("HOME", "TMPDIR"):
                 _private_worker_directory(Path(environment[key]), root, identity, f"Kimi provider {key}")
         requested_home = environment.get("KIMI_CODE_HOME")
         if requested_home is None:
             if identity is not None:
-                raise KimiBridgeError("Kimi provider KIMI_CODE_HOME must be pre-created")
+                raise KimiBridgeError(
+                    "Kimi provider KIMI_CODE_HOME must be pre-created",
+                    category="worker_setup_failed",
+                )
             private_home = Path(tempfile.mkdtemp(prefix="kimi-code-", dir=root))
         else:
             candidate = Path(requested_home)
             try:
                 candidate_stat = candidate.lstat()
             except OSError as exc:
-                raise KimiBridgeError("Kimi provider KIMI_CODE_HOME must be a pre-created directory") from exc
+                raise KimiBridgeError(
+                    "Kimi provider KIMI_CODE_HOME must be a pre-created directory",
+                    category="worker_setup_failed",
+                ) from exc
             if stat.S_ISLNK(candidate_stat.st_mode) or not stat.S_ISDIR(candidate_stat.st_mode):
-                raise KimiBridgeError("Kimi provider KIMI_CODE_HOME is invalid")
+                raise KimiBridgeError(
+                    "Kimi provider KIMI_CODE_HOME is invalid",
+                    category="worker_setup_failed",
+                )
             if identity is not None:
                 private_home = _private_worker_directory(
                     candidate, root, identity, "Kimi provider KIMI_CODE_HOME"
                 )
             else:
                 if not candidate.is_absolute():
-                    raise KimiBridgeError("Kimi provider KIMI_CODE_HOME must be absolute")
+                    raise KimiBridgeError(
+                        "Kimi provider KIMI_CODE_HOME must be absolute",
+                        category="worker_setup_failed",
+                    )
                 private_home = candidate.resolve()
                 if private_home == root or not _inside(root, private_home):
-                    raise KimiBridgeError("Kimi provider KIMI_CODE_HOME escapes the worker state root")
+                    raise KimiBridgeError(
+                        "Kimi provider KIMI_CODE_HOME escapes the worker state root",
+                        category="worker_setup_failed",
+                    )
             if any(private_home.iterdir()):
-                raise KimiBridgeError("Kimi provider KIMI_CODE_HOME must be empty at launch")
+                raise KimiBridgeError(
+                    "Kimi provider KIMI_CODE_HOME must be empty at launch",
+                    category="worker_setup_failed",
+                )
         os.chmod(private_home, 0o700)
     except KimiBridgeError:
         raise
     except OSError as exc:
-        raise KimiBridgeError("Kimi ephemeral bridge state could not be created") from exc
+        raise KimiBridgeError(
+            "Kimi ephemeral bridge state could not be created",
+            category="worker_setup_failed",
+        ) from exc
     environment["KIMI_CODE_HOME"] = str(private_home)
     return environment, private_home
 
@@ -224,15 +304,24 @@ def _remove_ephemeral_kimi_state(private_home: Path | None) -> None:
         return
     try:
         if private_home.is_symlink():
-            raise KimiBridgeError("Kimi ephemeral bridge state was replaced by a symlink")
+            raise KimiBridgeError(
+                "Kimi ephemeral bridge state was replaced by a symlink",
+                category="worker_setup_failed",
+            )
         if private_home.exists():
             shutil.rmtree(private_home)
         if private_home.exists() or private_home.is_symlink():
-            raise KimiBridgeError("Kimi ephemeral bridge state cleanup was incomplete")
+            raise KimiBridgeError(
+                "Kimi ephemeral bridge state cleanup was incomplete",
+                category="worker_setup_failed",
+            )
     except KimiBridgeError:
         raise
     except OSError as exc:
-        raise KimiBridgeError("Kimi ephemeral bridge state cleanup failed") from exc
+        raise KimiBridgeError(
+            "Kimi ephemeral bridge state cleanup failed",
+            category="worker_setup_failed",
+        ) from exc
 
 
 def _owned_process_group(process: subprocess.Popen[str]) -> int | None:
@@ -322,7 +411,10 @@ def _terminate_process(
             except ProcessLookupError:
                 pass
             if _group_exists(process_group):
-                raise KimiBridgeError("Kimi ACP process group did not exit")
+                raise KimiBridgeError(
+                    "Kimi ACP process group did not exit",
+                    category="acp_process_error",
+                )
             return
         time.sleep(0.02)
 
@@ -366,7 +458,7 @@ class _InterruptCleanup:
         if self.pending_signal is None:
             return
         _kill_owned_process_group_immediately(self.process_group)
-        raise KimiBridgeError("Kimi ACP bridge interrupted")
+        raise KimiBridgeError("Kimi ACP bridge interrupted", category="worker_cancelled")
 
 
 def _install_interrupt_cleanup() -> _InterruptCleanup:
@@ -385,7 +477,7 @@ def _install_interrupt_cleanup() -> _InterruptCleanup:
         # Do not wait in a signal handler. The outer helper has a short grace
         # period and this group may contain an uncooperative native child.
         _kill_owned_process_group_immediately(cleanup.process_group)
-        raise KimiBridgeError("Kimi ACP bridge interrupted")
+        raise KimiBridgeError("Kimi ACP bridge interrupted", category="worker_cancelled")
 
     assert cleanup.previous is not None
     for handled in (signal.SIGTERM, signal.SIGINT):
@@ -406,7 +498,7 @@ class _RpcPeer:
 
     def __post_init__(self) -> None:
         if self.process.stdout is None:
-            raise KimiBridgeError("ACP stdio is unavailable")
+            raise KimiBridgeError("ACP stdio is unavailable", category="acp_process_error")
         self._events: queue.Queue[object] = queue.Queue()
         threading.Thread(target=self._read_stdout, daemon=True).start()
 
@@ -437,15 +529,15 @@ class _RpcPeer:
     def _receive(self) -> dict[str, Any]:
         remaining = self.deadline - time.monotonic()
         if remaining <= 0:
-            raise KimiBridgeError("ACP bridge deadline expired")
+            raise KimiBridgeError("ACP bridge deadline expired", category="worker_timeout")
         try:
             raw = self._events.get(timeout=remaining)
         except queue.Empty as exc:
-            raise KimiBridgeError("ACP bridge deadline expired") from exc
+            raise KimiBridgeError("ACP bridge deadline expired", category="worker_timeout") from exc
         if isinstance(raw, KimiBridgeError):
             raise raw
         if raw is None:
-            raise KimiBridgeError("ACP exited before replying")
+            raise KimiBridgeError("ACP exited before replying", category="acp_process_error")
         if not isinstance(raw, str):
             raise KimiBridgeError("ACP returned an invalid stream event")
         try:
@@ -465,12 +557,12 @@ class _RpcPeer:
             separators=(",", ":"),
         )
         if self.process.stdin is None or self.process.stdout is None:
-            raise KimiBridgeError("ACP stdio is unavailable")
+            raise KimiBridgeError("ACP stdio is unavailable", category="acp_process_error")
         try:
             self.process.stdin.write(line + "\n")
             self.process.stdin.flush()
         except OSError as exc:
-            raise KimiBridgeError("ACP request could not be sent") from exc
+            raise KimiBridgeError("ACP request could not be sent", category="acp_process_error") from exc
 
         notices: list[dict[str, Any]] = []
         while True:
@@ -496,7 +588,7 @@ class _RpcPeer:
                     raise KimiBridgeError("ACP request result was not an object")
                 return result, notices
             notices.append(message)
-        raise KimiBridgeError("ACP bridge deadline expired")
+        raise KimiBridgeError("ACP bridge deadline expired", category="worker_timeout")
 
 def _object(value: Any) -> dict[str, Any]:
     return value if isinstance(value, dict) else {}
@@ -595,33 +687,101 @@ def _agent_message_text(message: dict[str, Any], session_id: str) -> str:
 _DELIVERABLE_SINK_MAX_BYTES = 1024 * 1024
 
 
+def _assert_safe_overwrite_target(sink: Path) -> None:
+    """Permit creating a new file or replacing one regular single-link file only."""
+    try:
+        entry = os.lstat(sink)
+    except FileNotFoundError:
+        return
+    except OSError as exc:
+        raise KimiBridgeError(
+            "Kimi bridge cannot inspect commissioned artifact target",
+            category="terminal_message_write_failed",
+        ) from exc
+    if not stat.S_ISREG(entry.st_mode) or entry.st_nlink != 1:
+        raise KimiBridgeError(
+            "Kimi bridge refused to overwrite non-regular or multi-linked artifact",
+            category="terminal_message_write_failed",
+        )
+
+
 def _materialize_terminal_message(sink: Path, updates: list[dict[str, Any]], session_id: str) -> None:
-    """Write the root session's relayed deliverable to the artifact path."""
+    """Write the root session's relayed deliverable atomically to the artifact path.
+
+    Aligned with D8/D9: allows atomic replacement of an existing regular
+    single-link baseline file at the commissioned artifact path while failing
+    closed on symlinks, directories, FIFOs, and hardlinks.
+    """
     text = "".join(_agent_message_text(update, session_id) for update in updates)
     if not text.strip():
-        raise KimiBridgeError("Kimi bridge returned no terminal-message deliverable")
+        raise KimiBridgeError(
+            "Kimi bridge returned no terminal-message deliverable",
+            category="terminal_message_empty",
+        )
     payload = text.encode("utf-8")
     if len(payload) > _DELIVERABLE_SINK_MAX_BYTES:
-        raise KimiBridgeError("Kimi bridge terminal-message deliverable exceeds its size limit")
+        raise KimiBridgeError(
+            "Kimi bridge terminal-message deliverable exceeds its size limit",
+            category="terminal_message_too_large",
+        )
     flags = os.O_CREAT | os.O_EXCL | os.O_WRONLY
     if hasattr(os, "O_NOFOLLOW"):
         flags |= os.O_NOFOLLOW
+    tmp_path: Path | None = None
+    descriptor: int | None = None
     try:
         sink.parent.mkdir(parents=True, exist_ok=True)
+        parent_lstat = os.lstat(sink.parent)
+        if stat.S_ISLNK(parent_lstat.st_mode) or not stat.S_ISDIR(parent_lstat.st_mode):
+            raise KimiBridgeError(
+                "Kimi bridge deliverable parent must be a real directory",
+                category="terminal_message_write_failed",
+            )
+        _assert_safe_overwrite_target(sink)
         # The commissioned artifact must be owned by the worktree principal
         # (the vendor uid), not by whichever uid runs the driver. Under the
         # root-supervisor model the driver is root while the worktree belongs
         # to the dropped vendor account, so mirror the parent's ownership.
         parent_stat = os.stat(sink.parent)
-        descriptor = os.open(str(sink), flags, 0o600)
-    except OSError as exc:
-        raise KimiBridgeError("Kimi bridge could not materialize the terminal-message deliverable") from exc
-    try:
-        os.write(descriptor, payload)
+        tmp_path = sink.parent / f".{sink.name}.{os.getpid()}.{secrets.token_hex(8)}.tmp"
+        descriptor = os.open(str(tmp_path), flags, 0o600)
+        offset = 0
+        while offset < len(payload):
+            try:
+                written = os.write(descriptor, payload[offset:])
+            except InterruptedError:
+                continue
+            if written <= 0:
+                raise OSError("short write while materializing terminal-message deliverable")
+            offset += written
+        if hasattr(os, "fchmod"):
+            os.fchmod(descriptor, 0o600)
         if os.geteuid() == 0 and (parent_stat.st_uid != 0 or parent_stat.st_gid != 0):
             os.fchown(descriptor, parent_stat.st_uid, parent_stat.st_gid)
-    finally:
+        os.fsync(descriptor)
         os.close(descriptor)
+        descriptor = None
+        _assert_safe_overwrite_target(sink)
+        os.replace(tmp_path, sink)
+        tmp_path = None
+    except KimiBridgeError:
+        raise
+    except OSError as exc:
+        raise KimiBridgeError(
+            "Kimi bridge could not materialize the terminal-message deliverable",
+            category="terminal_message_write_failed",
+        ) from exc
+    finally:
+        if descriptor is not None:
+            try:
+                os.close(descriptor)
+            except OSError:
+                pass
+        if tmp_path is not None:
+            try:
+                tmp_path.unlink()
+            except OSError:
+                pass
 
 
 def _agent_completion_event(message: dict[str, Any], session_id: str, call_id: str) -> bool:
@@ -670,13 +830,13 @@ def run_acp_native_agent(
     in-process deadline so a malformed peer cannot outlive the sandbox helper.
     """
     if not command or any(not isinstance(item, str) or not item for item in command):
-        raise KimiBridgeError("Kimi ACP command is invalid")
+        raise KimiBridgeError("Kimi ACP command is invalid", category="worker_setup_failed")
     if subagent_type not in {"plan", "coder", "explore"}:
-        raise KimiBridgeError("Kimi native subagent type is invalid")
+        raise KimiBridgeError("Kimi native subagent type is invalid", category="worker_setup_failed")
     if not isinstance(nonce, str) or _LAUNCH_NONCE.fullmatch(nonce) is None:
-        raise KimiBridgeError("Kimi bridge nonce is invalid")
+        raise KimiBridgeError("Kimi bridge nonce is invalid", category="worker_setup_failed")
     if type(run_as_harnessvm) is not bool:
-        raise KimiBridgeError("Kimi provider privilege mode is invalid")
+        raise KimiBridgeError("Kimi provider privilege mode is invalid", category="worker_setup_failed")
 
     interrupt_cleanup = _install_interrupt_cleanup()
     process: subprocess.Popen[str] | None = None
@@ -719,7 +879,7 @@ def run_acp_native_agent(
                 popen_options["start_new_session"] = True
             process = popen(_harnessvm_command(command, identity), **popen_options)
         except OSError as exc:
-            raise KimiBridgeError("Kimi ACP command could not start") from exc
+            raise KimiBridgeError("Kimi ACP command could not start", category="acp_process_error") from exc
 
         process_group = None if provider_owns_cleanup else _owned_process_group(process)
         # Direct callers must prove a dedicated session; falling back to a
@@ -732,7 +892,10 @@ def run_acp_native_agent(
             and type(getattr(process, "pid", None)) is int
             and process_group is None
         ):
-            raise KimiBridgeError("Kimi ACP dedicated process group is not verifiable")
+            raise KimiBridgeError(
+                "Kimi ACP dedicated process group is not verifiable",
+                category="acp_process_error",
+            )
         interrupt_cleanup.bind_process_group(process_group)
         # If SIGTERM/SIGINT landed between Popen and this binding, recover the
         # dedicated group synchronously before any peer thread can start.
@@ -777,7 +940,10 @@ def run_acp_native_agent(
             },
         )
         if acknowledged.get("stopReason") not in {"end_turn", "completed"}:
-            raise KimiBridgeError("Kimi ACP did not complete the bridge prompt")
+            raise KimiBridgeError(
+                "Kimi ACP did not complete the bridge prompt",
+                category="acp_prompt_incomplete",
+            )
         updates = list(initial_updates)
 
         agent_call_ids: set[str] = set()
@@ -788,7 +954,10 @@ def run_acp_native_agent(
             # receipt contract. Do not turn an observed swarm event into a
             # generic tool update: fail the bridge before it can be accepted.
             if tool_name == "AgentSwarm":
-                raise KimiBridgeError("Kimi ACP native AgentSwarm is not permitted")
+                raise KimiBridgeError(
+                    "Kimi ACP native AgentSwarm is not permitted",
+                    category="acp_swarm_disallowed",
+                )
             if call_id is None:
                 continue
             if tool_name == "Agent":
@@ -796,15 +965,27 @@ def run_acp_native_agent(
             if raw_input:
                 raw_inputs[call_id] = raw_input
         if len(agent_call_ids) != 1:
-            raise KimiBridgeError("Kimi ACP did not prove exactly one native Agent call")
+            raise KimiBridgeError(
+                "Kimi ACP did not prove exactly one native Agent call",
+                category="acp_agent_call_missing",
+            )
         child_call_id = next(iter(agent_call_ids))
         raw_input = raw_inputs.get(child_call_id, {})
         if raw_input.get("description") != f"harness-child:{nonce}":
-            raise KimiBridgeError("Kimi ACP did not prove a matching native Agent call")
+            raise KimiBridgeError(
+                "Kimi ACP did not prove a matching native Agent call",
+                category="acp_agent_binding_mismatch",
+            )
         if raw_input.get("subagent_type") != subagent_type:
-            raise KimiBridgeError("Kimi ACP native Agent type did not match the bridge persona")
+            raise KimiBridgeError(
+                "Kimi ACP native Agent type did not match the bridge persona",
+                category="acp_agent_binding_mismatch",
+            )
         if not any(_agent_completion_event(update, session_id, child_call_id) for update in updates):
-            raise KimiBridgeError("Kimi ACP native Agent did not reach completion")
+            raise KimiBridgeError(
+                "Kimi ACP native Agent did not reach completion",
+                category="acp_child_incomplete",
+            )
         if deliverable_sink is not None:
             _materialize_terminal_message(deliverable_sink, updates, session_id)
         return {

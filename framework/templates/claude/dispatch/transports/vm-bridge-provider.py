@@ -151,8 +151,43 @@ BROKER_POLICY_FIELDS = {
 }
 
 
+GUEST_FAILURE_EXIT_CODES: dict[str, int] = {
+    "acp_process_error": 10,
+    "acp_protocol_error": 11,
+    "acp_prompt_incomplete": 12,
+    "acp_swarm_disallowed": 13,
+    "acp_agent_call_missing": 14,
+    "acp_agent_binding_mismatch": 15,
+    "acp_child_incomplete": 16,
+    "terminal_message_empty": 17,
+    "terminal_message_too_large": 18,
+    "terminal_message_write_failed": 19,
+    "artifact_missing": 20,
+    "artifact_binding_invalid": 21,
+    "worker_timeout": 22,
+    "worker_cancelled": 23,
+    "receipt_validation_failed": 24,
+    "worker_setup_failed": 25,
+}
+GUEST_FAILURE_CATEGORY_BY_EXIT_CODE: dict[int, str] = {
+    code: category for category, code in GUEST_FAILURE_EXIT_CODES.items()
+}
+FALLBACK_GUEST_FAILURE_CATEGORY = "guest_unit_failed"
+
+
+def classify_guest_failure_exit_code(returncode: int) -> str:
+    """Map a guest unit exit code to a closed failure category without reading guest output."""
+    return GUEST_FAILURE_CATEGORY_BY_EXIT_CODE.get(
+        returncode, FALLBACK_GUEST_FAILURE_CATEGORY
+    )
+
+
 class ProviderError(ValueError):
     """The strict VM provider cannot make a trustworthy observation."""
+
+    def __init__(self, message: str, *, failure_category: str | None = None) -> None:
+        super().__init__(message)
+        self.failure_category = failure_category
 
 
 def _canonical_sha256(domain: str, value: Any) -> str:
@@ -1857,7 +1892,11 @@ def _guest_restricted_unit(
     command.extend(("--", *program))
     result = _run_vm(configuration, command, timeout=timeout)
     if result.returncode != 0:
-        raise ProviderError("VM restricted provider unit failed")
+        category = classify_guest_failure_exit_code(result.returncode)
+        raise ProviderError(
+            f"VM restricted provider unit failed ({category})",
+            failure_category=category,
+        )
     return result
 
 

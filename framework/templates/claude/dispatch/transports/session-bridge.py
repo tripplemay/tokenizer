@@ -114,8 +114,34 @@ PROVIDER_WORKER_ENV_KEYS = VENDOR_WORKER_ENV_KEYS | {
 }
 
 
+GUEST_FAILURE_EXIT_CODES: dict[str, int] = {
+    "acp_process_error": 10,
+    "acp_protocol_error": 11,
+    "acp_prompt_incomplete": 12,
+    "acp_swarm_disallowed": 13,
+    "acp_agent_call_missing": 14,
+    "acp_agent_binding_mismatch": 15,
+    "acp_child_incomplete": 16,
+    "terminal_message_empty": 17,
+    "terminal_message_too_large": 18,
+    "terminal_message_write_failed": 19,
+    "artifact_missing": 20,
+    "artifact_binding_invalid": 21,
+    "worker_timeout": 22,
+    "worker_cancelled": 23,
+    "receipt_validation_failed": 24,
+    "worker_setup_failed": 25,
+}
+GUEST_FAILURE_CATEGORY_BY_EXIT_CODE: dict[int, str] = {
+    code: category for category, code in GUEST_FAILURE_EXIT_CODES.items()
+}
+FALLBACK_GUEST_FAILURE_CATEGORY = "guest_unit_failed"
+
+
 class SessionBridgeError(RuntimeError):
-    pass
+    def __init__(self, message: str, *, category: str = "worker_setup_failed") -> None:
+        super().__init__(message)
+        self.category = category if category in GUEST_FAILURE_EXIT_CODES else "worker_setup_failed"
 
 
 def _safe_id(value: Any, label: str) -> str:
@@ -253,14 +279,14 @@ def _sha256(path: Path) -> str:
 
 def _write_result(path: Path, value: dict[str, Any]) -> None:
     if path.exists() or path.is_symlink():
-        raise SessionBridgeError("bridge result already exists")
+        raise SessionBridgeError("bridge result already exists", category="receipt_validation_failed")
     path.parent.mkdir(parents=True, exist_ok=True)
     try:
         with path.open("x", encoding="utf-8") as stream:
             json.dump(value, stream, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
             stream.write("\n")
     except FileExistsError as exc:
-        raise SessionBridgeError("bridge result already exists") from exc
+        raise SessionBridgeError("bridge result already exists", category="receipt_validation_failed") from exc
 
 
 def _result_payload(value: dict[str, Any]) -> bytes:
@@ -269,27 +295,27 @@ def _result_payload(value: dict[str, Any]) -> bytes:
             value, ensure_ascii=True, sort_keys=True, separators=(",", ":")
         ).encode("utf-8") + b"\n"
     except (TypeError, ValueError) as exc:
-        raise SessionBridgeError("bridge result cannot be serialized") from exc
+        raise SessionBridgeError("bridge result cannot be serialized", category="receipt_validation_failed") from exc
     if not payload or len(payload) > MAX_RESULT_BYTES:
-        raise SessionBridgeError("bridge result exceeds the size limit")
+        raise SessionBridgeError("bridge result exceeds the size limit", category="receipt_validation_failed")
     return payload
 
 
 def _secure_result_fd(descriptor: int) -> None:
     """Validate and make the root supervisor result capability non-inheritable."""
     if type(descriptor) is not int or descriptor < 3:
-        raise SessionBridgeError("bridge result descriptor is invalid")
+        raise SessionBridgeError("bridge result descriptor is invalid", category="receipt_validation_failed")
     try:
         entry = os.fstat(descriptor)
     except OSError as exc:
-        raise SessionBridgeError("bridge result descriptor is unavailable") from exc
+        raise SessionBridgeError("bridge result descriptor is unavailable", category="receipt_validation_failed") from exc
     if not stat.S_ISFIFO(entry.st_mode):
-        raise SessionBridgeError("bridge result descriptor must be a pipe")
+        raise SessionBridgeError("bridge result descriptor must be a pipe", category="receipt_validation_failed")
     try:
         flags = fcntl.fcntl(descriptor, fcntl.F_GETFD)
         fcntl.fcntl(descriptor, fcntl.F_SETFD, flags | fcntl.FD_CLOEXEC)
     except OSError as exc:
-        raise SessionBridgeError("bridge result descriptor cannot be secured") from exc
+        raise SessionBridgeError("bridge result descriptor cannot be secured", category="receipt_validation_failed") from exc
 
 
 def _write_result_fd(descriptor: int, value: dict[str, Any]) -> None:
@@ -311,9 +337,9 @@ def _write_result_fd(descriptor: int, value: dict[str, Any]) -> None:
             except InterruptedError:
                 continue
             except (BlockingIOError, BrokenPipeError) as exc:
-                raise SessionBridgeError("bridge result pipe is unavailable") from exc
+                raise SessionBridgeError("bridge result pipe is unavailable", category="receipt_validation_failed") from exc
             if written <= 0:
-                raise SessionBridgeError("bridge result pipe is unavailable")
+                raise SessionBridgeError("bridge result pipe is unavailable", category="receipt_validation_failed")
             offset += written
     finally:
         try:
@@ -417,17 +443,29 @@ def run_bridge(
                 deliverable_sink=deliverable_sink,
             )
         except KimiBridgeError as exc:
-            raise SessionBridgeError("ACP native-agent bridge failed") from exc
+            raise SessionBridgeError(
+                "ACP native-agent bridge failed",
+                category=getattr(exc, "category", "acp_protocol_error"),
+            ) from exc
     else:  # _load_protocol is the fail-closed source of truth.
         raise SessionBridgeError("bridge protocol kind is not published")
 
     if not isinstance(proof, dict) or proof.get("terminal_status") != "completed":
-        raise SessionBridgeError("bridge did not reach a completed child terminal state")
+        raise SessionBridgeError(
+            "bridge did not reach a completed child terminal state",
+            category="receipt_validation_failed",
+        )
     artifact = _artifact_path(worktree, envelope)
     if not artifact.is_file():
-        raise SessionBridgeError("bridge completed without the commissioned artifact")
+        raise SessionBridgeError(
+            "bridge completed without the commissioned artifact",
+            category="artifact_missing",
+        )
     if artifact.stat().st_nlink != 1:
-        raise SessionBridgeError("bridge artifact must not have multiple links")
+        raise SessionBridgeError(
+            "bridge artifact must not have multiple links",
+            category="artifact_binding_invalid",
+        )
 
     # IDs are protocol evidence, not user content.  Keep only scalar lineage
     # fields and reject accidental model text or raw protocol objects.
@@ -438,16 +476,25 @@ def run_bridge(
         },
     }
     if set(proof) != allowed_by_kind[kind] or proof.get("bridge_kind") != kind:
-        raise SessionBridgeError("bridge proof shape is invalid")
+        raise SessionBridgeError("bridge proof shape is invalid", category="receipt_validation_failed")
     for field in ("session_id_sha256", "nonce_sha256", "child_call_id_sha256"):
         if not isinstance(proof.get(field), str) or SHA256_HEX.fullmatch(proof[field]) is None:
-            raise SessionBridgeError(f"bridge proof {field} is invalid")
+            raise SessionBridgeError(f"bridge proof {field} is invalid", category="receipt_validation_failed")
     if proof["nonce_sha256"] != hashlib.sha256(nonce.encode("utf-8")).hexdigest():
-        raise SessionBridgeError("bridge proof nonce does not match provider launch")
+        raise SessionBridgeError(
+            "bridge proof nonce does not match provider launch",
+            category="receipt_validation_failed",
+        )
     if proof.get("subagent_type") != native_agent_type:
-        raise SessionBridgeError("bridge proof native agent type does not match manifest")
+        raise SessionBridgeError(
+            "bridge proof native agent type does not match manifest",
+            category="receipt_validation_failed",
+        )
     if proof.get("terminal_status") != "completed":
-        raise SessionBridgeError("bridge proof child terminal status is invalid")
+        raise SessionBridgeError(
+            "bridge proof child terminal status is invalid",
+            category="receipt_validation_failed",
+        )
     return {
         "bridge_id": bridge_id,
         "bridge_strategy": strategy,
@@ -525,9 +572,9 @@ def main() -> int:
         return 0
     except SessionBridgeError as exc:
         # Never include a peer response, prompt, CLI stderr, or session wire
-        # record in the log.  The category is sufficient for receipt inference.
+        # record in the log.  The reserved exit code conveys only the closed enum.
         print(f"[session-bridge] {exc}", file=sys.stderr)
-        return 2
+        return GUEST_FAILURE_EXIT_CODES.get(exc.category, 2)
 
 
 if __name__ == "__main__":

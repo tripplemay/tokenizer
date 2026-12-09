@@ -62,6 +62,7 @@
     },
     "sandbox": {
       "type": "object",
+      "description": "Local-cli fallback sandbox configuration only; subagent.bridge (vm-v1) ignores this block.",
       "additionalProperties": false,
       "properties": {
         "home_dir": {
@@ -74,6 +75,7 @@
         },
         "env_set": {
           "type": "object",
+          "description": "Environment overrides injected only for local-cli fallback (e.g. KIMI_CODE_HOME); subagent.bridge never reads this field.",
           "additionalProperties": { "type": "string" }
         }
       }
@@ -227,7 +229,7 @@
         },
         "local_cli": {
           "$ref": "#/definitions/local_cli",
-          "description": "When present, the framework automatically offers this CLI for Planner, Generator, and Evaluator with fixed role contracts."
+          "description": "When present, the framework automatically offers this CLI for Planner, Generator, and Evaluator with fixed role contracts. Its sandbox settings (such as KIMI_CODE_HOME) apply strictly to local-cli fallback and are ignored by subagent.bridge."
         },
         "subagent": {
           "oneOf": [

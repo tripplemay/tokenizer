@@ -91,3 +91,13 @@ compatibility alone is not sufficient. The current `vm-v1` provider publishes
 only Kimi ACP. A new wire protocol, credential transport, provider bundle, or
 provider kind still requires a framework driver, negative isolation tests, and
 an independent real-provider probe before it can be published.
+
+## Bounded Guest Failure Taxonomy & Registry Boundary
+
+- On any non-zero exit from a restricted guest systemd unit, the host provider
+  maps only the integer exit code (`10..25`, else `guest_unit_failed`) into a
+  closed `failure_category` enum (`ProviderError`). It never captures or echoes
+  guest `stdout`, `stderr`, vendor responses, credentials, or file paths.
+- Integration `local_cli.sandbox` fields in `.agents-registry.json` (such as
+  `env_set.KIMI_CODE_HOME`) are used strictly for `local-cli` fallback and are
+  never read or forwarded by the `vm-v1` bridge provider.

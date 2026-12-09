@@ -7,6 +7,7 @@ import hashlib
 import importlib.util
 import io
 import json
+import os
 import sys
 import tempfile
 import types
@@ -685,6 +686,84 @@ class KimiAcpBridgeTests(unittest.TestCase):
         with self.assertRaisesRegex(bridge.KimiBridgeError, "peer event budget exceeded"):
             self.run_with(process)
         self.assertTrue(process.stdin.closed_by_driver)
+
+    def test_error_categories_cover_empty_terminal_message_and_swarm_disallowed(self) -> None:
+        sink = Path(self.temp.name) / "empty-cat" / "plan.md"
+        with self.assertRaises(bridge.KimiBridgeError) as empty_ctx:
+            self.run_with(ScriptedPopen(successful_messages()), deliverable_sink=sink)
+        self.assertEqual(empty_ctx.exception.category, "terminal_message_empty")
+
+        swarm_messages = successful_messages()
+        swarm_messages.insert(
+            -1,
+            {
+                "jsonrpc": "2.0",
+                "method": "session/update",
+                "params": {
+                    "sessionId": "session-1",
+                    "update": {
+                        "sessionUpdate": "tool_call",
+                        "toolCallId": "swarm-1",
+                        "title": "AgentSwarm",
+                    },
+                },
+            },
+        )
+        with self.assertRaises(bridge.KimiBridgeError) as swarm_ctx:
+            self.run_with(ScriptedPopen(swarm_messages))
+        self.assertEqual(swarm_ctx.exception.category, "acp_swarm_disallowed")
+
+    def test_terminal_message_overwrites_regular_file_atomically_and_blocks_unsafe_targets(self) -> None:
+        base_dir = Path(self.temp.name) / "d9-overwrite"
+        base_dir.mkdir()
+
+        # 1. Existing regular single-link baseline artifact is atomically replaced (0600, no .tmp leftovers)
+        sink = base_dir / "plan.md"
+        sink.write_text("stale baseline content", encoding="utf-8")
+        messages = successful_messages()
+        messages.insert(-1, self.agent_chunk("Updated D9 deliverable"))
+        result = self.run_with(ScriptedPopen(messages), deliverable_sink=sink)
+        self.assertEqual(result["terminal_status"], "completed")
+        self.assertEqual(sink.read_text(encoding="utf-8"), "Updated D9 deliverable")
+        self.assertEqual(sink.stat().st_mode & 0o777, 0o600)
+        self.assertEqual(sink.lstat().st_nlink, 1)
+        self.assertEqual([p.name for p in base_dir.iterdir()], ["plan.md"])
+
+        # 2. Existing symlink fails closed without modifying target or leaving temp files
+        victim = base_dir / "victim.txt"
+        victim.write_text("untouched", encoding="utf-8")
+        sym_sink = base_dir / "sym-plan.md"
+        os.symlink(victim, sym_sink)
+        sym_msgs = successful_messages()
+        sym_msgs.insert(-1, self.agent_chunk("Should fail"))
+        with self.assertRaises(bridge.KimiBridgeError) as sym_ctx:
+            self.run_with(ScriptedPopen(sym_msgs), deliverable_sink=sym_sink)
+        self.assertEqual(sym_ctx.exception.category, "terminal_message_write_failed")
+        self.assertEqual(victim.read_text(encoding="utf-8"), "untouched")
+
+        # 3. Existing multi-link hardlink fails closed without clobbering linked inode
+        other = base_dir / "other.txt"
+        other.write_text("linked-original", encoding="utf-8")
+        hard_sink = base_dir / "hard-plan.md"
+        os.link(other, hard_sink)
+        hard_msgs = successful_messages()
+        hard_msgs.insert(-1, self.agent_chunk("Should fail"))
+        with self.assertRaises(bridge.KimiBridgeError) as hard_ctx:
+            self.run_with(ScriptedPopen(hard_msgs), deliverable_sink=hard_sink)
+        self.assertEqual(hard_ctx.exception.category, "terminal_message_write_failed")
+        self.assertEqual(other.read_text(encoding="utf-8"), "linked-original")
+
+        # 4. Existing directory fails closed
+        dir_sink = base_dir / "dir-plan.md"
+        dir_sink.mkdir()
+        dir_msgs = successful_messages()
+        dir_msgs.insert(-1, self.agent_chunk("Should fail"))
+        with self.assertRaises(bridge.KimiBridgeError) as dir_ctx:
+            self.run_with(ScriptedPopen(dir_msgs), deliverable_sink=dir_sink)
+        self.assertEqual(dir_ctx.exception.category, "terminal_message_write_failed")
+        self.assertTrue(dir_sink.is_dir())
+        leftover_tmps = [p for p in base_dir.iterdir() if p.name.endswith(".tmp")]
+        self.assertEqual(leftover_tmps, [])
 
 
 if __name__ == "__main__":

@@ -37,7 +37,8 @@
           "env_allow": []
         },
         "timeout_s": 2400
-      }
+      },
+      "notes": "local_cli.sandbox (including env_set.KIMI_CODE_HOME) is used only by local-cli fallback; the subagent.bridge (vm-v1) provider never reads local_cli.sandbox and brokers credentials in host memory into an ephemeral guest KIMI_CODE_HOME."
     },
     {
       "id": "codex",

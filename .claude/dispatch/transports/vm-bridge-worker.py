@@ -79,8 +79,34 @@ BRIDGE_RESULT_FIELDS = {
 }
 
 
+GUEST_FAILURE_EXIT_CODES: dict[str, int] = {
+    "acp_process_error": 10,
+    "acp_protocol_error": 11,
+    "acp_prompt_incomplete": 12,
+    "acp_swarm_disallowed": 13,
+    "acp_agent_call_missing": 14,
+    "acp_agent_binding_mismatch": 15,
+    "acp_child_incomplete": 16,
+    "terminal_message_empty": 17,
+    "terminal_message_too_large": 18,
+    "terminal_message_write_failed": 19,
+    "artifact_missing": 20,
+    "artifact_binding_invalid": 21,
+    "worker_timeout": 22,
+    "worker_cancelled": 23,
+    "receipt_validation_failed": 24,
+    "worker_setup_failed": 25,
+}
+GUEST_FAILURE_CATEGORY_BY_EXIT_CODE: dict[int, str] = {
+    code: category for category, code in GUEST_FAILURE_EXIT_CODES.items()
+}
+FALLBACK_GUEST_FAILURE_CATEGORY = "guest_unit_failed"
+
+
 class WorkerError(ValueError):
-    pass
+    def __init__(self, message: str, *, category: str = "worker_setup_failed") -> None:
+        super().__init__(message)
+        self.category = category if category in GUEST_FAILURE_EXIT_CODES else "worker_setup_failed"
 
 
 @dataclass(frozen=True)
@@ -298,7 +324,7 @@ def copyout(args: argparse.Namespace) -> int:
     entries = _relative_tree_files(source_root)
     paths = {relative for relative, _path, _metadata in entries}
     if artifact not in paths:
-        raise WorkerError("worker source tree lacks the commissioned artifact")
+        raise WorkerError("worker source tree lacks the commissioned artifact", category="artifact_missing")
 
     total = receipt_stat.st_size
     for _relative, _path, metadata in entries:
@@ -514,9 +540,9 @@ def _result_json(value: dict[str, Any]) -> bytes:
             value, ensure_ascii=True, sort_keys=True, separators=(",", ":")
         ).encode("utf-8") + b"\n"
     except (TypeError, ValueError) as exc:
-        raise WorkerError("bridge result cannot be serialized") from exc
+        raise WorkerError("bridge result cannot be serialized", category="receipt_validation_failed") from exc
     if not payload or len(payload) > MAX_BRIDGE_RESULT_BYTES:
-        raise WorkerError("bridge result exceeds the size limit")
+        raise WorkerError("bridge result exceeds the size limit", category="receipt_validation_failed")
     return payload
 
 
@@ -524,7 +550,7 @@ def _no_duplicate_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     result: dict[str, Any] = {}
     for key, value in pairs:
         if key in result:
-            raise WorkerError("bridge result contains duplicate keys")
+            raise WorkerError("bridge result contains duplicate keys", category="receipt_validation_failed")
         result[key] = value
     return result
 
@@ -540,23 +566,23 @@ def _read_result_pipe(descriptor: int) -> dict[str, Any]:
             # Every child in the verified group has been reaped. A still-open
             # writer is an unexpected descriptor leak, not an invitation to
             # consume a mutable result later.
-            raise WorkerError("bridge result pipe did not close") from exc
+            raise WorkerError("bridge result pipe did not close", category="receipt_validation_failed") from exc
         if not block:
             break
         payload.extend(block)
         if len(payload) > MAX_BRIDGE_RESULT_BYTES:
-            raise WorkerError("bridge result exceeds the size limit")
+            raise WorkerError("bridge result exceeds the size limit", category="receipt_validation_failed")
     if not payload:
-        raise WorkerError("bridge result pipe is empty")
+        raise WorkerError("bridge result pipe is empty", category="receipt_validation_failed")
     try:
         decoded = payload.decode("utf-8")
         value = json.loads(decoded, object_pairs_hook=_no_duplicate_object)
     except WorkerError:
         raise
     except (UnicodeError, ValueError) as exc:
-        raise WorkerError("bridge result is invalid JSON") from exc
+        raise WorkerError("bridge result is invalid JSON", category="receipt_validation_failed") from exc
     if not isinstance(value, dict):
-        raise WorkerError("bridge result must be an object")
+        raise WorkerError("bridge result must be an object", category="receipt_validation_failed")
     return value
 
 
@@ -597,21 +623,21 @@ def _commissioned_artifact_sha256(path: Path, identity: WorkerIdentity) -> str:
     """Hash one bounded, stable worker-owned artifact without pathname reads."""
     expected = _owned_regular_file(path, "commissioned artifact", identity.uid, identity.gid)
     if expected.st_size > MAX_COPYOUT_BYTES:
-        raise WorkerError("commissioned artifact exceeds the copy-out size limit")
+        raise WorkerError("commissioned artifact exceeds the copy-out size limit", category="artifact_binding_invalid")
     nofollow = getattr(os, "O_NOFOLLOW", None)
     if type(nofollow) is not int or nofollow == 0:
-        raise WorkerError("commissioned artifact no-follow open is unavailable")
+        raise WorkerError("commissioned artifact no-follow open is unavailable", category="artifact_binding_invalid")
     try:
         descriptor = os.open(
             path,
             os.O_RDONLY | nofollow | getattr(os, "O_CLOEXEC", 0),
         )
     except OSError as exc:
-        raise WorkerError("commissioned artifact is unreadable") from exc
+        raise WorkerError("commissioned artifact is unreadable", category="artifact_binding_invalid") from exc
     try:
         opened = os.fstat(descriptor)
         if not _same_commissioned_artifact(expected, opened, identity):
-            raise WorkerError("commissioned artifact changed before digest")
+            raise WorkerError("commissioned artifact changed before digest", category="artifact_binding_invalid")
         digest = hashlib.sha256()
         consumed = 0
         while consumed < MAX_COPYOUT_BYTES:
@@ -620,7 +646,7 @@ def _commissioned_artifact_sha256(path: Path, identity: WorkerIdentity) -> str:
             except InterruptedError:
                 continue
             except OSError as exc:
-                raise WorkerError("commissioned artifact is unreadable") from exc
+                raise WorkerError("commissioned artifact is unreadable", category="artifact_binding_invalid") from exc
             if not block:
                 break
             consumed += len(block)
@@ -630,10 +656,10 @@ def _commissioned_artifact_sha256(path: Path, identity: WorkerIdentity) -> str:
             not _same_commissioned_artifact(expected, final, identity)
             or consumed != final.st_size
         ):
-            raise WorkerError("commissioned artifact changed during digest")
+            raise WorkerError("commissioned artifact changed during digest", category="artifact_binding_invalid")
         return digest.hexdigest()
     except OSError as exc:
-        raise WorkerError("commissioned artifact is unreadable") from exc
+        raise WorkerError("commissioned artifact is unreadable", category="artifact_binding_invalid") from exc
     finally:
         os.close(descriptor)
 
@@ -648,7 +674,7 @@ def _validate_result(
     worker_env: dict[str, str],
 ) -> dict[str, Any]:
     if set(value) != BRIDGE_RESULT_FIELDS:
-        raise WorkerError("bridge result shape is invalid")
+        raise WorkerError("bridge result shape is invalid", category="receipt_validation_failed")
     protocol = target["bridge_protocol"]
     expected = {
         "bridge_id": target["bridge_id"],
@@ -663,10 +689,10 @@ def _validate_result(
     }
     for field, expected_value in expected.items():
         if value.get(field) != expected_value:
-            raise WorkerError("bridge result is not bound to the launch")
+            raise WorkerError("bridge result is not bound to the launch", category="receipt_validation_failed")
     nonce = worker_env["HARNESS_PROVIDER_LAUNCH_NONCE"]
     if value.get("nonce_sha256") != hashlib.sha256(nonce.encode("ascii")).hexdigest():
-        raise WorkerError("bridge result nonce is invalid")
+        raise WorkerError("bridge result nonce is invalid", category="receipt_validation_failed")
     for field in (
         "session_id_sha256",
         "nonce_sha256",
@@ -676,7 +702,7 @@ def _validate_result(
     ):
         item = value.get(field)
         if not isinstance(item, str) or SHA256.fullmatch(item) is None:
-            raise WorkerError("bridge result contains an invalid digest")
+            raise WorkerError("bridge result contains an invalid digest", category="receipt_validation_failed")
     deliverable = envelope.get("deliverable")
     assert isinstance(deliverable, dict)
     artifact = _artifact_from_worktree(
@@ -684,14 +710,14 @@ def _validate_result(
     )
     digest = _commissioned_artifact_sha256(artifact, identity)
     if value["artifact_sha256"] != digest:
-        raise WorkerError("bridge result artifact binding is invalid")
+        raise WorkerError("bridge result artifact binding is invalid", category="artifact_binding_invalid")
     return dict(value)
 
 
 def _write_root_receipt(path: Path, value: dict[str, Any]) -> None:
     _owned_private_directory(path.parent, "guest receipt directory", ROOT_UID, ROOT_GID)
     if path.exists() or path.is_symlink():
-        raise WorkerError("bridge receipt already exists")
+        raise WorkerError("bridge receipt already exists", category="receipt_validation_failed")
     try:
         descriptor = os.open(
             path,
@@ -699,7 +725,7 @@ def _write_root_receipt(path: Path, value: dict[str, Any]) -> None:
             0o600,
         )
     except OSError as exc:
-        raise WorkerError("bridge receipt cannot be created") from exc
+        raise WorkerError("bridge receipt cannot be created", category="receipt_validation_failed") from exc
     try:
         opened = os.fstat(descriptor)
         if (
@@ -709,7 +735,7 @@ def _write_root_receipt(path: Path, value: dict[str, Any]) -> None:
             or opened.st_gid != ROOT_GID
             or stat.S_IMODE(opened.st_mode) != 0o600
         ):
-            raise WorkerError("bridge receipt ownership or mode is invalid")
+            raise WorkerError("bridge receipt ownership or mode is invalid", category="receipt_validation_failed")
         _write_all(descriptor, _result_json(value), "bridge receipt")
         os.fsync(descriptor)
     finally:
@@ -788,7 +814,7 @@ def run(args: argparse.Namespace) -> int:
         def cancelled(_signal: int, _frame: Any) -> None:
             assert process is not None and process_group is not None
             reap_group(process, process_group)
-            raise WorkerError("provider worker was cancelled")
+            raise WorkerError("provider worker was cancelled", category="worker_cancelled")
 
         for item in (signal.SIGTERM, signal.SIGINT):
             previous[item] = signal.signal(item, cancelled)
@@ -796,13 +822,14 @@ def run(args: argparse.Namespace) -> int:
             try:
                 exit_code = process.wait(timeout=max(1, args.timeout_s))
             except subprocess.TimeoutExpired as exc:
-                raise WorkerError("provider worker timed out") from exc
+                raise WorkerError("provider worker timed out", category="worker_timeout") from exc
         finally:
             # This happens before the result pipe is read, including when the
             # root bridge itself returned successfully.
             reap_group(process, process_group)
         if exit_code != 0:
-            raise WorkerError("provider bridge runner failed")
+            category = GUEST_FAILURE_CATEGORY_BY_EXIT_CODE.get(exit_code, "worker_setup_failed")
+            raise WorkerError("provider bridge runner failed", category=category)
         result = _read_result_pipe(read_fd)
         validated = _validate_result(
             result,
@@ -851,9 +878,10 @@ def main() -> int:
         raise WorkerError("worker command is invalid")
     except WorkerError as exc:
         # Do not surface guest prompts, vendor output, broker lease values, or
-        # paths in a receipt. The provider maps this category to run-meta.
+        # paths in a receipt. The provider maps only the closed reserved exit
+        # code back to a bounded failure_category enum.
         print(f"[vm-bridge-worker] {exc}", file=sys.stderr)
-        return 2
+        return GUEST_FAILURE_EXIT_CODES.get(exc.category, 2)
 
 
 if __name__ == "__main__":

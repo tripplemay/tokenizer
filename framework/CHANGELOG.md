@@ -5,6 +5,22 @@
 
 ---
 
+## v1.10.2 — 2026-12-09（vm-v1 Bridge 失败类别枚举回传、terminal-message D9 覆盖对齐与注册表边界澄清）
+
+**来源：** tokenizer `BL-BRIDGE-DIAGNOSTICS-ALIGN`（用户确认：生产工作流仍在用 vm-v1 Kimi bridge）。
+
+**改动：**
+- `templates/claude/dispatch/transports/{session_bridge_kimi.py,session-bridge.py,vm-bridge-worker.py,vm-bridge-provider.py}`：
+  - 新增封闭 16 项 `GUEST_FAILURE_EXIT_CODES`（POSIX 保留退出码 `10..25`，未知退出一律回落 `guest_unit_failed`），经纯整数退出码信道逐级回传；`vm-bridge-provider.py` 仅查整数码构造 `ProviderError(..., failure_category=...)`，严禁读取或外泄 guest `stdout`/`stderr`/prompt/模型正文；保持 `RUNNER_NAMES` 为既有 3 文件不变。
+- `templates/claude/dispatch/transports/session_bridge_kimi.py` 与 `session-bridge.md`：
+  - `_materialize_terminal_message` 改为同目录 `O_CREAT | O_EXCL | O_NOFOLLOW` `0600` 临时文件 + `fchmod`/`fchown`/`fsync` + `os.replace` 原子覆盖，与 D9（受托 artifact 路径允许覆盖）对齐；对符号链接、目录及 `st_nlink != 1` 硬链接一律 fail-closed（`terminal_message_write_failed`）。修正 `session-bridge.md` 过时映射描述。
+- `templates/claude/dispatch/agents-registry.{schema.json,example.json}` 与 `external-bridge-provider.md`：
+  - 明文澄清 `local_cli.sandbox`（含 `env_set.KIMI_CODE_HOME`）仅供 `local-cli` 兜底使用，`subagent.bridge`（`vm-v1`）永不读取。
+- `scripts/run-vm-kimi-l2-probe.py`：
+  - 允许 `kimi-acp-native-agent.json` 的 D8 `deliverable_channels` 声明（且强制 generator 为 `file`），恢复 L2 源清单校验通过。
+
+---
+
 ## v1.10.1 — 2026-08-10（mode intent 投递失败语义：静默丢弃三层封堵 + `/plan` §0c 强制化）
 
 **来源：** tokenizer `BL-COST-BATCH-V1` done 收尾回流（用户确认）。一张 heterogeneous mode intent 在签发与

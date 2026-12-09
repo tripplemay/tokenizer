@@ -1282,6 +1282,93 @@ class VmBridgeProviderTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertEqual(result.stdout, b"")
 
+    def test_guest_failure_taxonomy_maps_reserved_exit_codes_without_reading_guest_output(self) -> None:
+        transports_dir = HERE / "transports"
+        sibling_modules = {
+            "f001_session_bridge_kimi": transports_dir / "session_bridge_kimi.py",
+            "f001_session_bridge": transports_dir / "session-bridge.py",
+            "f001_vm_bridge_worker": transports_dir / "vm-bridge-worker.py",
+        }
+        for name, path in sibling_modules.items():
+            mod = load_module(name, path)
+            self.assertEqual(
+                mod.GUEST_FAILURE_EXIT_CODES,
+                provider.GUEST_FAILURE_EXIT_CODES,
+                f"{path.name} taxonomy drifted",
+            )
+            self.assertEqual(
+                mod.FALLBACK_GUEST_FAILURE_CATEGORY,
+                provider.FALLBACK_GUEST_FAILURE_CATEGORY,
+            )
+
+        self.assertEqual(set(provider.GUEST_FAILURE_EXIT_CODES.values()), set(range(10, 26)))
+        for category, code in provider.GUEST_FAILURE_EXIT_CODES.items():
+            self.assertRegex(category, r"^[a-z0-9_]+$")
+            fake_completed = mock.Mock(
+                returncode=code,
+                stdout="SENSITIVE_MODEL_TEXT sk-secret-token /private/guest/path",
+                stderr="RAW_STDERR api_key=top-secret",
+            )
+            with mock.patch.object(provider, "_run_vm", return_value=fake_completed):
+                with self.assertRaises(provider.ProviderError) as ctx:
+                    provider._guest_restricted_unit(
+                        provider.ProviderConfiguration(
+                            contract={},
+                            contract_sha256="a" * 64,
+                            executable=Path("/usr/bin/true"),
+                            profile="harness-vm-v1",
+                            profile_config=Path("/tmp/lima.yaml"),
+                            image=Path("/tmp/image.img"),
+                            image_sha256="d" * 64,
+                            image_location="ubuntu-24.04",
+                            cli_bundle=Path("/tmp/cli.json"),
+                            cli_bundle_sha256="e" * 64,
+                            broker_policy=Path("/tmp/broker.json"),
+                            broker_policy_sha256="f" * 64,
+                        ),
+                        guest_root="/var/lib/harness-vm-v1/jobs/" + ("1" * 32),
+                        unit="harness-unit-probe",
+                        timeout=60,
+                        environment={"LANG": "C.UTF-8"},
+                        network_host=None,
+                        program=["/usr/bin/python3", "-I", "/usr/bin/true"],
+                        root_supervisor=False,
+                    )
+            self.assertEqual(ctx.exception.failure_category, category)
+            msg = str(ctx.exception)
+            self.assertIn(f"({category})", msg)
+            self.assertNotIn("SENSITIVE_MODEL_TEXT", msg)
+            self.assertNotIn("sk-secret-token", msg)
+            self.assertNotIn("RAW_STDERR", msg)
+
+        for unknown_code in (1, 2, 137, 255):
+            self.assertEqual(
+                provider.classify_guest_failure_exit_code(unknown_code),
+                "guest_unit_failed",
+            )
+
+    def test_reconcile_returned_source_accepts_terminal_message_overwrite_of_baseline(self) -> None:
+        baseline = self.root / "baseline-d9"
+        returned = self.root / "returned-d9"
+        staging = self.root / "staging-d9"
+        for directory in (baseline, returned, staging):
+            directory.mkdir()
+        write_file(baseline / "docs" / "specs" / "proposal.md", "# old\n")
+        write_file(returned / "docs" / "specs" / "proposal.md", "# new via terminal-message\n")
+
+        staged_artifact, source_changes = provider._reconcile_returned_source(
+            returned_root=returned,
+            baseline_root=baseline,
+            staging=staging,
+            role="planner",
+            artifact="docs/specs/proposal.md",
+        )
+        self.assertEqual(
+            staged_artifact.read_text(encoding="utf-8"),
+            "# new via terminal-message\n",
+        )
+        self.assertEqual(list(source_changes), ["docs/specs/proposal.md"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

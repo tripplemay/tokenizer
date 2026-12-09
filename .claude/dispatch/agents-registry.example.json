@@ -58,7 +58,8 @@
           "env_allow": []
         },
         "timeout_s": 1800
-      }
+      },
+      "notes": "local_cli.sandbox (including env_set.KIMI_CODE_HOME) applies only to local-cli fallback; subagent.bridge (vm-v1) never reads it."
     }
   ],
   "a2a_targets": [
