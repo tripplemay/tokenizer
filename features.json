@@ -1,46 +1,46 @@
 {
-  "batch": "BL-DATA-COST-HARDENING",
-  "spec": "docs/specs/BL-DATA-COST-HARDENING-spec.md",
+  "batch": "BL-TYPE-CLEANUP-UX",
+  "spec": "docs/specs/BL-TYPE-CLEANUP-UX-spec.md",
   "features": [
     {
       "id": "F001",
-      "title": "QuotaLatest 当前态表、45 天留存索引迁移与单调 UPSERT + 限频清理",
+      "title": "清理 13 个零引用模板依赖与无用组件、迁移 ESLint CLI 并启用 strictNullChecks",
       "priority": "high",
       "executor": "generator",
-      "status": "completed",
-      "acceptance": "prisma/schema.prisma 与纯增量+幂等回填迁移 20261209120000_add_quota_latest_and_retention_index 新增 QuotaLatest 表与 QuotaSnapshot_userId_capturedAt_idx 索引；src/server/quota-retention.ts 与 POST /api/quota/snapshots/batch 实现事务内单调 UPSERT 与同批去重，提交后按用户限频有界清理超过 45 天快照（>38 天等效窗口）；兼容历史轻量 mock；prisma validate/generate 与 tests/server/quota-retention.test.ts 全绿。"
+      "status": "pending",
+      "acceptance": "package.json 移除 13 个零引用模板死依赖且 lint 迁移为 eslint app src --ext .ts,.tsx --max-warnings=0；清理未使用的 legacy 模板组件及 MiniCalendar/Contact CSS 并更新 web-perf-resilience.test.ts；修复 5 个生产文件与 8 个测试文件共 23 处报错并在 tsconfig.json 启用 strictNullChecks: true；lint/verify/相关单测全绿。"
     },
     {
       "id": "F002",
-      "title": "getQuotaLatest 切换直读 QuotaLatest 并保留 QuotaSnapshot 回落兼容",
+      "title": "F-21 暗色首屏防闪烁（Cookie + SSR + 内联脚本）与 Client Messages 按需裁剪",
       "priority": "high",
       "executor": "generator",
-      "status": "completed",
-      "acceptance": "src/server/quota.ts 的 getQuotaLatestImpl 优先单次 O(窗口数) 查询 QuotaLatest LEFT JOIN Device，仅该用户 QuotaLatest 为空时回落 QuotaSnapshot DISTINCT ON 查询；返回契约与缓存 tag 不变；tests/server/quota.test.ts 覆盖主读、回落与全空场景。"
+      "status": "pending",
+      "acceptance": "新增 src/shared/theme.ts 与 src/shared/client-messages.ts；app/layout.tsx 服务端读 cookie 设置 html.dark 与内联 THEME_BOOTSTRAP_SCRIPT，并仅向 NextIntlClientProvider 传入 pickClientMessages 裁剪后文案（体积缩减 >50% 且全量覆盖所有 use client 组件 useTranslations 命名空间）；Navbar 同步写入 localStorage 与 cookie 并补齐导航栏 i18n 键；单测与 verify/lint 全绿。"
     },
     {
       "id": "F003",
-      "title": "src/server/harness-cost.ts F-31 四项加固（失联封口/边界全量/零改标/间隙追踪）",
+      "title": "F-28 四个 ApexCharts 图表无障碍区域、摘要与可展开数据表",
       "priority": "high",
       "executor": "generator",
-      "status": "completed",
-      "acceptance": "harness-cost.ts 实现：15 分钟失联窗口封口至 reportedAt 且缓存键冻结；新增单次 CTE SQL 批量加载器 loadCurrentBatchTransitionsMap（当前批次边界起查，上限 500 消除 100 条截断）；移除 >60 区间改写阶段标签循环，单次 SQL 精准计费并在展示 >60 行时按 (phase, fixRounds) 同类归并；计算并暴露 observedAfter 最大边界间隙 maxBoundaryGapMs；tests/server/harness-cost.test.ts 覆盖全边界。"
+      "status": "pending",
+      "acceptance": "新增 app/_components/chart-a11y-summary.tsx 并在 daily-usage-chart.tsx、daily-cost-chart.tsx、daily-source-chart.tsx、devices/daily-device-cost-chart.tsx 四个图表接入 role='region' aria-label 与双语可展开语义 <table>；messages/{en,zh-CN}.json chart.a11y 对称；tests/shared/chart-a11y.test.ts 覆盖 en/zh-CN SSR 渲染。"
     },
     {
       "id": "F004",
-      "title": "页面共享加载器接入、失联与边界间隙双语披露及全量 L1 门禁",
+      "title": "EnrollFlowCard 与 admin/pricing 全量双语 i18n、全量键对称及 L1 门禁移交",
       "priority": "high",
       "executor": "generator",
-      "status": "completed",
-      "acceptance": "app/harness/[id]/page.tsx、views.tsx 与 app/projects/[id]/page.tsx 共用 loadCurrentBatchTransitionsMap 并传入 reportedAt，保证同窗口缓存键与金额一致；messages/{en,zh-CN}.json 100% 对称；清晰披露失联封口、>=5 分钟边界间隙、同类归并、>500 截断并更新 precisionNote；全量 lint/verify/npm test/next build 全绿并移交 verifying。"
+      "status": "pending",
+      "acceptance": "formatEnrollmentSuccessHeading 保留 1 参兼容并支持可选 labels；enroll-flow-card.tsx、admin/pricing/page.tsx、pricing-actions.tsx 全量抽离双语文案；messages/en.json 与 messages/zh-CN.json 键全量对称；tests/shared/i18n-enroll-pricing.test.ts 与全量 L1（lint/verify/npm test/next build）全绿并推进至 verifying。"
     },
     {
       "id": "F005",
-      "title": "独立 Evaluator 真库迁移回填、EXPLAIN、对抗探针与全量 L1 复验",
+      "title": "独立 Evaluator 边界核查、对抗探针与全量 L1 复验收口",
       "priority": "high",
       "executor": "evaluator",
-      "status": "completed",
-      "acceptance": "独立隔离 Evaluator 核查边界不越界（零 CLI/fv/framework/历史迁移改动）；临时 postgres:16-alpine 容器实测 50 迁移+种子数据->20261209120000 迁移回填一致、migrate diff exit 0、单调 UPSERT、45 天清理不破坏 38 天等效订阅与离线最新卡、EXPLAIN 命中索引及 >100 流转全量加载；新增 shallow-clone/CRLF 安全探针 tests/evaluator/bl-data-cost-hardening.test.ts 并复验全量 L1，产出 audit/verdict/signoff 后收口。"
+      "status": "pending",
+      "acceptance": "独立隔离 Evaluator 核查边界不越界（零 prisma/src/cli/fv/agent-releases/framework 改动），实测 strictNullChecks: true、13 死依赖移除、ESLint CLI、client messages 裁剪与全覆盖、暗色 SSR+脚本、4 图表 SSR 数据表、enrollFlow/admin.pricing 双语 SSR；编写 shallow-clone/CRLF 安全探针 tests/evaluator/bl-type-cleanup-ux.test.ts 并复验全量 L1，产出 audit/verdict/signoff 文档后本地收口。"
     }
   ]
 }

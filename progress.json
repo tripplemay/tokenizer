@@ -1,54 +1,29 @@
 {
-  "status": "done",
-  "user_goal": "Batch 8 数据留存与批次成本口径加固（BL-DATA-COST-HARDENING）：解决 QuotaSnapshot 无界增长与首页查询退化（F-37：QuotaLatest 当前态表 + 45 天限频有界清理 + 索引优化），并彻底修复 Harness 批次成本计算在 Agent 离线持续计费、100 条截断、>60 区间改写阶段标签及 observedAfter 间隙未披露四类口径偏差（F-31）。",
+  "status": "building",
+  "user_goal": "Batch 9 全仓类型收紧与前端工程收尾（BL-TYPE-CLEANUP-UX）：正式启用 tsconfig strictNullChecks: true、清理 13 个零引用 Horizon UI 模板死依赖与无用组件、迁移 ESLint CLI、补齐 F-21 暗色防闪烁与 client messages 按需裁剪、F-28 图表无障碍摘要/数据表，以及 enroll-flow-card / admin/pricing 全量双语 i18n。",
   "total_features": 5,
-  "completed_features": 5,
+  "completed_features": 0,
   "fix_rounds": 0,
-  "current_sprint": "BL-DATA-COST-HARDENING",
+  "current_sprint": "BL-TYPE-CLEANUP-UX",
   "dashboard_url": null,
-  "last_updated": "2026-12-09T04:33:00Z",
+  "last_updated": "2026-12-09T12:00:00Z",
   "reference_docs": [
     "docs/test-reports/frontend-code-review-2026-08-10.md",
-    "docs/specs/BL-DATA-COST-HARDENING-spec.md"
+    "docs/specs/BL-TYPE-CLEANUP-UX-spec.md"
   ],
   "docs": {
-    "spec": "docs/specs/BL-DATA-COST-HARDENING-spec.md",
-    "test_cases": "docs/test-cases/BL-DATA-COST-HARDENING-audit.md",
-    "signoff": "docs/test-reports/BL-DATA-COST-HARDENING-signoff-2026-12-09.md",
+    "spec": "docs/specs/BL-TYPE-CLEANUP-UX-spec.md",
+    "test_cases": null,
+    "signoff": null,
     "framework_reviewed": false
   },
   "role_assignments": null,
-  "evaluator_feedback": {
-    "round_0_verdict": "PASS",
-    "verdict_artifact": "docs/test-reports/BL-DATA-COST-HARDENING-verdict-2026-12-09.json",
-    "blocking_defects": [],
-    "soft_watch": [
-      "S1: in-memory 6h prune throttle resets on process restart / multi-instance; bounded ctid LIMIT 2000 makes extra checks safe"
-    ],
-    "resolution_status": "PASSED in round 0 with 0 blocking defects (F001-F005 5/5 PASS; real Postgres 16 seeded backfill, migrate diff 0, EXPLAIN index hit, 130-transition load & full L1 vitest 2040 passed all green)"
-  },
-  "generator_handoff": {
-    "batch": "BL-DATA-COST-HARDENING",
-    "base_sha": "69ec78fb74b212703c76b783197334248e54a6bd",
-    "commits": [
-      "f7bfa4c (spec lock, backlog cleanup & 5-feature ledger)",
-      "862799c (F001 QuotaLatest schema/migration 20261209120000, monotonic upsert & 45d throttled ctid prune)",
-      "c879e97 (F002 getQuotaLatest primary QuotaLatest read with QuotaSnapshot empty fallback)",
-      "6f6a842 (F003 harness-cost.ts F-31 stale cap, loadCurrentBatchTransitionsMap, zero relabeling & observedAfter gaps)",
-      "c65e273 (F004 page wiring, bilingual disclosures & calibrated 3 legacy mocks/copy checks)"
-    ],
-    "l1_verification": {
-      "lint": "PASS (next lint: 0 warnings, 0 errors)",
-      "verify": "PASS (prisma generate && tsc --noEmit)",
-      "test": "PASS (vitest run with BACKEND_REVIEW_DB_URL & EVAL_PERF_INDEX_DB_URL unset: 170 passed | 75 skipped (245) files, 2027 passed | 221 skipped (2248) tests)",
-      "build": "PASS (prisma generate && next build with AUTH_SECRET unset, 7/7 static pages)"
-    },
-    "remaining_evaluator_feature": "F005 (ephemeral Postgres 16 seed->migrate->backfill/diff/upsert/45d-prune/EXPLAIN/CASCADE/130-transition check, shallow-clone/CRLF-safe tests/evaluator/bl-data-cost-hardening.test.ts & final L1)"
-  },
+  "evaluator_feedback": null,
+  "generator_handoff": null,
   "session_notes": {
-    "planning": "【BL-DATA-COST-HARDENING planning->building，2026-12-09，0/5】§0a user_report 为空；§0b 按用户确认重组并清理 backlog.json（关闭 BL-CRED-ROTATE-API 与已完成 F-12/F-29，暂缓 BL-GATE-EVIDENCE-UPLOAD 与 F-23 Playwright，保留 BL-TYPE-CLEANUP-UX、BL-BRIDGE-DIAGNOSTICS-ALIGN、BL-STEERING-V1 三条）；§0c 默认快车道执行。完成 5 项实仓校准：45 天留存安全覆盖 38 天等效订阅；QuotaLatest + QuotaSnapshot 空表兼容回落；15min 失联封口与 reportedAt 冻结缓存键；单 SQL CTE loadCurrentBatchTransitionsMap(上限500) 消除 100 条截断与改标；observedAfter >=5min 间隙双语披露。BASE_SHA=69ec78fb74b212703c76b783197334248e54a6bd。用户回复「确认」锁盘进 building。",
-    "building": "【BL-DATA-COST-HARDENING building->verifying，2026-12-09，4/5】完成 F001 (862799c)、F002 (c879e97)、F003 (6f6a842)、F004 (c65e273)：新增 QuotaLatest 当前态表与增量/回填迁移 20261209120000、单调 UPSERT 与 6h 限频 45 天 ctid 清理、getQuotaLatest 主读与回落兼容、harness-cost 15min 失联封口（cache key 冻结于 reportedAt+staleAfterMs+1）、CTE 批量加载 500 条流转、>60 同阶段归并零改标、observedAfter >=5m 间隙双语披露；校准 3 处历史测试，全量 lint/verify/vitest(2027 passed)/next build 全绿，保持纯本地未推送，移交独立 Evaluator 验收 F005。",
-    "verifying": "【BL-DATA-COST-HARDENING verifying->done，2026-12-09，5/5，fix_rounds=0】独立 Evaluator（aad4bec9）一次性 5/5 PASS、0 阻断（1 条软提醒 S1：进程重启后 6h 内存节流重置，但 ctid LIMIT 2000 有界幂等安全）。临时 postgres:16-alpine 容器实测：50 前置迁移+种子→20261209120000 幂等回填（含 id DESC 决胜）、migrate diff exit 0、单调 UPSERT 拒绝旧时间覆写、45 天清理删旧保留 25 天（38 天等效订阅与 >45 天离线 QuotaLatest 卡均无损）、EXPLAIN 命中 QuotaLatest_userId_idx 与 QuotaSnapshot_userId_capturedAt_idx、FK CASCADE/SET NULL、loadCurrentBatchTransitionsMap 加载 115/130 流转（>100 不截断）及 cache-key 探针 2/2、quota-account 探针 2/2；容器已 rm -f。新增探针 tests/evaluator/bl-data-cost-hardening.test.ts (13/13 PASS) 并复验全量 lint (0 告警) / verify / vitest (171 passed files, 2040 passed tests) / next build 全绿；纯本地收口 status=done，未推送远端。"
+    "planning": "【BL-TYPE-CLEANUP-UX planning->building，2026-12-09，0/5】完成仓库实态盘点与规划锁定：HEAD=41be8b21f7d69d89d4309e1a5bcec93f7b05b5a8；实测 npx tsc --noEmit --strictNullChecks 共 23 处报错（5 生产文件 + 8 测试文件）；确认 13 个 Horizon UI 模板依赖在 app/ 与在用 src/components/ 零引用；确认 Navbar 使用 localStorage('darkmode') 切换 .dark；确认 4 个 ApexCharts 图表与 enroll-flow-card / admin/pricing 需补齐无障碍与双语 i18n。用户回复「确认」，锁定 5 项 Feature 与零 DB/CLI/fv/framework 边界进入 building。",
+    "building": null,
+    "verifying": null
   },
   "features": [],
   "pending_gate": null,

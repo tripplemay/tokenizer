@@ -1,15 +1,5 @@
 [
   {
-    "id": "BL-TYPE-CLEANUP-UX",
-    "title": "全仓 strictNullChecks 类型收紧、死依赖清理与前端收尾（F-22/F-21/F-28/i18n）",
-    "description": "解决 tsconfig strictNullChecks: true 全仓 21 处类型报错并正式启用；清理零引用的模板死依赖（recharts / @chakra-ui/* / framer-motion / react-calendar）及无用 legacy 组件（MiniCalendar / AppWrappers）；将 next lint 迁移至 ESLint CLI；补齐 F-21 暗色主题首屏防闪烁与 client messages 按需裁剪、F-28 图表无障碍摘要/隐藏数据表，以及 enroll-flow-card / admin/pricing 全量双语 i18n（从原 BL-FRONTEND-TECH-DEBT 剔除已完成 F-12/F-29 及高耗低效 F-23 Playwright 后重整）。",
-    "decisions": [
-      "2026-12-09 用户确认将原 8 项整理清洗后拆入本批，紧接 BL-DATA-COST-HARDENING 之后执行。"
-    ],
-    "confirmed_at": "2026-12-09T04:05:00Z",
-    "priority": "medium"
-  },
-  {
     "id": "BL-BRIDGE-DIAGNOSTICS-ALIGN",
     "title": "vm-v1 Bridge 失败类别回传、terminal-message 覆盖对齐与注册表边界澄清（跨仓）",
     "description": "合并原三项 Bridge/Registry 待办（因用户仍在生产工作流中使用 vm-v1 Kimi bridge）：(1) 先在 harness-template 仓实现 provider 受限枚举回传 guest 失败类别（零模型文本/guest 内容），避免偶发故障每次烧掉 2400s；(2) 对齐 terminal-message O_EXCL 与 D9 受托路径覆盖语义（driver 允许覆盖或 D8 规格明确例外）并 sync 回 tokenizer；(3) 澄清 .agents-registry.json 中 kimi.local_cli.sandbox.env_set.KIMI_CODE_HOME 仅供 local-cli 兜底、subagent.bridge 不读取（不破坏 local_cli）。",
