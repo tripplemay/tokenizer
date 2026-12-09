@@ -15,7 +15,7 @@ import {
 } from "@/shared/harness-detail";
 import { HARNESS_MODE_ROLES, type HarnessModeRole } from "@/shared/harness-mode-intent";
 import { formatDateTimeSeconds, formatPercent, formatRelativeTime, formatTokens, formatUsd } from "@/shared/format";
-import type { BatchCost } from "@/server/harness-cost";
+import { MAX_CURRENT_BATCH_TRANSITIONS, type BatchCost } from "@/server/harness-cost";
 import { isFreshHarnessProjectReport } from "@/shared/device-status";
 import { buildTransitionTimeline } from "@/shared/harness-transitions";
 import { classifyLiveSessionState, mergeLiveTimeline } from "@/shared/harness-live";
@@ -705,7 +705,7 @@ export async function ActivityView({ project, timezone }: { project: OwnedHarnes
 
 // ---- 批次成本（BL-COST-BATCH-V1 F002）---------------------------------------
 
-async function BatchCostSection({
+export async function BatchCostSection({
   batchCost,
   costLinked,
   timezone,
@@ -744,6 +744,30 @@ async function BatchCostSection({
               {t("unpriced", { tokens: formatTokens(batchCost.unpricedComputeTokens) })}
             </p>
           ) : null}
+          {batchCost.staleCapped && batchCost.staleCappedAtIso ? (
+            <p className="flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-300">
+              <MdErrorOutline className="mt-0.5 h-4 w-4 shrink-0" />
+              {t("staleCappedNotice", { at: formatDateTimeSeconds(new Date(batchCost.staleCappedAtIso), timezone) })}
+            </p>
+          ) : null}
+          {batchCost.hasLargeBoundaryGap && batchCost.maxBoundaryGapMs ? (
+            <p className="flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-300">
+              <MdErrorOutline className="mt-0.5 h-4 w-4 shrink-0" />
+              {t("boundaryGapNotice", { gap: timelineDuration(batchCost.maxBoundaryGapMs) })}
+            </p>
+          ) : null}
+          {batchCost.phasesAggregated ? (
+            <p className="flex items-start gap-1.5 text-xs text-gray-600 dark:text-gray-300">
+              <MdErrorOutline className="mt-0.5 h-4 w-4 shrink-0" />
+              {t("phasesAggregatedNotice")}
+            </p>
+          ) : null}
+          {batchCost.transitionsTruncated ? (
+            <p className="flex items-start gap-1.5 text-xs text-amber-700 dark:text-amber-300">
+              <MdErrorOutline className="mt-0.5 h-4 w-4 shrink-0" />
+              {t("transitionsTruncatedNotice", { limit: MAX_CURRENT_BATCH_TRANSITIONS })}
+            </p>
+          ) : null}
           <div className="max-w-full overflow-x-auto">
             <table className="w-full min-w-max border-y border-gray-200 text-left text-sm dark:border-white/10">
               <thead className="text-xs uppercase tracking-wide text-gray-400">
@@ -763,11 +787,25 @@ async function BatchCostSection({
                       {phase.fixRounds > 0 && (phase.phase === "fixing" || phase.phase === "reverifying") ? (
                         <span className="ml-1 text-xs text-gray-400">#{phase.fixRounds}</span>
                       ) : null}
+                      {phase.aggregatedCount && phase.aggregatedCount > 1 ? (
+                        <span className="ml-1 text-xs text-gray-400">×{phase.aggregatedCount}</span>
+                      ) : null}
                     </td>
                     <td className="whitespace-nowrap py-2 pr-4 font-mono text-xs text-gray-500 dark:text-gray-400">
                       {formatDateTimeSeconds(new Date(phase.startIso), timezone)}
                       {" → "}
-                      {phase.openEnded ? t("ongoing") : formatDateTimeSeconds(new Date(phase.endIso), timezone)}
+                      {phase.openEnded ? (
+                        t("ongoing")
+                      ) : phase.staleClosed ? (
+                        <span>
+                          {formatDateTimeSeconds(new Date(phase.endIso), timezone)}{" "}
+                          <span className="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-500/20 dark:text-amber-300">
+                            {t("staleClosedBadge")}
+                          </span>
+                        </span>
+                      ) : (
+                        formatDateTimeSeconds(new Date(phase.endIso), timezone)
+                      )}
                     </td>
                     <td className="py-2 pr-4 font-mono text-xs">{timelineDuration(phase.durationMs)}</td>
                     <td className="py-2 pr-4 text-right font-mono text-xs">{formatTokens(phase.computeTokens)}</td>

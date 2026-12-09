@@ -3,7 +3,13 @@ import { getTranslations } from "next-intl/server";
 import { MdArrowBack, MdBolt, MdInput, MdOutput, MdCached, MdPaid } from "react-icons/md";
 import { prisma } from "@/server/db";
 import { getProjectDetail } from "@/server/summaries";
-import { getBatchCost, MAX_LINKED_HARNESS_PROJECTS, quantizedNowMs, type BatchCost } from "@/server/harness-cost";
+import {
+  getBatchCost,
+  loadCurrentBatchTransitionsMap,
+  MAX_LINKED_HARNESS_PROJECTS,
+  quantizedNowMs,
+  type BatchCost
+} from "@/server/harness-cost";
 import { requireSession } from "@/server/auth-session";
 import { buildReturnPath } from "@/shared/url";
 import { getUserTimezone } from "@/server/timezone";
@@ -58,20 +64,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
         batch: true,
         status: true,
         repoKey: true,
-        transitions: {
-          where: { userId: tenantId },
-          // 与 harness-detail.ts 的 transitions 序完全一致（含次级 id 序）——cache key 同一性前提
-          orderBy: [{ observedAt: "desc" as const }, { id: "desc" as const }],
-          take: 100,
-          select: {
-            fromStatus: true,
-            toStatus: true,
-            toBatch: true,
-            batchBoundary: true,
-            fixRounds: true,
-            observedAt: true
-          }
-        }
+        reportedAt: true
       }
     })
   ]);
@@ -80,18 +73,33 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
   const harnessProjects = harnessProjectRows.slice(0, MAX_LINKED_HARNESS_PROJECTS);
   const { totals, events, bySource, byModel, projectCost } = detail;
 
-  // 与 /harness/[id] overview 同口径同值：同一 getBatchCost 导出 + 量化 now
-  //（同一 30s 缓存窗口内两页命中同一 key）。projectId 恒为本页 id（非 null），
-  // 不需要 repoKey 回退。
+  // 与 /harness/[id] overview 同口径同值：同一批量 CTE 加载器 + getBatchCost 导出 +
+  // quantizedNowMs + reportedAt/truncated 参数（同一 30s 窗口内两页命中同一 cache key）。
   const nowMs = quantizedNowMs();
+  const transitionsByProject = await loadCurrentBatchTransitionsMap(
+    tenantId,
+    harnessProjects.map((harnessProject) => harnessProject.id)
+  );
   const harnessBatchCosts: Array<{
     harnessProject: (typeof harnessProjects)[number];
     cost: BatchCost | null;
   }> = await Promise.all(
-    harnessProjects.map(async (harnessProject) => ({
-      harnessProject,
-      cost: await getBatchCost(tenantId, { projectId: id, repoKey: harnessProject.repoKey }, harnessProject.transitions, nowMs)
-    }))
+    harnessProjects.map(async (harnessProject) => {
+      const entry = transitionsByProject.get(harnessProject.id) ?? { transitions: [], truncated: false };
+      return {
+        harnessProject,
+        cost: await getBatchCost(
+          tenantId,
+          { projectId: id, repoKey: harnessProject.repoKey },
+          entry.transitions,
+          nowMs,
+          {
+            reportedAt: harnessProject.reportedAt,
+            transitionsTruncated: entry.truncated
+          }
+        )
+      };
+    })
   );
   const harnessStatusLabel = (status: string | null): string => {
     if (!status) return "—";
@@ -246,6 +254,11 @@ export default async function ProjectPage({ params }: { params: Promise<{ id: st
                       <span className="rounded bg-gray-100 px-2 py-0.5 font-mono text-xs text-gray-600 dark:bg-white/10 dark:text-gray-300">
                         {harnessStatusLabel(harnessProject.status)}
                       </span>
+                      {cost?.staleCapped ? (
+                        <span className="ml-1.5 rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-500/20 dark:text-amber-300">
+                          {t("project.harnessCost.staleCappedBadge")}
+                        </span>
+                      ) : null}
                     </td>
                     <td className="py-2.5 pr-4 text-right font-mono text-xs">
                       {cost ? formatTokens(cost.totalComputeTokens) : "—"}

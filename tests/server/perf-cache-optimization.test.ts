@@ -150,7 +150,7 @@ describe("Server perf, Prisma singleton & heartbeat cache decoupling (F002)", ()
         : Array.isArray((sql as { strings?: string[] })?.strings)
           ? (sql as { strings: string[] }).strings.join(" ")
           : "";
-      if (text.includes("QuotaSnapshot")) {
+      if (text.includes("QuotaLatest") || text.includes("QuotaSnapshot")) {
         return [
           {
             provider: "codex-chatgpt",

@@ -206,6 +206,7 @@
         "compute": "Compute",
         "cost": "成本"
       },
+      "staleCappedBadge": "断联封口",
       "open": "打开"
     }
   },
@@ -830,8 +831,13 @@
         "ongoing": "进行中",
         "empty": "尚无阶段流转记录——成本归因从第一次状态变更上报开始。",
         "unlinked": "未关联用量项目，无法归因用量。",
-        "precisionNote": "时间窗近似：同项目同时段的非本批次用量也会计入（多算方向）。少算路径均显式披露而非静默：未定价模型以 unpriced tokens 单独标出；流转记录超过 100 条时最早窗口被截断。阶段边界为镜像观测时刻（延迟 ≤2 分钟）。批次 done 后停止计费。v2 将提供精确到批次的归因。",
-        "unpriced": "上方成本金额未包含来自未定价模型的 {tokens} compute tokens。"
+        "precisionNote": "时间窗近似：同项目同时段的非本批次用量也会计入（多算方向）。少算路径均显式披露而非静默：未定价模型以 unpriced tokens 单独标出；从最近批次边界起加载最多 500 条流转（超出则截断更早窗口；超过 60 个阶段区间时按同阶段同轮次归并展示，绝不改标）。阶段边界为镜像观测时刻（延迟 ≤2 分钟）。非终态批次超过 15 分钟未收到上报将封口至最近 reportedAt，批次 done 后停止计费。",
+        "unpriced": "上方成本金额未包含来自未定价模型的 {tokens} compute tokens。",
+        "staleClosedBadge": "断联封口",
+        "staleCappedNotice": "已超过 15 分钟未收到 Agent 上报，当前非终态阶段已封口至最后上报时刻（{at}），避免离线期间继续计入同项目其他用量。",
+        "boundaryGapNotice": "一次阶段流转跨越了约 {gap} 的离线空白期（observedAfter → observedAt），该边界附近的阶段归因存在近似误差。",
+        "phasesAggregatedNotice": "本批次阶段切换超过 60 次；明细表已按「同阶段 + 同返工轮次」同类归并展示，总成本与返工小计未经改标。",
+        "transitionsTruncatedNotice": "本批次流转记录超过 {limit} 条，仅纳入最新 {limit} 个阶段窗口。"
       },
       "live": {
         "title": "实时会话活动",

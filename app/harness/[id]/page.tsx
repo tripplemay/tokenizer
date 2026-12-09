@@ -5,7 +5,7 @@ import { MdArrowBack, MdFactCheck, MdHistory, MdSensors, MdSettingsSuggest, MdSp
 import { prisma } from "@/server/db";
 import { requireSession } from "@/server/auth-session";
 import { buildReturnPath } from "@/shared/url";
-import { getBatchCost, quantizedNowMs, type BatchCost } from "@/server/harness-cost";
+import { getBatchCost, loadCurrentBatchTransitionsMap, quantizedNowMs, type BatchCost } from "@/server/harness-cost";
 import { ownedHarnessProjectDetailQuery } from "@/server/harness-detail";
 import { signingKeyReady } from "@/server/harness-sign";
 import { getUserTimezone } from "@/server/timezone";
@@ -43,24 +43,22 @@ export default async function HarnessProjectDetailPage({
   const view = selectedView(query.view);
   const selectedFocus = modeDrilldownTarget(query.focus);
 
-  // 批次成本取数钉在 overview 分支（spec F002 acceptance 5）；transitions 已在
-  // detail select 内（timeline tab 同源），无额外查询。link 双空时 getBatchCost
-  // 不触 DB，由卡片渲染「未关联」提示。
+  // 批次成本取数钉在 overview 分支（spec F002 acceptance 5）；通过 loadCurrentBatchTransitionsMap
+  // 从最新 batchBoundary 起查当前批次（上限 500 消除 100 条截断），并传入 reportedAt 封口失联窗口。
   let batchCost: BatchCost | null = null;
   const costLinked = Boolean(project.project?.id || project.repoKey);
   if (view === "overview") {
+    const transitionsMap = await loadCurrentBatchTransitionsMap(userId, [project.id]);
+    const entry = transitionsMap.get(project.id) ?? { transitions: [], truncated: false };
     batchCost = await getBatchCost(
       userId,
       { projectId: project.project?.id ?? null, repoKey: project.repoKey },
-      project.transitions.map((row) => ({
-        fromStatus: row.fromStatus,
-        toStatus: row.toStatus,
-        toBatch: row.toBatch,
-        batchBoundary: row.batchBoundary,
-        fixRounds: row.fixRounds,
-        observedAt: row.observedAt
-      })),
-      quantizedNowMs()
+      entry.transitions,
+      quantizedNowMs(),
+      {
+        reportedAt: project.reportedAt,
+        transitionsTruncated: entry.truncated
+      }
     );
   }
   const icons = {

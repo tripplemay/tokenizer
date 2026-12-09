@@ -12,6 +12,8 @@ import {
   QUOTA_SNAPSHOT_RETENTION_DAYS,
   quotaSnapshotRetentionCutoff,
   resetQuotaPruneThrottleForTests,
+  type QuotaPersistenceClient,
+  type QuotaPersistenceTxClient,
   type QuotaPersistRow
 } from "@/server/quota-retention";
 
@@ -78,13 +80,13 @@ describe("F-37 quota-retention & QuotaLatest persistence", () => {
       })
     };
 
-    const client = {
+    const client: QuotaPersistenceClient = {
       quotaSnapshot: { createMany },
       $executeRaw: vi.fn(async (sql: Prisma.Sql) => {
         rootExecuteCalls.push(sql);
         return 12;
       }),
-      $transaction: vi.fn(async <T>(fn: (arg: typeof tx) => Promise<T>) => fn(tx))
+      $transaction: vi.fn(async (fn) => fn(tx)) as unknown as NonNullable<QuotaPersistenceClient["$transaction"]>
     };
 
     const t1 = new Date("2026-12-09T04:00:00.000Z");
@@ -140,16 +142,18 @@ describe("F-37 quota-retention & QuotaLatest persistence", () => {
     const createMany = vi.fn(async () => ({ count: 1 }));
     let pruneAttempt = 0;
 
-    const client = {
+    const tx: QuotaPersistenceTxClient = {
+      quotaSnapshot: { createMany },
+      $executeRaw: async () => 1
+    };
+    const client: QuotaPersistenceClient = {
       quotaSnapshot: { createMany },
       $executeRaw: vi.fn(async () => {
         pruneAttempt += 1;
         if (pruneAttempt === 1) throw new Error("transient lock timeout");
         return 5;
       }),
-      $transaction: vi.fn(async <T>(fn: (arg: { quotaSnapshot: { createMany: typeof createMany }; $executeRaw: (s: Prisma.Sql) => Promise<number> }) => Promise<T>) =>
-        fn({ quotaSnapshot: { createMany }, $executeRaw: async () => 1 })
-      )
+      $transaction: vi.fn(async (fn) => fn(tx)) as unknown as NonNullable<QuotaPersistenceClient["$transaction"]>
     };
 
     const t1 = new Date("2026-12-09T04:00:00.000Z");

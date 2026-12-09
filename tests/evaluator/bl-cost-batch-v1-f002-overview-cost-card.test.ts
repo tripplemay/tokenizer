@@ -228,10 +228,9 @@ describe("BL-COST-BATCH-V1 F002 overview batch-cost card smoke render (en messag
     // open-ended phase tail renders "ongoing" instead of an end timestamp
     expect(markup).toContain("ongoing");
 
-    // precision disclaimer (acceptance 2, en copy verbatim)
+    // precision disclaimer (calibrated for BL-DATA-COST-HARDENING F-31: 500-transition load, >60 matching-phase aggregation & 15-min offline cap)
     expect(markup).toContain(
-      // fixing 轮（评审 F-31）文案如实化后的全文断言：少算路径显式披露 + done 停止计费
-      "Time-window approximation: usage from the same project in the same window that is not part of this batch is also counted (over-counting direction). Under-counting paths are disclosed, not silent: unpriced models are shown as unpriced tokens, and batches with over 100 recorded transitions truncate the oldest windows. Phase boundaries are mirror observations (≤2 min lag). A completed batch stops accruing at done. Exact per-batch attribution arrives in v2."
+      "Time-window approximation: usage from the same project in the same window that is not part of this batch is also counted (over-counting direction). Under-counting paths are disclosed, not silent: unpriced models are shown as unpriced tokens; up to 500 transitions since the latest batch boundary are loaded (older rows truncate if exceeded, and over 60 phase intervals are grouped by matching phase without relabeling). Phase boundaries are mirror observations (≤2 min lag). Non-done batches cap at reportedAt after 15 min without agent heartbeats, and completed batches stop accruing at done."
     );
   });
 

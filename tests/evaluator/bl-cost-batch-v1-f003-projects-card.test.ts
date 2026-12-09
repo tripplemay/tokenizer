@@ -144,8 +144,31 @@ const HP_ROW = {
   batch: BATCH,
   status: "verifying",
   repoKey: REPO_KEY,
-  transitions: PROJECTS_PAGE_TRANSITIONS
+  reportedAt: NOW
 };
+
+const EXPECTED_TRANSITIONS = [...PROJECTS_PAGE_TRANSITIONS]
+  .sort((a, b) => a.observedAt.getTime() - b.observedAt.getTime())
+  .map((row) => ({
+    fromStatus: row.fromStatus,
+    toStatus: row.toStatus,
+    toBatch: row.toBatch,
+    batchBoundary: row.batchBoundary,
+    fixRounds: row.fixRounds,
+    observedAfter: null,
+    observedAt: row.observedAt
+  }));
+
+let mockTransitionRows: Array<{
+  harnessProjectId: string;
+  fromStatus: string | null;
+  toStatus: string;
+  toBatch: string | null;
+  batchBoundary: boolean;
+  fixRounds: number;
+  observedAfter: Date | null;
+  observedAt: Date;
+}> = [];
 
 const PRICES = {
   "gpt-5.6-sol": { input: 2, cacheRead: 0.5, cacheWrite: 2.5, output: 8 }
@@ -189,10 +212,17 @@ beforeEach(() => {
     projectCost: 0
   });
   mocks.getEffectivePrices.mockResolvedValue(PRICES);
-  mocks.prisma.$queryRaw.mockResolvedValue([
-    { intervalIdx: 0n, model: "gpt-5.6-sol", ...SUMS },
-    { intervalIdx: 1n, model: "gpt-5.6-sol", ...SUMS }
-  ]);
+  mockTransitionRows = EXPECTED_TRANSITIONS.map((row) => ({ harnessProjectId: "hp-1", ...row }));
+  mocks.prisma.$queryRaw.mockImplementation(async (sql: { strings?: readonly string[]; values?: readonly unknown[] }) => {
+    const query = sql?.strings?.join(" ") ?? "";
+    if (query.includes('FROM "HarnessTransition"')) {
+      return mockTransitionRows;
+    }
+    return [
+      { intervalIdx: 0n, model: "gpt-5.6-sol", ...SUMS },
+      { intervalIdx: 1n, model: "gpt-5.6-sol", ...SUMS }
+    ];
+  });
 });
 
 describe("BL-COST-BATCH-V1 F003 projects detail card (real page render, en messages)", () => {
@@ -222,21 +252,25 @@ describe("BL-COST-BATCH-V1 F003 projects detail card (real page render, en messa
     const spy = vi.mocked(harnessCost.getBatchCost);
     expect(spy).toHaveBeenCalledTimes(1);
 
-    // app/harness/[id]/page.tsx equivalent for the same underlying rows:
-    // link from project relation + repoKey, transitions via the literal map,
-    // now via quantizedNowMs().
+    // app/harness/[id]/page.tsx equivalent for the same underlying rows via
+    // loadCurrentBatchTransitionsMap + quantizedNowMs() + reportedAt/transitionsTruncated.
     const harnessPageArgs = [
       USER_ID,
       { projectId: PROJECT_ID, repoKey: REPO_KEY },
-      DETAIL_PAGE_TRANSITIONS.map((row) => ({
-        fromStatus: row.fromStatus,
-        toStatus: row.toStatus,
-        toBatch: row.toBatch,
-        batchBoundary: row.batchBoundary,
-        fixRounds: row.fixRounds,
-        observedAt: row.observedAt
-      })),
-      harnessCost.quantizedNowMs()
+      DETAIL_PAGE_TRANSITIONS
+        .slice()
+        .sort((a, b) => a.observedAt.getTime() - b.observedAt.getTime())
+        .map((row) => ({
+          fromStatus: row.fromStatus,
+          toStatus: row.toStatus,
+          toBatch: row.toBatch,
+          batchBoundary: row.batchBoundary,
+          fixRounds: row.fixRounds,
+          observedAfter: row.observedAfter,
+          observedAt: row.observedAt
+        })),
+      harnessCost.quantizedNowMs(),
+      { reportedAt: NOW, transitionsTruncated: false }
     ];
 
     // JSON.stringify is exactly the per-invocation discriminator unstable_cache
@@ -256,17 +290,24 @@ describe("BL-COST-BATCH-V1 F003 projects detail card (real page render, en messa
   });
 
   it("keeps the card for a linked project without transitions, shows em-dash, and issues no usage query", async () => {
-    mocks.prisma.harnessProject.findMany.mockResolvedValue([{ ...HP_ROW, transitions: [] }]);
+    mocks.prisma.harnessProject.findMany.mockResolvedValue([HP_ROW]);
+    mockTransitionRows = [];
     const markup = await renderPage();
 
     expect(markup).toContain("Orchestration batch cost");
     expect(markup).toContain('href="/harness/hp-1"');
     expect(markup).toContain("—");
-    expect(mocks.prisma.$queryRaw).not.toHaveBeenCalled();
+    const usageQueries = mocks.prisma.$queryRaw.mock.calls.filter(([sql]) =>
+      String((sql as { strings?: readonly string[] })?.strings?.join(" ") ?? "").includes('FROM "UsageEvent"')
+    );
+    expect(usageQueries).toHaveLength(0);
   });
 
   it("bounds linked harness projects with deterministic ordering and discloses truncation", async () => {
     const limit = harnessCost.MAX_LINKED_HARNESS_PROJECTS;
+    mockTransitionRows = Array.from({ length: limit }, (_, index) =>
+      EXPECTED_TRANSITIONS.map((row) => ({ harnessProjectId: `hp-${index}`, ...row }))
+    ).flat();
     mocks.prisma.harnessProject.findMany.mockResolvedValue(
       Array.from({ length: limit + 1 }, (_, index) => ({ ...HP_ROW, id: `hp-${index}` }))
     );
