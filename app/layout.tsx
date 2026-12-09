@@ -2,6 +2,7 @@ import "./globals.css";
 import "@/styles/App.css";
 import "@/styles/index.css";
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getMessages } from "next-intl/server";
 import { AdminShell } from "./admin-shell";
@@ -11,6 +12,8 @@ import { getCachedAgentUpdateSummary, INSTALL_COMMANDS } from "@/server/agent-ve
 import { getBudgetStatuses } from "@/server/budgets";
 import { getStoredUserTimezone } from "@/server/timezone";
 import { latestAgentReleaseHighlights } from "@/shared/agent-release-version";
+import { pickClientMessages } from "@/shared/client-messages";
+import { resolveInitialTheme, THEME_BOOTSTRAP_SCRIPT, THEME_COOKIE_NAME } from "@/shared/theme";
 import { BudgetAlertBanner, shouldRenderBudgetBanner } from "./_components/budget-alert-banner";
 import { shouldRenderUpgradeBanner, UpgradeBanner } from "./_components/upgrade-banner";
 
@@ -20,9 +23,14 @@ export const metadata: Metadata = {
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const locale = await getLocale();
-  const messages = await getMessages();
-  const session = await getRequestSession();
+  const [locale, messages, session, cookieStore] = await Promise.all([
+    getLocale(),
+    getMessages(),
+    getRequestSession(),
+    cookies()
+  ]);
+  const initialTheme = resolveInitialTheme(cookieStore.get(THEME_COOKIE_NAME)?.value);
+  const clientMessages = pickClientMessages(messages);
   const userId = session?.user?.id;
   const [updateSummary, storedTimezone, budgetStatuses] = userId
     ? await Promise.all([
@@ -52,9 +60,16 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     )
     : null;
   return (
-    <html lang={locale}>
+    <html
+      lang={locale}
+      className={initialTheme === "dark" ? "dark" : undefined}
+      suppressHydrationWarning
+    >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP_SCRIPT }} />
+      </head>
       <body id="root">
-        <NextIntlClientProvider locale={locale} messages={messages}>
+        <NextIntlClientProvider locale={locale} messages={clientMessages}>
           <AuthProvider session={session}>
             <AdminShell banner={banner} initialTimezone={storedTimezone}>
               {children}

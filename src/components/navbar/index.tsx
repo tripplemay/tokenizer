@@ -8,6 +8,7 @@ import { FiAlignJustify } from "react-icons/fi";
 import { RiMoonFill, RiSunFill } from "react-icons/ri";
 import { MdSettings, MdLogout, MdPriceCheck } from "react-icons/md";
 import { LocaleSwitcher } from "@/components/locale-switcher";
+import { buildThemeCookieHeader, THEME_STORAGE_KEY } from "@/shared/theme";
 import { PendingGatesBadge } from "../../../app/_components/pending-gates-badge";
 
 const Navbar = (props: {
@@ -24,13 +25,17 @@ const Navbar = (props: {
   const userMenuRef = React.useRef<HTMLDivElement>(null);
 
   React.useEffect(() => {
-    const stored = localStorage.getItem("darkmode");
+    const stored = localStorage.getItem(THEME_STORAGE_KEY);
+    const domDark = document.documentElement.classList.contains("dark");
     const prefersDark =
       typeof window !== "undefined" &&
       window.matchMedia("(prefers-color-scheme: dark)").matches;
-    const enabled = stored !== null ? stored === "true" : prefersDark;
+    const enabled = stored !== null ? stored === "true" : domDark || prefersDark;
     setDarkmode(enabled);
     document.documentElement.classList.toggle("dark", enabled);
+    if (stored !== null || enabled) {
+      document.cookie = buildThemeCookieHeader(enabled ? "dark" : "light");
+    }
   }, []);
 
   // Close user menu on outside click
@@ -48,8 +53,9 @@ const Navbar = (props: {
   const toggleDark = () => {
     const next = !darkmode;
     setDarkmode(next);
-    localStorage.setItem("darkmode", String(next));
+    localStorage.setItem(THEME_STORAGE_KEY, String(next));
     document.documentElement.classList.toggle("dark", next);
+    document.cookie = buildThemeCookieHeader(next ? "dark" : "light");
   };
 
   const title = (() => {

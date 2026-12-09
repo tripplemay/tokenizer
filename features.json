@@ -16,7 +16,7 @@
       "priority": "high",
       "executor": "generator",
       "status": "pending",
-      "acceptance": "新增 src/shared/theme.ts 与 src/shared/client-messages.ts；app/layout.tsx 服务端读 cookie 设置 html.dark 与内联 THEME_BOOTSTRAP_SCRIPT，并仅向 NextIntlClientProvider 传入 pickClientMessages 裁剪后文案（体积缩减 >50% 且全量覆盖所有 use client 组件 useTranslations 命名空间）；Navbar 同步写入 localStorage 与 cookie 并补齐导航栏 i18n 键；单测与 verify/lint 全绿。"
+      "acceptance": "新增 src/shared/theme.ts 与 src/shared/client-messages.ts；app/layout.tsx 服务端读 cookie 设置 html.dark 与内联 THEME_BOOTSTRAP_SCRIPT，并仅向 NextIntlClientProvider 传入 pickClientMessages 裁剪后文案（体积缩减 >50% 且全量覆盖所有 use client 组件 useTranslations 命名空间）；Navbar 同步写入 localStorage 与 cookie；单测与 verify/lint 全绿。"
     },
     {
       "id": "F003",
