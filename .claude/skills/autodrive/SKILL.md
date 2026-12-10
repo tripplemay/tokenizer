@@ -50,6 +50,7 @@ description: 自主开发心跳的单次唤醒入口——把 progress.json.stat
   | `state.spec_path` | `progress.json.docs.spec` |
   | `state.l2_authorized` | 仅当用户书面授权本批次 L2 时为 `true`；默认 `false`（外部 agent 撞 L2 会写 `waiting:"auth"` 并停） |
   | `resolved_mode_bindings` | 仅 v2 non-fast：步骤 0 的 `validate-resolved-mode-bindings.sh` stdout；无 v2 snapshot 时不传 |
+  | `steering` | 若 `.claude/console/steering.json` 存在：先跑 `bash .claude/console/validate-steering.sh guard .claude/console/steering.json .claude/console/console.pub --repo-root .`；验签通过后读 JSON 注入 `args.steering`。若已被篡改/验签失败，直接 HALT（不得吞错）；若已过期等待 agent 同步清理 |
 
 ## 步骤 2 —— LOCK（并发唤醒护栏，§9）
 - 读 `progress.json.wake_in_progress`：若存在且未超时（`started_at` 在 stale 窗口内）→ 说明上一唤醒仍在跑，**本次立即返回，不重排**（避免双跑抢 push）
@@ -89,7 +90,9 @@ description: 自主开发心跳的单次唤醒入口——把 progress.json.stat
 raised_by: "autodriver", batch, from_status, to_status, detail: <halt 原因原文>,
 evidence: [verdict 工件路径等], decision: null}`。
 `kind` 按 halt 原因映射：`batch_complete`→`phase_advance` · L2 未授权→`l2_auth` ·
+`steering_pause`→`steering_pause` · `steering_cancel`→`steering_cancel` ·
 `debias_conflict`/`scope_drift`/`budget_breach:*`/`spec_lock_required` 同名。
+若返回值含 `steering_note`（`kind="note"` 且未停机），将其摘要写入 `session_notes` 并在本轮输出/交接中呈现给人类。
 **没有 pending_gate，控制台就看不见这次停机，人也无从远程批准**——通知只是提醒，闸门才是接口。
 
 ## 步骤 6 —— WRITEBACK（机械原样，§8 + 铁律 12）

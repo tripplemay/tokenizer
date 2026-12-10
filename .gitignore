@@ -12,3 +12,4 @@ rollout-*.jsonl
 .agent-id
 .harness-dispatch/
 *.harness-new
+.claude/console/steering.json

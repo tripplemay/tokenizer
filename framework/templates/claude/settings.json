@@ -26,6 +26,10 @@
           {
             "type": "command",
             "command": "bash .claude/console/validate-pending-gate.sh hook"
+          },
+          {
+            "type": "command",
+            "command": "bash .claude/console/validate-steering.sh hook"
           }
         ]
       }

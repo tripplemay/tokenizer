@@ -85,6 +85,8 @@ export function requiredModeIntentAgentFeatureVersion(blocker: string | null | u
 // opt in from level-10+ agents whose liveSession toggle is disabled locally.
 export const MIN_LIVE_SESSION_AGENT_FEATURE_VERSION = 10;
 
+export const MIN_STEERING_AGENT_FEATURE_VERSION = 11;
+
 // The ingest correction pass (updating an existing UsageEvent row in place
 // when a re-parse revises it) is only trusted from agents at or above this
 // version: older agents upload first-row placeholder snapshots that would

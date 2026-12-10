@@ -1,8 +1,8 @@
 {
   "lock_version": 1,
   "framework": {
-    "version": "1.10.2",
-    "commit": "4e8bfd7"
+    "version": "1.11.0",
+    "commit": "bd2c889"
   },
   "managed": {
     ".claude/agents/evaluator.md": {
@@ -27,8 +27,8 @@
     },
     ".claude/autonomous/gate-arbiter.workflow.js": {
       "src": "templates/claude/autonomous/gate-arbiter.workflow.js",
-      "sha256": "75f901c7997d837136a6e772b4b57aea923c46f439f872b507930d0a6749354c",
-      "upstream": "75f901c7997d837136a6e772b4b57aea923c46f439f872b507930d0a6749354c"
+      "sha256": "533123a23eb8542af835da4ff54742029299afdf9d99e1ffdcc1e13ff85e65a4",
+      "upstream": "533123a23eb8542af835da4ff54742029299afdf9d99e1ffdcc1e13ff85e65a4"
     },
     ".claude/autonomous/progress.autonomy-fields.md": {
       "src": "templates/claude/autonomous/progress.autonomy-fields.md",
@@ -152,13 +152,13 @@
     },
     ".claude/settings.json": {
       "src": "templates/claude/settings.json",
-      "sha256": "5b972b4b71aa187f891a1492443dae4149207f9e86cf531ca4c95cf8aacd1872",
-      "upstream": "5b972b4b71aa187f891a1492443dae4149207f9e86cf531ca4c95cf8aacd1872"
+      "sha256": "2d333383b7bc4958341b3db587dd3102cd3f5df12757555643184883fff4c8b1",
+      "upstream": "2d333383b7bc4958341b3db587dd3102cd3f5df12757555643184883fff4c8b1"
     },
     ".claude/skills/autodrive/SKILL.md": {
       "src": "templates/claude/skills/autodrive/SKILL.md",
-      "sha256": "1390658b1043dadfce2c4e7ac80101fbfc0f4591053055fbaf4d212c50beb2c8",
-      "upstream": "1390658b1043dadfce2c4e7ac80101fbfc0f4591053055fbaf4d212c50beb2c8"
+      "sha256": "fe03a43923c1494f59a9b00cdb5188044933e818f4b6ca5ef71de09600113db2",
+      "upstream": "fe03a43923c1494f59a9b00cdb5188044933e818f4b6ca5ef71de09600113db2"
     },
     ".claude/skills/build/SKILL.md": {
       "src": "templates/claude/skills/build/SKILL.md",
@@ -187,8 +187,8 @@
     },
     "framework/CHANGELOG.md": {
       "src": "CHANGELOG.md",
-      "sha256": "e891d11199cd8ca1885264251fc818a30264971d743b5b2001da8c8a0ad23288",
-      "upstream": "e891d11199cd8ca1885264251fc818a30264971d743b5b2001da8c8a0ad23288"
+      "sha256": "b1f4821e40c1d504c0bb1a7c3aaa96a2148cfdd536356cacf31b1f26682042e5",
+      "upstream": "b1f4821e40c1d504c0bb1a7c3aaa96a2148cfdd536356cacf31b1f26682042e5"
     },
     "framework/README.md": {
       "src": "README.md",
@@ -197,8 +197,8 @@
     },
     "framework/VERSION": {
       "src": "VERSION",
-      "sha256": "50020f5178d4e42fca05b2455fbe25f0a8a19b7537bab9fa87429ec5ebe20de1",
-      "upstream": "50020f5178d4e42fca05b2455fbe25f0a8a19b7537bab9fa87429ec5ebe20de1"
+      "sha256": "74ee4d121463989183f9a9b848577eb2434f3f5d095de2a4b197bf29ffa2399b",
+      "upstream": "74ee4d121463989183f9a9b848577eb2434f3f5d095de2a4b197bf29ffa2399b"
     },
     "framework/bootstrap.sh": {
       "src": "bootstrap.sh",
@@ -252,8 +252,8 @@
     },
     "framework/harness/console-mode.md": {
       "src": "harness/console-mode.md",
-      "sha256": "8d3c6a3d6ae729d197492a2340e0a3db406d9c705a75e295488830a1178f2d31",
-      "upstream": "8d3c6a3d6ae729d197492a2340e0a3db406d9c705a75e295488830a1178f2d31"
+      "sha256": "c75ae32ca260d4e59c2f1faa50451c4ad1854314ad645db25a366c79d0e128d3",
+      "upstream": "c75ae32ca260d4e59c2f1faa50451c4ad1854314ad645db25a366c79d0e128d3"
     },
     "framework/harness/dispatch-mode.md": {
       "src": "harness/dispatch-mode.md",
@@ -417,8 +417,8 @@
     },
     "framework/templates/claude/autonomous/gate-arbiter.workflow.js": {
       "src": "templates/claude/autonomous/gate-arbiter.workflow.js",
-      "sha256": "75f901c7997d837136a6e772b4b57aea923c46f439f872b507930d0a6749354c",
-      "upstream": "75f901c7997d837136a6e772b4b57aea923c46f439f872b507930d0a6749354c"
+      "sha256": "533123a23eb8542af835da4ff54742029299afdf9d99e1ffdcc1e13ff85e65a4",
+      "upstream": "533123a23eb8542af835da4ff54742029299afdf9d99e1ffdcc1e13ff85e65a4"
     },
     "framework/templates/claude/autonomous/progress.autonomy-fields.md": {
       "src": "templates/claude/autonomous/progress.autonomy-fields.md",
@@ -542,13 +542,13 @@
     },
     "framework/templates/claude/settings.json": {
       "src": "templates/claude/settings.json",
-      "sha256": "5b972b4b71aa187f891a1492443dae4149207f9e86cf531ca4c95cf8aacd1872",
-      "upstream": "5b972b4b71aa187f891a1492443dae4149207f9e86cf531ca4c95cf8aacd1872"
+      "sha256": "2d333383b7bc4958341b3db587dd3102cd3f5df12757555643184883fff4c8b1",
+      "upstream": "2d333383b7bc4958341b3db587dd3102cd3f5df12757555643184883fff4c8b1"
     },
     "framework/templates/claude/skills/autodrive/SKILL.md": {
       "src": "templates/claude/skills/autodrive/SKILL.md",
-      "sha256": "1390658b1043dadfce2c4e7ac80101fbfc0f4591053055fbaf4d212c50beb2c8",
-      "upstream": "1390658b1043dadfce2c4e7ac80101fbfc0f4591053055fbaf4d212c50beb2c8"
+      "sha256": "fe03a43923c1494f59a9b00cdb5188044933e818f4b6ca5ef71de09600113db2",
+      "upstream": "fe03a43923c1494f59a9b00cdb5188044933e818f4b6ca5ef71de09600113db2"
     },
     "framework/templates/claude/skills/build/SKILL.md": {
       "src": "templates/claude/skills/build/SKILL.md",
@@ -712,8 +712,8 @@
     },
     "framework/harness/framework-releases.json": {
       "src": "harness/framework-releases.json",
-      "sha256": "dc27b797fa1e447df1acfa8889ac20abee31293e7b8e10381064ff329949cce2",
-      "upstream": "dc27b797fa1e447df1acfa8889ac20abee31293e7b8e10381064ff329949cce2"
+      "sha256": "0ef59f09421c94895db368ede6284f956b36e5d196015abdbc01c8f7a89b02ef",
+      "upstream": "0ef59f09421c94895db368ede6284f956b36e5d196015abdbc01c8f7a89b02ef"
     },
     ".claude/agents/planner-proposal.md": {
       "src": "templates/claude/agents/planner-proposal.md",
@@ -722,8 +722,8 @@
     },
     ".claude/autonomous/test-gate-arbiter.mjs": {
       "src": "templates/claude/autonomous/test-gate-arbiter.mjs",
-      "sha256": "682fdc271f343475826c51ebfebc3cafa8f0f8e6235b63d897d4a8002f13c53b",
-      "upstream": "682fdc271f343475826c51ebfebc3cafa8f0f8e6235b63d897d4a8002f13c53b"
+      "sha256": "2549462021a126f9e101e5e912b4348c2e9b815cb61149d5808ed361e2ec25f6",
+      "upstream": "2549462021a126f9e101e5e912b4348c2e9b815cb61149d5808ed361e2ec25f6"
     },
     ".claude/console/consume-mode-intent.sh": {
       "src": "templates/claude/console/consume-mode-intent.sh",
@@ -817,8 +817,8 @@
     },
     "framework/templates/claude/autonomous/test-gate-arbiter.mjs": {
       "src": "templates/claude/autonomous/test-gate-arbiter.mjs",
-      "sha256": "682fdc271f343475826c51ebfebc3cafa8f0f8e6235b63d897d4a8002f13c53b",
-      "upstream": "682fdc271f343475826c51ebfebc3cafa8f0f8e6235b63d897d4a8002f13c53b"
+      "sha256": "2549462021a126f9e101e5e912b4348c2e9b815cb61149d5808ed361e2ec25f6",
+      "upstream": "2549462021a126f9e101e5e912b4348c2e9b815cb61149d5808ed361e2ec25f6"
     },
     "framework/templates/claude/console/consume-mode-intent.sh": {
       "src": "templates/claude/console/consume-mode-intent.sh",
@@ -1144,6 +1144,36 @@
       "src": "templates/claude/dispatch/test-extract-run-usage.py",
       "sha256": "f0fc24628339b22b49050876e01b906bbede23e472a2ffeafe4fa75e5672bbb3",
       "upstream": "f0fc24628339b22b49050876e01b906bbede23e472a2ffeafe4fa75e5672bbb3"
+    },
+    ".claude/console/steering.schema.json": {
+      "src": "templates/claude/console/steering.schema.json",
+      "sha256": "5e4c8f3ad754b444f52c291478ed97cebe2f47b70c3a83b79d76e035710e4e08",
+      "upstream": "5e4c8f3ad754b444f52c291478ed97cebe2f47b70c3a83b79d76e035710e4e08"
+    },
+    ".claude/console/test-steering.py": {
+      "src": "templates/claude/console/test-steering.py",
+      "sha256": "efc0c0df1951e85b347341263c1a3dd6ef29ac17f037613edc17626f6483a22d",
+      "upstream": "efc0c0df1951e85b347341263c1a3dd6ef29ac17f037613edc17626f6483a22d"
+    },
+    ".claude/console/validate-steering.sh": {
+      "src": "templates/claude/console/validate-steering.sh",
+      "sha256": "57842998f4a3367a88a4afad23aae91ce186a642a61a10d363a1fbfab1f169df",
+      "upstream": "57842998f4a3367a88a4afad23aae91ce186a642a61a10d363a1fbfab1f169df"
+    },
+    "framework/templates/claude/console/steering.schema.json": {
+      "src": "templates/claude/console/steering.schema.json",
+      "sha256": "5e4c8f3ad754b444f52c291478ed97cebe2f47b70c3a83b79d76e035710e4e08",
+      "upstream": "5e4c8f3ad754b444f52c291478ed97cebe2f47b70c3a83b79d76e035710e4e08"
+    },
+    "framework/templates/claude/console/test-steering.py": {
+      "src": "templates/claude/console/test-steering.py",
+      "sha256": "efc0c0df1951e85b347341263c1a3dd6ef29ac17f037613edc17626f6483a22d",
+      "upstream": "efc0c0df1951e85b347341263c1a3dd6ef29ac17f037613edc17626f6483a22d"
+    },
+    "framework/templates/claude/console/validate-steering.sh": {
+      "src": "templates/claude/console/validate-steering.sh",
+      "sha256": "57842998f4a3367a88a4afad23aae91ce186a642a61a10d363a1fbfab1f169df",
+      "upstream": "57842998f4a3367a88a4afad23aae91ce186a642a61a10d363a1fbfab1f169df"
     }
   },
   "seeded": {

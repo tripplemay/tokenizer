@@ -42,10 +42,10 @@ Signed envelope placed at `.claude/console/steering.json`:
 - `issued_at`: ISO-8601 UTC timestamp
 - `expires_at`: ISO-8601 UTC timestamp
 - `nonce`: non-empty string (minLength 8)
-- `sig`: `"ed25519:<base64>"`
+- `sig`: raw base64 64-byte Ed25519 signature over canonical JSON of all other fields (matching `signHarnessPayload`, `pending-gate`, and `mode-intent`)
 - `additionalProperties: false`
 
 ### 3.2 `HarnessSteeringDirective` Prisma Model
-- Fields: `id`, `project_id`, `device_id` (`String?`), `directive_id` (unique), `kind` (`"pause" | "cancel" | "note"`), `target_batch` (`String?`), `reason`, `status` (`"pending" | "delivered" | "revoked" | "expired"`), `issuer_user_id`, `payload_json`, `signature`, `issued_at`, `expires_at`, `delivered_at` (`DateTime?`), `revoked_at` (`DateTime?`), `created_at`
-- Indexes: `(project_id, status, expires_at)`, `(project_id, created_at)`
-- Relations: `project` (`HarnessProject`, `onDelete: Cascade`), `device` (`HarnessDevice?`, `onDelete: SetNull`), `issuer` (`User`, `onDelete: Cascade`).
+- Fields: `id`, `userId`, `harnessProjectId`, `directiveId` (unique), `kind` (`"pause" | "cancel" | "note"`), `targetBatch` (`String?`), `reason`, `status` (`"pending" | "delivered" | "revoked" | "expired"`), `issuedBy`, `payload` (`Json`), `signature`, `issuedAt`, `expiresAt`, `deliveredAt` (`DateTime?`), `revokedAt` (`DateTime?`), `createdAt`, `updatedAt`
+- Indexes: `(userId)`, `(harnessProjectId, status, expiresAt)`, `(harnessProjectId, createdAt)`
+- Relations: `user` (`User`, `onDelete: Cascade`), `harnessProject` (`HarnessProject`, `onDelete: Cascade`).

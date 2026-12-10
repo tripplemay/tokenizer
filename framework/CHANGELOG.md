@@ -5,6 +5,20 @@
 
 ---
 
+## v1.11.0 — 2026-12-10（签名任务指令通道 steering.json：契约、验签守门与 autodrive 消费）
+
+**来源：** tokenizer `BL-STEERING-V1`（第三种签名下行 `pause` / `cancel` / `note`）。
+
+**改动：**
+- `templates/claude/console/{steering.schema.json,validate-steering.sh,test-steering.py}` 与 `templates/claude/settings.json`：
+  - 新增签名任务指令契约与 OpenSSL Ed25519 验签守门（`schema` / `guard` / `PostToolUse hook`），强制 `repo_key`、UTC `expires_at > issued_at`、`nonce >= 8` 与白名单外字段 fail-closed（退出码 2）。
+- `templates/claude/autonomous/gate-arbiter.workflow.js`、`test-gate-arbiter.mjs`、`templates/claude/skills/autodrive/SKILL.md`、`harness/console-mode.md`：
+  - `governor()` 扩展第 5 参 `steering`：有效期内且范围匹配时，`pause` → `steering_pause`、`cancel` → `steering_cancel` 返回 `HALT`；`note` 不停机，透传 `steering_note`。advisory-only 隔离，绝不改写 `progress.json.status` 或 `features.json`。
+- `contract-fixtures/{make-contract-fixtures.py,steering/,fixtures.json,README.md}`、`scripts/validate-contract-fixtures.py`、`tests/test-contract-fixtures.py`：
+  - 扩充 `steering` 正负向黄金契约 fixture 并纳入清单与防篡改回归单测。
+
+---
+
 ## v1.10.2 — 2026-12-09（vm-v1 Bridge 失败类别枚举回传、terminal-message D9 覆盖对齐与注册表边界澄清）
 
 **来源：** tokenizer `BL-BRIDGE-DIAGNOSTICS-ALIGN`（用户确认：生产工作流仍在用 vm-v1 Kimi bridge）。

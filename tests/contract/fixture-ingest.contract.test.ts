@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { canonicalJson } from "@/server/harness-sign";
 import { validateHarnessModeIntentPayload } from "@/shared/harness-mode-intent";
+import { validateSignedSteeringEnvelope } from "@/shared/harness-steering";
 
 type FixtureExpectation = "valid" | "invalid";
 
@@ -17,6 +18,12 @@ type ModeIntentFixture = {
   name: string;
   expect: FixtureExpectation;
   mode_defaults: unknown;
+};
+
+type SteeringFixture = {
+  name: string;
+  expect: FixtureExpectation;
+  directive: unknown;
 };
 
 type UnknownRecord = Record<string, unknown>;
@@ -41,7 +48,7 @@ function fixturePath(...parts: string[]): string {
   return join(fixturesDir, ...parts);
 }
 
-function readFixtures<T>(contract: "pending-gate" | "mode-intent", expectation: FixtureExpectation): T[] {
+function readFixtures<T>(contract: "pending-gate" | "mode-intent" | "steering", expectation: FixtureExpectation): T[] {
   const directory = fixturePath(contract, expectation);
   return readdirSync(directory)
     .filter((name) => name.endsWith(".json"))
@@ -149,6 +156,15 @@ function acceptsModeIntent(value: unknown, publicKey: ReturnType<typeof createPu
   return validateHarnessModeIntentPayload(payload, { now: "2026-08-09T01:00:00Z" }).ok;
 }
 
+function acceptsSteering(value: unknown, publicKey: ReturnType<typeof createPublicKey>): boolean {
+  const checked = validateSignedSteeringEnvelope(value, {
+    now: "2026-08-09T01:00:00Z",
+    expectedRepoKey: "github.com/contract-fixtures/sample",
+  });
+  if (!checked.ok) return false;
+  return verifySignedRecord(checked.value as UnknownRecord, publicKey);
+}
+
 describe.skipIf(!fixturesAvailable)("contract fixtures: framework payload ingestion", () => {
   it("accepts every valid pending gate and rejects every invalid pending gate", () => {
     const publicKey = createPublicKey(readFileSync(fixturePath("keys", "test-console.pub"), "utf8"));
@@ -178,6 +194,22 @@ describe.skipIf(!fixturesAvailable)("contract fixtures: framework payload ingest
       expect(
         acceptsModeIntent(fixture.mode_defaults, publicKey),
         `mode-intent fixture ${fixture.name}`
+      ).toBe(fixture.expect === "valid");
+    }
+  });
+
+  it("accepts every valid steering directive and rejects every invalid steering directive", () => {
+    const publicKey = createPublicKey(readFileSync(fixturePath("keys", "test-console.pub"), "utf8"));
+    const fixtures = [
+      ...readFixtures<SteeringFixture>("steering", "valid"),
+      ...readFixtures<SteeringFixture>("steering", "invalid"),
+    ];
+
+    expect(fixtures.length).toBeGreaterThan(0);
+    for (const fixture of fixtures) {
+      expect(
+        acceptsSteering(fixture.directive, publicKey),
+        `steering fixture ${fixture.name}`
       ).toBe(fixture.expect === "valid");
     }
   });

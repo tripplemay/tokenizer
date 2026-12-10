@@ -41,6 +41,7 @@ model User {
   harnessTransitions  HarnessTransition[]
   harnessBatchArchives HarnessBatchArchive[]
   harnessSessionEvents HarnessSessionEvent[]
+  harnessSteeringDirectives HarnessSteeringDirective[]
   budgets             Budget[]
 }
 
@@ -387,6 +388,7 @@ model HarnessProject {
   transitions  HarnessTransition[]
   batchArchives HarnessBatchArchive[]
   sessionEvents HarnessSessionEvent[]
+  steeringDirectives HarnessSteeringDirective[]
 
   @@unique([deviceId, repoKey])
   @@index([userId])
@@ -628,4 +630,32 @@ model HarnessDispatchRun {
   @@index([harnessProjectId, startedAt])
   @@index([batch])
   @@index([outcome])
+}
+
+model HarnessSteeringDirective {
+  id               String    @id @default(cuid())
+  userId           String
+  harnessProjectId String
+  directiveId      String    @unique
+  kind             String
+  targetBatch      String?
+  reason           String
+  /// pending | delivered | revoked | expired
+  status           String    @default("pending")
+  issuedBy         String
+  payload          Json
+  signature        String
+  issuedAt         DateTime
+  expiresAt        DateTime
+  deliveredAt      DateTime?
+  revokedAt        DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  harnessProject HarnessProject @relation(fields: [harnessProjectId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([harnessProjectId, status, expiresAt])
+  @@index([harnessProjectId, createdAt])
 }

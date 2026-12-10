@@ -521,6 +521,75 @@ async function testVerifiedResolutionProjectsExternalBridgeAssignment() {
   assert.equal(calls[0].options.label, "dispatch:generator:subagent--kimi--generator");
 }
 
+async function testSteeringDirectivesPauseCancelAndNote() {
+  const active = {
+    schema_version: 1,
+    directive_id: "dir-pause-1",
+    project_id: "proj-1",
+    repo_key: "github.com/example/sample",
+    kind: "pause",
+    target_batch: "BL-ROLE-ROUTING",
+    reason: "Wait for review",
+    issuer: "op@example.invalid",
+    issued_at: "2026-08-01T00:00:00Z",
+    expires_at: "2026-09-01T00:00:00Z",
+    nonce: "nonce-12345678",
+    sig: "sig",
+  };
+  const paused = await run(baseArgs({ steering: active }), () => {
+    throw new Error("paused steering must halt before dispatching");
+  });
+  assert.equal(paused.result.decision, "HALT");
+  assert.deepEqual(paused.result.reasons, ["steering_pause"]);
+  assert.equal(paused.calls.length, 0);
+
+  const cancelled = await run(
+    baseArgs({ steering: { ...active, directive_id: "dir-cancel-1", kind: "cancel", target_batch: null } }),
+    () => { throw new Error("cancel steering must halt before dispatching"); },
+  );
+  assert.equal(cancelled.result.decision, "HALT");
+  assert.deepEqual(cancelled.result.reasons, ["steering_cancel"]);
+  assert.equal(cancelled.calls.length, 0);
+
+  const noted = await run(
+    baseArgs({ steering: { ...active, directive_id: "dir-note-1", kind: "note", reason: "Check i18n" } }),
+    (options) => {
+      if (options.label === "build:F001") return { feature_id: "F001", result: "completed", files_touched: [] };
+      if (options.label === "critic:spec-lock") return { violation: false, detail: "clean" };
+      throw new Error(`unexpected agent call ${options.label}`);
+    },
+  );
+  assert.equal(noted.result.decision, "ADVANCE");
+  assert.equal(noted.result.steering_note.directive_id, "dir-note-1");
+  assert.equal(noted.result.steering_note.reason, "Check i18n");
+
+  const expiredOrOtherBatch = await run(
+    baseArgs({
+      steering: { ...active, expires_at: "2026-07-01T00:00:00Z" },
+    }),
+    (options) => {
+      if (options.label === "build:F001") return { feature_id: "F001", result: "completed", files_touched: [] };
+      if (options.label === "critic:spec-lock") return { violation: false, detail: "clean" };
+      throw new Error(`unexpected agent call ${options.label}`);
+    },
+  );
+  assert.equal(expiredOrOtherBatch.result.decision, "ADVANCE");
+  assert.equal(expiredOrOtherBatch.result.steering_note, null);
+
+  const otherBatch = await run(
+    baseArgs({
+      steering: { ...active, target_batch: "OTHER-BATCH" },
+    }),
+    (options) => {
+      if (options.label === "build:F001") return { feature_id: "F001", result: "completed", files_touched: [] };
+      if (options.label === "critic:spec-lock") return { violation: false, detail: "clean" };
+      throw new Error(`unexpected agent call ${options.label}`);
+    },
+  );
+  assert.equal(otherBatch.result.decision, "ADVANCE");
+  assert.equal(otherBatch.result.steering_note, null);
+}
+
 await testConfiguredGeneratorWinsOverRegistryOrder();
 await testConfiguredEvaluatorWinsOverRegistryOrder();
 await testInvalidConfiguredRoleFailsClosed();
@@ -533,4 +602,5 @@ await testCanonicalRegistryKeepsCoordinatorAndLongA2ATarget();
 await testCanonicalRegistryUsesPythonModelFamilyStripRules();
 await testRawBridgeDeclarationIsNotAnAuthorizedAssignment();
 await testVerifiedResolutionProjectsExternalBridgeAssignment();
-console.log("[gate-arbiter] 12/12 role-routing and dispatch-id checks passed");
+await testSteeringDirectivesPauseCancelAndNote();
+console.log("[gate-arbiter] 13/13 role-routing and dispatch-id checks passed");

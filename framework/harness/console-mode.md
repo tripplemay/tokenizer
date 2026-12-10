@@ -312,6 +312,19 @@ intent。因此 device agent **不得**把它标成不可重试终态：要么�
 > HEAD 前移被判 `head_mismatch:retryable=false` 丢弃（该仓 6 小时内 28 次 HEAD 变更），本机零留痕、
 > 服务端无声，批次整程按快车道跑完才在复盘中发现。
 
+### 3.6 签名任务指令通道（v1.11.0；第三种签名下行，`pause` / `cancel` / `note`）
+
+`pending_gate.decision`（批准推进）与 `mode_intent`（设定下一批次默认模式）之后，任务执行期间仍需要
+一种**纯建议/停机向**的签名下行，让控制台在不直接改写 `progress.json.status`、`features.json` 或 git 历史的前提下，向运行中的本机代理转达人工指令：
+
+- **落盘隔离与文件所有权：** device agent 轮询拉取后，只写入 `<repo>/.claude/console/steering.json`（`0600`、原子替换、`.gitignore` 忽略；无活动指令或全部过期/撤销时移除该文件），**永不修改** `progress.json.status`、`features.json`、`autonomy-policy.json`，也**永不自动创建 git commit**。
+- **信封与签名：** 遵循与 §3.2 / §3.4 相同的 recursive sorted-key compact JSON + `console.pub` Ed25519 验签（`steering.schema.json`，`sig` 为除 `sig` 外全字段规范化 UTF-8 字节的 raw base64 64-byte Ed25519 签名），并强制绑定 `repo_key`、`expires_at > issued_at` 与 `nonce`（>= 8 字符）。
+- **消费语义（advisory-only）：**
+  - `pause`：`/autodrive` 经 `validate-steering.sh guard` 验签注入 `gate-arbiter` 后，`governor` 命中 `steering_pause` 返回 `HALT`（不推进、不回写），交由人类仲裁/解除；
+  - `cancel`：`governor` 命中 `steering_cancel` 返回 `HALT`，停止后续自动推进并呈现终止原因给人类处理；
+  - `note`：`governor` 不停机，仅将 `steering_note` 透传给 `/autodrive`（写入 `session_notes` / 交互提示人类或调整当轮注意项）。
+- **fail-closed 守门：** `.claude/console/validate-steering.sh` 提供 `schema`、`guard` 与 `hook`（`PostToolUse`）三种模式；符号链接、白名单外字段、缺失 `console.pub`、过期、`repo_key` 不匹配或验签失败一律退出码 `2` 拒绝。
+
 ## 4. 组件
 
 | 组件 | 位置 | 随 bootstrap 铺入 | 状态 |
@@ -320,6 +333,7 @@ intent。因此 device agent **不得**把它标成不可重试终态：要么�
 | 闸门校验器（schema/guard/hook） | `.claude/console/validate-pending-gate.sh` | ✅ | 已装 ✅ 实测 |
 | 人类批准 CLI（两模式自足，含本机签名） | `.claude/console/approve-gate.sh` | ✅ | 已装 ✅ 实测 |
 | 模式意图 schema + `/plan` 验签器 | `.claude/console/mode-intent.schema.json` + `validate-mode-intent.sh` | ✅ | 已装 ✅ fixtures |
+| 任务指令 schema + 验签器 | `.claude/console/steering.schema.json` + `validate-steering.sh` | ✅ | 已装 ✅ fixtures |
 | PostToolUse 接线 | `.claude/settings.json` | ✅ | 已接 |
 | 控制台服务（通道 A） | `console/server.py` + `ui.html` | ❌ 自托管，单独部署 | 已装 ✅ 实测 |
 | 密钥生成（验签模式） | `.claude/console/gen-console-key.sh` | ✅ | 已装 ✅ 实测 |
@@ -385,8 +399,7 @@ python3 console/server.py --config console/console.config.json --host 0.0.0.0 --
 
 ## 8. 红线
 
-1. 控制台不得写 `status` / `features` / `autonomy-policy.json`——推进键仍在机器侧。唯一新增能力是
-   签发 §3.4 的下一批次 intent；device agent 暂存、Planner 在新批次边界物化
+1. 控制台不得写 `status` / `features` / `autonomy-policy.json`——推进键仍在机器侧。仅允许两条已签名受控下行：**§3.4 下一批次 `mode_intent`**（device agent 暂存、Planner 在新批次边界物化）与 **§3.6 建议性任务指令 `steering.json`**（`pause` / `cancel` / `note`，仅写 `.claude/console/steering.json`，永不直接翻转状态或修改 `features.json`）
 2. 控制台是只读镜像，渲染出错不影响状态机；真相永远在 `progress.json` / `features.json`
 3. `pending_gate.decision` 只有人类/控制台可写，agent 侧机械拒绝（§3.1）
 4. 沙箱（机件 #7）永远在执行机器上生效；控制台不执行任何批次工作
@@ -406,3 +419,4 @@ python3 console/server.py --config console/console.config.json --host 0.0.0.0 --
 | 2026-07-27 | v1.5：签名 `project.mode_defaults` 只在下一批次边界生效；HEAD 只在 device staging 前比较 | BL-HARNESS-DETAIL-MODEINTENT F001 |
 | 2026-08-10 | v1.9.1：消费台账 `project.consumed_mode_intents` —— 重放守卫双锚，done 清 `progress.mode_intent` 不再开重放窗口；消费即移除 staged `mode_defaults` | tokenizer BL-GATE-INBOX planning 实遇误重放风险（人工按 once 语义拒绝）；端到端回归 ×3 |
 | 2026-08-10 | v1.10.1：新增 §3.5 投递失败语义 —— `head_mismatch` 归可重试竞态、被拒 intent 本机留痕、服务端 failed 走闸门邮件通道、`/plan` §0c 强制化（consume 证据或空确认二选一） | tokenizer BL-COST-BATCH-V1 快车道回落事故调查（intent 三层静默叠加） |
+| 2026-12-10 | v1.11.0：新增 §3.6 签名任务指令通道（`pause`/`cancel`/`note` -> `.claude/console/steering.json`）—— 第三种签名下行、`validate-steering.sh` 与 `gate-arbiter` `governor` 硬停消费 | tokenizer BL-STEERING-V1（跨仓协议对齐与独立验签） |

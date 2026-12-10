@@ -26,7 +26,7 @@ function classifyGate(fromStatus, toStatus) {
 }
 
 // Governor：命中任一 halt_condition → 停。now 为 ISO 字符串（同格式 UTC 可字典序比较）。
-function governor(state, policy, ledger, now) {
+function governor(state, policy, ledger, now, steering) {
   const halts = []
   if (!policy || policy.enabled !== true) halts.push('policy_disabled')
   if (policy && policy.expires_at && now >= policy.expires_at) halts.push('policy_expired')
@@ -37,7 +37,25 @@ function governor(state, policy, ledger, now) {
   if (ledger.wake_n >= (b.max_wakes ?? Infinity)) halts.push('budget_breach:wakes')
   if (state.fix_rounds >= (b.max_fix_rounds ?? Infinity)) halts.push('max_fix_rounds')
   if ((ledger.same_feature_fail_streak ?? 0) >= 2) halts.push('no_progress')
-  return { halt: halts.length > 0, reasons: halts }
+  let steering_note = null
+  if (steering && typeof steering === 'object') {
+    const unexpired = !steering.expires_at || now < steering.expires_at
+    const inScope = steering.target_batch == null || steering.target_batch === state.current_sprint
+    if (unexpired && inScope) {
+      if (steering.kind === 'pause') halts.push('steering_pause')
+      else if (steering.kind === 'cancel') halts.push('steering_cancel')
+      else if (steering.kind === 'note') {
+        steering_note = {
+          directive_id: steering.directive_id || null,
+          reason: steering.reason || null,
+          target_batch: steering.target_batch ?? null,
+          issued_at: steering.issued_at || null,
+          expires_at: steering.expires_at || null,
+        }
+      }
+    }
+  }
+  return { halt: halts.length > 0, reasons: halts, steering_note }
 }
 
 // status → 下一动作（纯映射，不执行）
@@ -526,7 +544,7 @@ async function specLockCritic(batchScope, worktree) {
 
 // ==================== 一个唤醒周期 ====================
 phase('Wake')
-const { state, policy, ledger, now, registry } = args   // registry 由耐久层读盘注入；无则全程回退 v1.0 行为
+const { state, policy, ledger, now, registry, steering } = args   // registry / steering 由耐久层读盘验签后注入；无则全程回退 v1.0 行为
 const modeResolutionDrift = resolutionDrift(state, registry, args.resolved_mode_bindings)
 if (modeResolutionDrift) {
   return {
@@ -563,8 +581,8 @@ if (
 }
 
 // 1. GOVERN（纯函数）— 任一 halt 条件命中即停，不回写
-const gov = governor(state, policy, ledger, now)
-if (gov.halt) return { decision: 'HALT', reasons: gov.reasons, writeback: null }
+const gov = governor(state, policy, ledger, now, steering)
+if (gov.halt) return { decision: 'HALT', reasons: gov.reasons, writeback: null, steering_note: gov.steering_note }
 
 // 2. DECODE
 const action = decode(state.status)
@@ -764,4 +782,5 @@ return {
   proposedNext,          // 目标 status，交 /autodrive 层落盘
   writeback: stepResult, // evaluator_feedback 等由 /autodrive 层原样写 progress.json/features.json（铁律 12）
   reasons: allowed ? [] : [`gate_${gateClass}_requires_user`],
+  steering_note: gov.steering_note,
 }

@@ -1,0 +1,87 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Signed Task Steering Directive Envelope",
+  "description": "Signed downlink directive written solely to .claude/console/steering.json (advisory/halt only; never mutates progress status, features, or git state).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "directive_id",
+    "project_id",
+    "repo_key",
+    "kind",
+    "target_batch",
+    "reason",
+    "issuer",
+    "issued_at",
+    "expires_at",
+    "nonce",
+    "sig"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1,
+      "description": "Steering envelope schema version."
+    },
+    "directive_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Unique steering directive identifier."
+    },
+    "project_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Console HarnessProject identifier."
+    },
+    "repo_key": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Normalized repository identity matching git origin remote."
+    },
+    "kind": {
+      "type": "string",
+      "enum": ["pause", "cancel", "note"],
+      "description": "pause/cancel halt autonomous progression in governor; note surfaces operator guidance without halting."
+    },
+    "target_batch": {
+      "anyOf": [
+        { "type": "string", "minLength": 1 },
+        { "type": "null" }
+      ],
+      "description": "Optional batch id scope; null applies to any active sprint."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 500,
+      "description": "Operator-supplied reason or note."
+    },
+    "issuer": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Human operator email or identifier."
+    },
+    "issued_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO-8601 UTC issuance timestamp."
+    },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO-8601 UTC expiry timestamp (must be strictly after issued_at)."
+    },
+    "nonce": {
+      "type": "string",
+      "minLength": 8,
+      "description": "Per-directive randomness / replay barrier."
+    },
+    "sig": {
+      "type": "string",
+      "minLength": 86,
+      "maxLength": 96,
+      "pattern": "^[A-Za-z0-9+/]+={0,2}$",
+      "description": "Raw base64 Ed25519 signature over canonical JSON of all fields except sig."
+    }
+  }
+}
