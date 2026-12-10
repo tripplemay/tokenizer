@@ -7,7 +7,7 @@
       "title": "harness-template 落地签名任务指令契约、validate-steering、autodrive halt 消费与 golden fixtures 并本地发版 v1.11.0",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "新增 templates/claude/console/steering.schema.json、validate-steering.sh (hook/schema/guard fail-closed)、test-steering.py 并接入 templates/claude/settings.json；更新 console-mode.md (§3.6/§4/§8.1)、autodrive/SKILL.md、gate-arbiter.workflow.js (pause->steering_pause, cancel->steering_cancel, note->non-halting steering_note passthrough) 与 test-gate-arbiter.mjs；扩展 make-contract-fixtures.py、validate-contract-fixtures.py、tests/test-contract-fixtures.py 增加 steering valid/invalid fixtures；更新 VERSION=1.11.0、framework-releases.json、CHANGELOG.md 并本地打 tag v1.11.0（零 push），harness-template 全套脚本绿灯。"
     },
     {
@@ -15,7 +15,7 @@
       "title": "tokenizer sync 至 v1.11.0、新增 HarnessSteeringDirective 迁移与签发/撤销/relay API",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "运行 harness.sh sync 对齐 v1.11.0 且 verify 通过，.gitignore 忽略 .claude/console/steering.json；新增 prisma schema 与纯增量迁移 20261210000000_add_harness_steering_directive；新增 src/shared/harness-steering.ts、app/api/harness/steering/route.ts (GET/POST/DELETE) 与 app/api/harness/steering/relay/route.ts (GET/POST using withHarnessRelayIdentity)；扩展 fixture-ingest.contract.test.ts 与新增 tests/server/harness-steering-api.test.ts 并通过。"
     },
     {
@@ -23,7 +23,7 @@
       "title": "Agent 同步第 5 步落地 steering.json、fv 10→11（保持 MIN=9）并发布 Agent v1.9.0",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "AGENT_FEATURE_VERSION 升至 11，保持 MIN_AGENT_FEATURE_VERSION=9，新增 MIN_STEERING_AGENT_FEATURE_VERSION=11；agent-releases.json 新增 1.9.0；HARNESS_SYNC_OPERATIONS 追加 steering；新增 src/cli/harness-steering.ts（原子 0600 写入 steering.json 并对撤销/过期清理，绝不改 progress.json/features.json/commit）并接入 src/cli/harness.ts Step 5、harness-command.ts 与 index.ts；校准 5 个历史版本断言单测并新增 tests/cli/harness-steering.test.ts 全绿。"
     },
     {
@@ -31,7 +31,7 @@
       "title": "Web UI 落地 SteeringPanel、Activity/Live 时间线融合、双语 i18n 并通过全量 L1 门禁",
       "priority": "high",
       "executor": "generator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "harness-detail.ts 查询项目近期指令与活跃设备版本号，harness-live.ts mergeLiveTimeline 兼容可选第 3 参数融合 steering 时间线；新增 app/harness/[id]/steering-panel.tsx（按 MIN_STEERING_AGENT_FEATURE_VERSION=11 精准门控 UI 签发按钮）并接入 page.tsx 与 views.tsx；client-messages.ts 与 messages/{en,zh-CN}.json 100% 对称；新增 tests/shared/harness-steering-ui.test.ts；全量 lint/verify/vitest/next build 四项 L1 全绿，提交并移交 verifying。"
     },
     {

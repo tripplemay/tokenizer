@@ -1,12 +1,12 @@
 {
-  "status": "building",
+  "status": "verifying",
   "user_goal": "Batch 11 签名任务指令通道（pause/cancel/note）（BL-STEERING-V1，跨仓：harness-template v1.11.0 + tokenizer fv 10->11 / Agent v1.9.0）。",
   "total_features": 5,
-  "completed_features": 0,
+  "completed_features": 4,
   "fix_rounds": 0,
   "current_sprint": "BL-STEERING-V1",
   "dashboard_url": null,
-  "last_updated": "2026-12-10T01:15:00Z",
+  "last_updated": "2026-12-10T01:30:00Z",
   "reference_docs": [
     "docs/specs/BL-STEERING-V1-spec.md"
   ],
@@ -22,10 +22,28 @@
     "batch": "BL-STEERING-V1",
     "base_sha": "8a821a0a",
     "harness_template_base_sha": "4e8bfd7",
-    "harness_template_release": "v1.10.2 (4e8bfd7)"
+    "harness_template_release": "v1.11.0 (bd2c889)",
+    "harness_template_commits": [
+      "bd2c889 (F001: signed steering directive contract, validate-steering.sh, gate-arbiter governor halt/note, golden fixtures & local tag v1.11.0)"
+    ],
+    "commits": [
+      "f05a00fb (spec lock, backlog cleanup & 5-feature ledger)",
+      "258c65fa (F002: harness.sh sync v1.11.0, HarnessSteeringDirective migration, steering/relay APIs & fixture-ingest/API tests)",
+      "19eadff4 (F003: CLI Step 5 harness-steering.ts, fv 10->11 with MIN=9, Agent v1.9.0 & CLI tests)",
+      "ad329b93 (F004: SteeringPanel UI, Activity/Live timeline merge, symmetric i18n & UI tests)"
+    ],
+    "l1_verification": {
+      "harness_template": "PASS (test-steering 7 OK, test-pending-gate 3 OK, test-mode-intent 71 OK, test-gate-arbiter 13 OK, release-contract 12 OK, contract-fixtures + test-contract-fixtures OK, test-consume-mode-intent-ledger OK, test-vm-kimi-l2-probe OK, all 13 dispatch test-*.py OK, test-local-state OK)",
+      "lint": "PASS (eslint app src --ext .ts,.tsx --max-warnings=0: 0 warnings, 0 errors)",
+      "verify": "PASS (prisma generate && tsc --noEmit: 0 errors)",
+      "test": "PASS (vitest run with BACKEND_REVIEW_DB_URL & EVAL_PERF_INDEX_DB_URL unset & CONTRACT_FIXTURES_DIR set: 182 passed | 72 skipped (254) files, 2085 passed | 215 skipped (2300) tests)",
+      "build": "PASS (prisma generate && next build with AUTH_SECRET unset, 7/7 static pages)"
+    },
+    "remaining_evaluator_feature": "F005 (independent Evaluator audit across both repos, ephemeral postgres:16-alpine migration + diff + cascade, Node x OpenSSL verify, gate-arbiter probe, bl-steering-v1.test.ts, full re-verify & local closeout)"
   },
   "session_notes": {
-    "planning": "【BL-STEERING-V1 planning->building，2026-12-10，0/5】完成跨仓基线核查（harness-template v1.10.2 / 4e8bfd7；tokenizer 8a821a0a / fv=10 / Agent v1.8.0）：确定遵循 pending_gate/mode_intent 统一的 Ed25519 canonical JSON 签名体系与 advisory-only steering.json 契约；保持 MIN_AGENT_FEATURE_VERSION=9 并设独立 MIN_STEERING_AGENT_FEATURE_VERSION=11；先在 harness-template 落契约/校验/gate-arbiter 消费并本地发版 v1.11.0，再在 tokenizer 落库表/API/CLI Step 5/UI 与 Evaluator 全栈实证。用户确认后锁盘进 building。"
+    "planning": "【BL-STEERING-V1 planning->building，2026-12-10，0/5】完成跨仓基线核查（harness-template v1.10.2 / 4e8bfd7；tokenizer 8a821a0a / fv=10 / Agent v1.8.0）：确定遵循 pending_gate/mode_intent 统一的 Ed25519 canonical JSON 签名体系与 advisory-only steering.json 契约；保持 MIN_AGENT_FEATURE_VERSION=9 并设独立 MIN_STEERING_AGENT_FEATURE_VERSION=11；先在 harness-template 落契约/校验/gate-arbiter 消费并本地发版 v1.11.0，再在 tokenizer 落库表/API/CLI Step 5/UI 与 Evaluator 全栈实证。用户确认后锁盘进 building。",
+    "building": "【BL-STEERING-V1 building->verifying，2026-12-10，4/5】完成 F001（harness-template bd2c889 / tag v1.11.0）、F002 (258c65fa)、F003 (19eadff4) 与 F004 (ad329b93)：落地 steering.schema.json、validate-steering.sh (hook/schema/guard fail-closed)、gate-arbiter governor 硬停/附注透传与 golden fixtures；tokenizer 完成 sync v1.11.0、HarnessSteeringDirective 增量迁移与签发/撤销/relay API；CLI 新增第 5 步 harness-steering.ts (0600 原子写入+撤销清理+advisory-only 隔离)、fv 10→11（MIN=9 不变，MIN_STEERING_AGENT_FEATURE_VERSION=11）与 Agent v1.9.0；Web UI 落地 SteeringPanel、Activity/Live 时间线融合与对称双语 i18n；两仓全量套件及 L1 四门禁全绿（vitest 182 passed files / 2085 passed tests），纯本地未推送，移交独立 Evaluator 验收 F005。"
   },
   "features": [],
   "pending_gate": null,
