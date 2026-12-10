@@ -176,7 +176,8 @@
           "Enforces strict advisory-only isolation: Agent never mutates progress.json.status, features.json, autonomy-policy.json, or git commit history.",
           "Preserves MIN_AGENT_FEATURE_VERSION=9 backward compatibility for existing devices while adding tokenizer harness --steering local inspection."
         ]
-      }
+      },
+      "commit": "049384dfbaea0c047dd66935f1add5aa893a8724"
     }
   ]
 }
