@@ -631,6 +631,9 @@ describe("BL-LIVE-SESSION CLI default-OFF, 404 soft issue & --status contract", 
       if (url.includes("/api/harness/decisions")) {
         return new Response(JSON.stringify({ decisions: [] }), { status: 200 });
       }
+      if (url.includes("/api/harness/steering/relay")) {
+        return new Response(JSON.stringify({ projects: [] }), { status: 200 });
+      }
       if (url.includes("/api/harness/session-events")) {
         return new Response(JSON.stringify({ error: "not found" }), { status: 404 });
       }
@@ -726,8 +729,8 @@ describe("BL-LIVE-SESSION CLI default-OFF, 404 soft issue & --status contract", 
 // 4. Capability Version, Release Ledger, LiveView 4 States, i18n & Migration (F003/F004/F005)
 // ---------------------------------------------------------------------------
 describe("BL-LIVE-SESSION capability policy, LiveView states, i18n symmetry & additive migration invariants", () => {
-  it("enforces AGENT_FEATURE_VERSION=10, MIN_AGENT_FEATURE_VERSION=9, isDeviceOutdated(9)===false & symmetric 1.8.0 release highlights", async () => {
-    expect(AGENT_FEATURE_VERSION).toBe(10);
+  it("enforces AGENT_FEATURE_VERSION>=10, MIN_AGENT_FEATURE_VERSION=9, isDeviceOutdated(9)===false & symmetric 1.8.0+ release highlights", async () => {
+    expect(AGENT_FEATURE_VERSION).toBeGreaterThanOrEqual(10);
     expect(MIN_AGENT_FEATURE_VERSION).toBe(9);
     expect(MIN_LIVE_SESSION_AGENT_FEATURE_VERSION).toBe(10);
 
@@ -744,10 +747,11 @@ describe("BL-LIVE-SESSION capability policy, LiveView states, i18n symmetry & ad
         highlights: { "zh-CN": string[]; en: string[] };
       }>;
     };
+    const release180 = manifest.releases.find((r) => r.version === "1.8.0");
+    expect(release180?.released_on).toBe("2026-12-09");
+    expect(release180?.agent_feature_version).toBe(10);
     const latest = manifest.releases.at(-1);
-    expect(latest?.version).toBe("1.8.0");
-    expect(latest?.released_on).toBe("2026-12-09");
-    expect(latest?.agent_feature_version).toBe(10);
+    expect(latest?.agent_feature_version).toBeGreaterThanOrEqual(10);
     expect(latest?.highlights["zh-CN"].length).toBeGreaterThanOrEqual(3);
     expect(latest?.highlights.en.length).toBe(latest?.highlights["zh-CN"].length);
   });

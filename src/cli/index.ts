@@ -62,6 +62,7 @@ program.command("harness")
   .option("--status", "Read the latest local harness health snapshot without syncing")
   .option("--intents", "Show local rejected or retrying mode intent history without syncing")
   .option("--live", "Show local opt-in live session status and cursors without syncing")
+  .option("--steering", "Show local signed steering directive status without syncing")
   .option("--json", "Run one sync and print only its health snapshot as JSON")
   .action((options) => runHarnessCommand(options));
 

@@ -137,6 +137,9 @@ function mockRoutes(options: { reportOk?: boolean; decisions?: unknown[] }) {
         ? { ok: true, status: 200 }
         : { ok: true, text: async () => JSON.stringify({ intents: [] }) };
     }
+    if (String(url).includes("/api/harness/steering/relay")) {
+      return { ok: true, status: 200, text: async () => JSON.stringify({ projects: [] }) };
+    }
     return { ok: true, json: async () => ({ decisions: options.decisions ?? [] }) };
   });
 }
@@ -250,6 +253,9 @@ describe("mode intent report ACK", () => {
           ? { ok: true, status: 200 }
           : { ok: true, text: async () => JSON.stringify({ intents: [mode] }) };
       }
+      if (path.includes("/api/harness/steering/relay")) {
+        return { ok: true, status: 200, text: async () => JSON.stringify({ projects: [] }) };
+      }
       return { ok: true, json: async () => ({ decisions: [] }) };
     });
 
@@ -257,7 +263,7 @@ describe("mode intent report ACK", () => {
 
     expect(result.reported).toBe(1);
     expect(result.stagedIntents).toBe(1);
-    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(fetchMock).toHaveBeenCalledTimes(5);
     for (const [, init] of fetchMock.mock.calls) {
       expect((init as { headers?: Record<string, string> }).headers).toMatchObject({
         [HARNESS_RELAY_AGENT_RELEASE_VERSION_HEADER]: CURRENT_AGENT_RELEASE_VERSION,
@@ -433,6 +439,10 @@ describe("applyHarnessDecisions", () => {
         calls.push("mode-get");
         return { ok: true, text: async () => JSON.stringify({ intents: [mode] }) };
       }
+      if (path.includes("/api/harness/steering/relay")) {
+        calls.push("steering-get");
+        return { ok: true, status: 200, text: async () => JSON.stringify({ projects: [] }) };
+      }
       calls.push("gate-get");
       return {
         ok: true,
@@ -450,7 +460,7 @@ describe("applyHarnessDecisions", () => {
     expect(result.reported).toBe(0);
     expect(result.stagedIntents).toBe(1);
     expect(result.applied).toBe(1);
-    expect(calls).toEqual(["report", "mode-get", "mode-ack:staged", "gate-get"]);
+    expect(calls).toEqual(["report", "mode-get", "mode-ack:staged", "gate-get", "steering-get"]);
     expect(JSON.parse(readFileSync(join(repo, "harness.json"), "utf8")).project.mode_defaults.intent.intent_id)
       .toBe("intent-mode-1");
     expect(JSON.parse(readFileSync(join(repo, "progress.json"), "utf8")).pending_gate.decision.action)
@@ -529,6 +539,9 @@ describe("structured Harness sync health", () => {
       if (path.includes("/api/harness/mode-intents/relay")) {
         return { ok: true, text: async () => JSON.stringify({ intents: [] }) };
       }
+      if (path.includes("/api/harness/steering/relay")) {
+        return { ok: true, status: 200, text: async () => JSON.stringify({ projects: [] }) };
+      }
       return { ok: true, json: async () => ({ decisions: [] }) };
     });
 
@@ -569,9 +582,9 @@ describe("structured Harness sync health", () => {
     fetchMock.mockRejectedValue(timeout);
 
     const result = await runHarnessSync(config());
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock).toHaveBeenCalledTimes(4);
     expect(result.snapshot.status).toBe("failed");
-    expect(result.issues.map((issue) => issue.operation)).toEqual(["report", "mode_intent", "relay"]);
+    expect(result.issues.map((issue) => issue.operation)).toEqual(["report", "mode_intent", "relay", "steering"]);
     expect(result.issues.every((issue) => issue.code === "timeout" && issue.retryable)).toBe(true);
     expect(JSON.stringify(result.snapshot)).not.toContain("raw-secret");
     expect(JSON.stringify(result.snapshot)).not.toContain("/absolute/path");
@@ -631,6 +644,9 @@ describe("structured Harness sync health", () => {
       if (path.includes("/api/harness/report")) return { ok: false, status: 400 };
       if (path.includes("/api/harness/mode-intents/relay")) {
         return { ok: true, text: async () => JSON.stringify({ intents: [] }) };
+      }
+      if (path.includes("/api/harness/steering/relay")) {
+        return { ok: true, status: 200, text: async () => JSON.stringify({ projects: [] }) };
       }
       return { ok: true, json: async () => ({ decisions: [] }) };
     });
@@ -726,6 +742,9 @@ describe("mode intent delivery retry grace and durable local trace", () => {
           return { ok: true, status: 200 };
         }
         return { ok: true, text: async () => JSON.stringify({ intents: serveEmpty ? [] : [mode] }) };
+      }
+      if (path.includes("/api/harness/steering/relay")) {
+        return { ok: true, status: 200, text: async () => JSON.stringify({ projects: [] }) };
       }
       return { ok: true, json: async () => ({ decisions: [] }) };
     });

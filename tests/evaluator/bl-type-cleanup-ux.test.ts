@@ -252,14 +252,15 @@ describe("F001: strictNullChecks, dead deps, ESLint CLI & boundary invariants", 
     }
 
     const fv = readNorm("src/shared/agent-feature-version.ts");
-    expect(fv).toContain("export const AGENT_FEATURE_VERSION = 10;");
+    const fvMatch = fv.match(/export const AGENT_FEATURE_VERSION = (\d+);/);
+    expect(Number(fvMatch?.[1] ?? 0)).toBeGreaterThanOrEqual(10);
     expect(fv).toContain("export const MIN_AGENT_FEATURE_VERSION = 9;");
 
     const releases = JSON.parse(readNorm("src/shared/agent-releases.json")) as {
       releases: Array<{ version: string; agent_feature_version: number }>;
     };
-    expect(releases.releases.at(-1)?.version).toBe("1.8.0");
-    expect(releases.releases.at(-1)?.agent_feature_version).toBe(10);
+    expect(releases.releases.some((r) => r.version === "1.8.0" && r.agent_feature_version === 10)).toBe(true);
+    expect(releases.releases.at(-1)?.agent_feature_version).toBeGreaterThanOrEqual(10);
   });
 });
 

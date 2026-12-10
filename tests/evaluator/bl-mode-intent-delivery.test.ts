@@ -144,7 +144,7 @@ function makeSignedIntent(
     },
     issued_by: "owner@example.test",
     issued_at: "2026-12-08T09:00:00.000Z",
-    intent_expires_at: "2026-12-09T10:00:00.000Z",
+    intent_expires_at: "2099-12-09T10:00:00.000Z",
     ...overrides
   };
   return {
@@ -391,6 +391,9 @@ describe("F002: bounded retry grace, durable cross-round trace, and state invari
           return { ok: true, status: 200 };
         }
         return { ok: true, text: async () => JSON.stringify({ intents: serveEmpty ? [] : [mode] }) };
+      }
+      if (u.includes("/api/harness/steering/relay")) {
+        return { ok: true, status: 200, text: async () => JSON.stringify({ projects: [] }) };
       }
       return { ok: true, json: async () => ({ decisions: [] }) };
     });

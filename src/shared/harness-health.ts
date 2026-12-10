@@ -3,7 +3,7 @@ export const HARNESS_PROJECT_LIMIT = 200;
 export const HARNESS_CODE_LIMIT = 64;
 export const HARNESS_SYNC_STALE_MS = 3 * 60 * 1000;
 
-export const HARNESS_SYNC_OPERATIONS = ["report", "applied_ack", "mode_intent", "relay", "live_session"] as const;
+export const HARNESS_SYNC_OPERATIONS = ["report", "applied_ack", "mode_intent", "relay", "live_session", "steering"] as const;
 export const HARNESS_SYNC_STATUSES = ["idle", "success", "degraded", "failed"] as const;
 
 export type HarnessSyncOperation = (typeof HARNESS_SYNC_OPERATIONS)[number];

@@ -13,6 +13,7 @@ import {
 } from "./harness-mode-intent-trace";
 import { formatHarnessModeLine } from "./harness-modes-print";
 import { readLiveSessionCursors } from "./harness-live";
+import { readLocalSteeringStatus } from "./harness-steering";
 import type { HarnessSyncSnapshot } from "@/shared/harness-health";
 
 export type HarnessCommandOptions = {
@@ -21,6 +22,7 @@ export type HarnessCommandOptions = {
   status?: boolean;
   intents?: boolean;
   live?: boolean;
+  steering?: boolean;
   json?: boolean;
 };
 
@@ -68,6 +70,31 @@ export async function runHarnessCommand(
       deps.write(`  projects=${summary.projects.join(",")}`);
     }
     deps.write(`  trackedCursors=${summary.trackedRepos.length}`);
+    return;
+  }
+  if (options.steering) {
+    const config = deps.readConfig();
+    const repos = deps.discoverHarnessRepos(config);
+    const items = readLocalSteeringStatus(repos);
+    if (options.json) {
+      deps.write(JSON.stringify(items));
+      return;
+    }
+    if (items.length === 0) {
+      deps.write("No harness projects found under projectRoots (need both progress.json and harness-rules.md).");
+      return;
+    }
+    for (const item of items) {
+      if (item.error) {
+        deps.write(`${item.name}  error=${item.error}`);
+      } else if (!item.active || !item.directive) {
+        deps.write(`${item.name}  steering=none`);
+      } else {
+        deps.write(
+          `${item.name}  steering=${item.directive.kind}  id=${item.directive.directiveId}  expires=${item.directive.expiresAt}`
+        );
+      }
+    }
     return;
   }
   if (options.intents) {
@@ -122,12 +149,13 @@ export async function runHarnessCommand(
   }
 
   deps.write(
-    `Reported: ${result.reported}  Failed: ${result.failed}  Relayed: ${result.applied}  Mode intents: ${result.stagedIntents}`
+    `Reported: ${result.reported}  Failed: ${result.failed}  Relayed: ${result.applied}  Mode intents: ${result.stagedIntents}  Steering: +${result.deliveredSteering ?? 0}/-${result.revokedSteering ?? 0}`
   );
   for (const reason of result.skippedReports) deps.write(`  report skip ${reason}`);
   for (const reason of result.skippedAppliedAcks) deps.write(`  applied ACK skip ${reason}`);
   for (const reason of result.skipped) deps.write(`  relay skip  ${reason}`);
   for (const reason of result.skippedModeIntents) deps.write(`  mode skip   ${reason}`);
+  for (const reason of result.skippedSteering ?? []) deps.write(`  steering skip ${reason}`);
   for (const issue of result.issues) {
     deps.write(
       `  issue ${issue.operation} project=${issue.project ?? "-"} code=${issue.code} retryable=${issue.retryable}`

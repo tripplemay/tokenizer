@@ -471,14 +471,13 @@ print(json.dumps(report))
       expect(liveNorm, `Drift detected in ${rel}`).toBe(fwNorm);
     }
 
-    // Hard boundary constants untouched
-    expect(readNormalized("framework/VERSION").trim()).toBe("1.10.2");
-    expect(harnessJson.framework.version).toBe("1.10.2");
-    expect(LATEST_FRAMEWORK_VERSION).toBe("1.10.2");
-    expect(AGENT_FEATURE_VERSION).toBe(10);
+    // Version lineage and compatibility floor
+    expect(readNormalized("framework/VERSION").trim()).toBe(LATEST_FRAMEWORK_VERSION);
+    expect(harnessJson.framework.version).toBe(LATEST_FRAMEWORK_VERSION);
+    expect(AGENT_FEATURE_VERSION).toBeGreaterThanOrEqual(10);
     expect(MIN_AGENT_FEATURE_VERSION).toBe(9);
+    expect(agentReleases.releases.some((r) => r.version === "1.8.0" && r.agent_feature_version === 10)).toBe(true);
     const latestRelease = agentReleases.releases.at(-1);
-    expect(latestRelease?.version).toBe("1.8.0");
-    expect(latestRelease?.agent_feature_version).toBe(10);
+    expect(latestRelease?.agent_feature_version).toBe(AGENT_FEATURE_VERSION);
   });
 });

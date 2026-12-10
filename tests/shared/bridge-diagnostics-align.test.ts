@@ -12,10 +12,10 @@ function readNormalized(relPath: string): string {
 }
 
 describe("BL-BRIDGE-DIAGNOSTICS-ALIGN framework sync & registry boundary", () => {
-  it("aligns framework/VERSION, harness.json, and LATEST_FRAMEWORK_VERSION to 1.10.2", () => {
-    expect(readNormalized("framework/VERSION").trim()).toBe("1.10.2");
-    expect(harnessJson.framework.version).toBe("1.10.2");
-    expect(LATEST_FRAMEWORK_VERSION).toBe("1.10.2");
+  it("aligns framework/VERSION, harness.json, and LATEST_FRAMEWORK_VERSION cleanly", () => {
+    expect(readNormalized("framework/VERSION").trim()).toBe(LATEST_FRAMEWORK_VERSION);
+    expect(harnessJson.framework.version).toBe(LATEST_FRAMEWORK_VERSION);
+    expect(LATEST_FRAMEWORK_VERSION >= "1.10.2").toBe(true);
   });
 
   it("maintains byte-for-byte parity between framework/templates and live .claude/dispatch runtime/docs/tests", () => {

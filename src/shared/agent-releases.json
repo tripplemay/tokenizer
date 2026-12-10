@@ -160,6 +160,23 @@
         ]
       },
       "commit": "666b75fe0d50fa3e5e7109328ead0e3b307d5db7"
+    },
+    {
+      "version": "1.9.0",
+      "released_on": "2026-12-10",
+      "agent_feature_version": 11,
+      "highlights": {
+        "zh-CN": [
+          "新增签名任务指令通道第 5 步同步（pause/cancel/note）：出站验签 console.pub 后以 0600 原子写入 .claude/console/steering.json，并在撤销或过期时自动清理。",
+          "严格保持只读建议隔离（advisory-only）：Agent 绝不改写 progress.json.status、features.json、autonomy-policy.json 或代创建 git commit。",
+          "保持兼容基线 MIN_AGENT_FEATURE_VERSION=9（无需强制升级存量节点），同时新增 tokenizer harness --steering 本机检验查看能力。"
+        ],
+        "en": [
+          "Adds Step 5 signed task steering sync (pause/cancel/note): verifies console.pub Ed25519 envelopes fail-closed before 0600 atomic write to .claude/console/steering.json and cleans up on revoke or expiry.",
+          "Enforces strict advisory-only isolation: Agent never mutates progress.json.status, features.json, autonomy-policy.json, or git commit history.",
+          "Preserves MIN_AGENT_FEATURE_VERSION=9 backward compatibility for existing devices while adding tokenizer harness --steering local inspection."
+        ]
+      }
     }
   ]
 }

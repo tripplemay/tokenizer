@@ -116,6 +116,14 @@ export function issueFromError(
   error: unknown
 ): HarnessSyncIssue {
   if (error instanceof HarnessRequestError) return makeIssue(operation, project, error.code, error.retryable);
+  if (
+    error instanceof Error &&
+    typeof (error as { code?: unknown }).code === "string" &&
+    typeof (error as { retryable?: unknown }).retryable === "boolean"
+  ) {
+    const typed = error as Error & { code: string; retryable: boolean };
+    return makeIssue(operation, project, typed.code, typed.retryable);
+  }
   const name = error instanceof Error ? error.name : "";
   if (name === "TimeoutError" || name === "AbortError") return makeIssue(operation, project, "timeout", true);
   const code = (error as { code?: unknown; cause?: { code?: unknown } })?.code ??
@@ -762,6 +770,9 @@ export type HarnessSyncResult = {
   liveProjects?: number;
   liveEvents?: number;
   skippedLive?: string[];
+  deliveredSteering?: number;
+  revokedSteering?: number;
+  skippedSteering?: string[];
   issues: HarnessSyncIssue[];
   snapshot: HarnessSyncSnapshot;
   issueDetailsChanged: boolean;
@@ -819,8 +830,16 @@ async function runHarnessSyncImpl(config: TokenizerConfig): Promise<HarnessSyncR
     skippedLive: [`live_session: ${fail(error)}`],
     issues: [issueFromError("live_session", null, error)]
   }));
-  const issues = [...report.issues, ...modeIntents.issues, ...relay.issues, ...live.issues].slice(0, HARNESS_SYNC_ISSUE_LIMIT);
-  const successfulOperations = report.reported + modeIntents.stagedIntents + relay.applied + live.sentEvents;
+  const { applyHarnessSteeringDirectives } = await import("./harness-steering");
+  const steering = await applyHarnessSteeringDirectives(config).catch((error) => ({
+    deliveredSteering: 0,
+    revokedSteering: 0,
+    skippedSteering: [`steering: ${fail(error)}`],
+    issues: [issueFromError("steering", null, error)]
+  }));
+  const issues = [...report.issues, ...modeIntents.issues, ...relay.issues, ...live.issues, ...steering.issues].slice(0, HARNESS_SYNC_ISSUE_LIMIT);
+  const successfulOperations =
+    report.reported + modeIntents.stagedIntents + relay.applied + live.sentEvents + steering.deliveredSteering + steering.revokedSteering;
   const status = issues.length > 0
     ? successfulOperations > 0 ? "degraded" : "failed"
     : successfulOperations > 0 ? "success" : "idle";
@@ -848,6 +867,9 @@ async function runHarnessSyncImpl(config: TokenizerConfig): Promise<HarnessSyncR
     liveProjects: live.sentProjects,
     liveEvents: live.sentEvents,
     skippedLive: live.skippedLive,
+    deliveredSteering: steering.deliveredSteering,
+    revokedSteering: steering.revokedSteering,
+    skippedSteering: steering.skippedSteering,
     issues,
     snapshot,
     issueDetailsChanged,

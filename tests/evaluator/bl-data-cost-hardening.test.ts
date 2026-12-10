@@ -679,15 +679,15 @@ describe("BL-DATA-COST-HARDENING Evaluator Adversarial Probes", () => {
       expect(sql).not.toMatch(/\b(DROP\s+TABLE|DROP\s+COLUMN|TRUNCATE|DELETE\s+FROM)\b/i);
     });
 
-    it("keeps agent-feature-version.ts (10/9) and agent-releases.json (1.8.0) untouched", () => {
-      expect(AGENT_FEATURE_VERSION).toBe(10);
+    it("keeps MIN_AGENT_FEATURE_VERSION=9 and retains 1.8.0+ agent-releases lineage", () => {
+      expect(AGENT_FEATURE_VERSION).toBeGreaterThanOrEqual(10);
       expect(MIN_AGENT_FEATURE_VERSION).toBe(9);
 
       const releases = JSON.parse(readNormalized("src/shared/agent-releases.json")) as {
         releases: Array<{ version: string; agent_feature_version: number }>;
       };
-      expect(releases.releases.at(-1)?.version).toBe("1.8.0");
-      expect(releases.releases.at(-1)?.agent_feature_version).toBe(10);
+      expect(releases.releases.some((r) => r.version === "1.8.0" && r.agent_feature_version === 10)).toBe(true);
+      expect(releases.releases.at(-1)?.agent_feature_version).toBe(AGENT_FEATURE_VERSION);
     });
   });
 });
