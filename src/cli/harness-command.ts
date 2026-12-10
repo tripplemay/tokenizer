@@ -149,8 +149,11 @@ export async function runHarnessCommand(
   }
 
   deps.write(
-    `Reported: ${result.reported}  Failed: ${result.failed}  Relayed: ${result.applied}  Mode intents: ${result.stagedIntents}  Steering: +${result.deliveredSteering ?? 0}/-${result.revokedSteering ?? 0}`
+    `Reported: ${result.reported}  Failed: ${result.failed}  Relayed: ${result.applied}  Mode intents: ${result.stagedIntents}`
   );
+  if ((result.deliveredSteering ?? 0) > 0 || (result.revokedSteering ?? 0) > 0) {
+    deps.write(`Steering: +${result.deliveredSteering ?? 0}/-${result.revokedSteering ?? 0}`);
+  }
   for (const reason of result.skippedReports) deps.write(`  report skip ${reason}`);
   for (const reason of result.skippedAppliedAcks) deps.write(`  applied ACK skip ${reason}`);
   for (const reason of result.skipped) deps.write(`  relay skip  ${reason}`);

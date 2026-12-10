@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import { MdCheckCircle, MdComputer, MdDeviceHub, MdErrorOutline, MdFactCheck, MdInsights, MdLock, MdMemory, MdOpenInNew, MdOutlineShield, MdPaid, MdPendingActions, MdSensors, MdSmartToy } from "react-icons/md";
 import Card from "@/components/card";
+import { SteeringPanel } from "./steering-panel";
 import type { OwnedHarnessProjectDetail } from "@/server/harness-detail";
 import { buildHarnessAnalyticsReport } from "@/shared/harness-analytics";
 import {
@@ -564,14 +565,65 @@ function frameworkHealth(modes: HarnessDetailModes | null, t: Translator): strin
   });
 }
 
-export async function ActivityView({ project, timezone }: { project: OwnedHarnessProjectDetail; timezone: string }) {
+export async function ActivityView({
+  project,
+  canSign = false,
+  timezone
+}: {
+  project: OwnedHarnessProjectDetail;
+  canSign?: boolean;
+  timezone: string;
+}) {
   const evidenceLabels = await evidenceLabelsFor();
-  const [t, statusT] = await Promise.all([
+  const [t, statusT, steeringT] = await Promise.all([
     getTranslations("harness.activity"),
-    getTranslations("harness.status")
+    getTranslations("harness.status"),
+    getTranslations("harness.steering")
   ]);
+  const steeringDirectives = project.steeringDirectives ?? [];
   return (
     <div className="min-w-0 space-y-8">
+      <SteeringPanel
+        projectId={project.id}
+        currentBatch={project.batch}
+        deviceFeatureVersion={project.device.agentFeatureVersion}
+        signingKeyReady={canSign}
+        directives={steeringDirectives}
+      />
+
+      <section className="space-y-3">
+        <SectionTitle icon={MdPendingActions}>{t("steering")}</SectionTitle>
+        {steeringDirectives.length === 0 ? <Empty text={t("noSteering")} /> : (
+          <ol className="space-y-0 border-l border-gray-200 pl-4 dark:border-white/10">
+            {steeringDirectives.map((directive) => (
+              <li key={directive.id} className="relative border-b border-gray-200 py-4 last:border-b-0 dark:border-white/10">
+                <span className="absolute -left-[1.28rem] top-5 h-2.5 w-2.5 rounded-full border-2 border-white bg-amber-500 dark:border-navy-900" />
+                <div className="flex min-w-0 flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="break-all font-mono text-sm font-bold text-navy-700 dark:text-white">
+                      {directive.kind} · {directive.directiveId}
+                    </p>
+                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                      {(steeringT.has(`statuses.${directive.status}`)
+                        ? steeringT(`statuses.${directive.status}`)
+                        : directive.status)} · {directive.issuedBy}
+                      {directive.targetBatch ? ` · ${directive.targetBatch}` : ""}
+                    </p>
+                  </div>
+                  <time className="font-mono text-xs text-gray-400">{formatDateTimeSeconds(directive.issuedAt, timezone)}</time>
+                </div>
+                <p className="mt-2 break-words text-xs text-gray-700 dark:text-gray-200">{directive.reason}</p>
+                <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-500 dark:text-gray-400">
+                  <span>{t("expires")}: {formatDateTimeSeconds(directive.expiresAt, timezone)}</span>
+                  {directive.deliveredAt ? <span>{t("delivered")}: {formatDateTimeSeconds(directive.deliveredAt, timezone)}</span> : null}
+                  {directive.revokedAt ? <span>{t("revoked")}: {formatDateTimeSeconds(directive.revokedAt, timezone)}</span> : null}
+                </div>
+              </li>
+            ))}
+          </ol>
+        )}
+      </section>
+
       <section className="space-y-3">
         <SectionTitle icon={MdPendingActions}>{t("modeIntents")}</SectionTitle>
         {project.modeIntents.length === 0 ? <Empty text={t("noModeIntents")} /> : (
@@ -1104,7 +1156,7 @@ export async function LiveView({
           ? t("badgeNotEnabled")
           : t("badgeUpgradeRequired");
 
-  const entries = mergeLiveTimeline(project.sessionEvents, project.transitions);
+  const entries = mergeLiveTimeline(project.sessionEvents, project.transitions, 100, project.steeringDirectives ?? []);
   const kindLabel = (kind: string) => (t.has(`kinds.${kind}`) ? t(`kinds.${kind}`) : kind);
 
   return (
@@ -1173,7 +1225,11 @@ export async function LiveView({
                       {kindLabel(entry.kind)}
                     </span>
                     <span className="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-medium text-gray-500 dark:bg-white/10 dark:text-gray-400">
-                      {entry.source === "session" ? t("sourceSession") : t("sourceTransition")}
+                      {entry.source === "session"
+                        ? t("sourceSession")
+                        : entry.source === "steering"
+                          ? t("sourceSteering")
+                          : t("sourceTransition")}
                     </span>
                     {entry.feature ? (
                       <span className="font-mono text-xs font-semibold text-navy-700 dark:text-white">{entry.feature}</span>

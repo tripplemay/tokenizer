@@ -48,7 +48,7 @@ export function pickClientMessages(messages: AbstractIntlMessages | MessageDict)
 
   if (isPlainObject(source.harness)) {
     const harnessClient: MessageDict = {};
-    for (const key of ["confirm", "approve", "reject", "notePlaceholder", "editor"] as const) {
+    for (const key of ["confirm", "approve", "reject", "notePlaceholder", "editor", "steering"] as const) {
       if (source.harness[key] !== undefined) {
         harnessClient[key] = source.harness[key];
       }

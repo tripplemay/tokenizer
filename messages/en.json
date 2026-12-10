@@ -945,10 +945,12 @@
           "gate_cleared": "Gate cleared",
           "head_advance": "Commit advanced",
           "autonomy_halt": "Autonomy halted",
-          "batch_change": "Batch switched"
+          "batch_change": "Batch switched",
+          "steering_directive": "Steering directive"
         },
         "sourceTransition": "Phase mirror",
         "sourceSession": "Live event",
+        "sourceSteering": "Steering",
         "privacyNote": "Only whitelisted metadata (status, features, gates, commit SHA/subject, halts) is persisted; prompts, stdout, stderr, paths, and credentials are scrubbed or rejected."
       },
       "history": {
@@ -1074,9 +1076,57 @@
         "requestFailed": "The request could not be completed."
       }
     },
+    "steering": {
+      "title": "Signed task steering",
+      "advisoryNotice": "Writes only to .claude/console/steering.json after Ed25519 verification. Never flips progress status, features, or git commits automatically.",
+      "activeLabel": "Active directive",
+      "noActive": "No active steering directive.",
+      "kindLabel": "Directive",
+      "kinds": {
+        "pause": "Pause (halt autodrive)",
+        "cancel": "Cancel (stop batch)",
+        "note": "Note (advisory)"
+      },
+      "statuses": {
+        "pending": "Pending relay",
+        "delivered": "Delivered to device",
+        "revoked": "Revoked",
+        "expired": "Expired"
+      },
+      "targetBatchLabel": "Target batch (optional)",
+      "targetBatchPlaceholder": "Leave blank to apply to any active batch",
+      "reasonLabel": "Reason / instruction",
+      "reasonPlaceholder": "Explain why to pause, cancel, or what the operator should note (max 500 chars)",
+      "ttlLabel": "Expiry window",
+      "ttlOptions": {
+        "15": "15 minutes",
+        "60": "1 hour",
+        "240": "4 hours",
+        "1440": "24 hours"
+      },
+      "submit": "Sign and send directive",
+      "submitting": "Signing & sending...",
+      "revoke": "Revoke directive",
+      "revoking": "Revoking...",
+      "confirmRevoke": "Revoke this active steering directive? The agent will remove .claude/console/steering.json on the next sync.",
+      "issuedFeedback": "Signed steering directive queued for the device agent.",
+      "revokedFeedback": "Steering directive revoked.",
+      "allBatches": "Any batch",
+      "expiresAt": "Expires {value}",
+      "blockedSigningKey": "Signing key missing on server — steering issuance is disabled.",
+      "blockedAgentUpgrade": "Steering requires device agent feature version {required} or newer (v1.9.0; reported: {actual}).",
+      "errors": {
+        "reasonRequired": "Enter a non-empty reason (up to 500 characters).",
+        "requestFailed": "Could not complete the steering request."
+      }
+    },
     "activity": {
       "modeIntents": "Mode-intent timeline",
       "noModeIntents": "No mode intents have been issued.",
+      "steering": "Steering timeline",
+      "noSteering": "No steering directives have been issued.",
+      "delivered": "Delivered",
+      "revoked": "Revoked",
       "expires": "Expires",
       "relayed": "Relayed",
       "staged": "Staged",

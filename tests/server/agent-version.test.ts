@@ -6,6 +6,7 @@ import {
   MIN_AGENT_FEATURE_VERSION,
   MIN_LIVE_SESSION_AGENT_FEATURE_VERSION,
   MIN_MODE_INTENT_AGENT_FEATURE_VERSION,
+  MIN_STEERING_AGENT_FEATURE_VERSION,
   MIN_TOOL_BINDING_MODE_INTENT_AGENT_FEATURE_VERSION,
   requiredModeIntentAgentFeatureVersion
 } from "@/shared/agent-feature-version";
@@ -20,10 +21,11 @@ import agentReleasesManifest from "../../src/shared/agent-releases.json";
 import { deviceAgentUpdateStatus, getAgentUpdateSummary, isDeviceOutdated } from "@/server/agent-version";
 
 describe("isDeviceOutdated", () => {
-  it("advertises capability 10 while keeping MIN_AGENT_FEATURE_VERSION at 9 for opt-in live session", () => {
-    expect(AGENT_FEATURE_VERSION).toBe(10);
+  it("advertises capability 11 while keeping MIN_AGENT_FEATURE_VERSION at 9 and gating steering at 11", () => {
+    expect(AGENT_FEATURE_VERSION).toBe(11);
     expect(MIN_AGENT_FEATURE_VERSION).toBe(9);
     expect(MIN_LIVE_SESSION_AGENT_FEATURE_VERSION).toBe(10);
+    expect(MIN_STEERING_AGENT_FEATURE_VERSION).toBe(11);
     expect(isDeviceOutdated(9)).toBe(false);
     expect(isDeviceOutdated(8)).toBe(true);
   });

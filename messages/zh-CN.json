@@ -945,10 +945,12 @@
           "gate_cleared": "闸门已消费",
           "head_advance": "提交推进",
           "autonomy_halt": "自主暂停",
-          "batch_change": "批次切换"
+          "batch_change": "批次切换",
+          "steering_directive": "签名任务指令"
         },
         "sourceTransition": "阶段镜像",
         "sourceSession": "会话事件",
+        "sourceSteering": "任务指令",
         "privacyNote": "仅持久化白名单元数据（阶段、feature、闸门、commit SHA/标题、halt）；原始日志、stdout/stderr、绝对路径与凭据一律置空或拒收。"
       },
       "history": {
@@ -1074,9 +1076,57 @@
         "requestFailed": "请求未能完成。"
       }
     },
+    "steering": {
+      "title": "签名任务指令（Steering）",
+      "advisoryNotice": "本机验签后仅写入 .claude/console/steering.json；纯建议/硬停通道，绝不直接改写 progress 状态、features.json 或代提交。",
+      "activeLabel": "当前有效指令",
+      "noActive": "当前没有生效中的任务指令。",
+      "kindLabel": "指令类型",
+      "kinds": {
+        "pause": "暂停（pause — 自主硬停）",
+        "cancel": "取消（cancel — 停止推进）",
+        "note": "附注（note — 建议提示）"
+      },
+      "statuses": {
+        "pending": "等待设备拉取",
+        "delivered": "已送达本机",
+        "revoked": "已撤销",
+        "expired": "已过期"
+      },
+      "targetBatchLabel": "目标批次（可选）",
+      "targetBatchPlaceholder": "留空则对当前任意活动批次生效",
+      "reasonLabel": "原因 / 指令说明",
+      "reasonPlaceholder": "写明暂停、取消原因或需要呈现给人类的注意事项（最多 500 字）",
+      "ttlLabel": "有效时长",
+      "ttlOptions": {
+        "15": "15 分钟",
+        "60": "1 小时",
+        "240": "4 小时",
+        "1440": "24 小时"
+      },
+      "submit": "签名并下发指令",
+      "submitting": "签名下发中…",
+      "revoke": "撤销指令",
+      "revoking": "正在撤销…",
+      "confirmRevoke": "确认撤销当前有效指令？本机 agent 将在下次同步时清理 steering.json。",
+      "issuedFeedback": "签名指令已签发，等待设备代理轮询拉取。",
+      "revokedFeedback": "已撤销该任务指令。",
+      "allBatches": "任意批次",
+      "expiresAt": "到期于 {value}",
+      "blockedSigningKey": "服务端未配置签名私钥，无法签发任务指令。",
+      "blockedAgentUpgrade": "签发任务指令需要设备 Agent 能力级 >= {required}（v1.9.0；当前上报：{actual}）。",
+      "errors": {
+        "reasonRequired": "请填写非空原因（最多 500 字符）。",
+        "requestFailed": "任务指令请求未能完成。"
+      }
+    },
     "activity": {
       "modeIntents": "模式意图时间线",
       "noModeIntents": "还没有签发模式意图。",
+      "steering": "任务指令时间线",
+      "noSteering": "还没有签发任务指令。",
+      "delivered": "已送达",
+      "revoked": "已撤销",
       "expires": "到期",
       "relayed": "下发",
       "staged": "暂存",

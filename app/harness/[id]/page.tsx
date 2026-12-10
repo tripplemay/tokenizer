@@ -129,7 +129,9 @@ export default async function HarnessProjectDetailPage({
           selectedFocus={selectedFocus}
         />
       ) : null}
-      {view === "activity" ? <ActivityView project={project} timezone={timezone} /> : null}
+      {view === "activity" ? (
+        <ActivityView project={project} canSign={signingKeyReady()} timezone={timezone} />
+      ) : null}
     </div>
   );
 }

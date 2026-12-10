@@ -73,9 +73,21 @@ export type LiveTimelineTransition = {
   observedAt: Date | string;
 };
 
+export type LiveTimelineSteeringDirective = {
+  id: string;
+  directiveId: string;
+  kind: string;
+  targetBatch: string | null;
+  reason: string;
+  status: string;
+  issuedBy: string;
+  issuedAt: Date | string;
+  expiresAt: Date | string;
+};
+
 export type LiveTimelineEntry = {
   id: string;
-  source: "session" | "transition";
+  source: "session" | "transition" | "steering";
   kind: string;
   batch: string | null;
   feature: string | null;
@@ -160,8 +172,13 @@ export function classifyLiveSessionState(input: {
 export function mergeLiveTimeline(
   sessionEvents: readonly LiveTimelineSessionEvent[],
   transitions: readonly LiveTimelineTransition[],
-  limit = 100,
+  limitOrDirectives: number | readonly LiveTimelineSteeringDirective[] = 100,
+  maybeSteeringDirectives: readonly LiveTimelineSteeringDirective[] = [],
 ): LiveTimelineEntry[] {
+  const limit = typeof limitOrDirectives === "number" ? limitOrDirectives : 100;
+  const steeringDirectives = typeof limitOrDirectives === "number"
+    ? maybeSteeringDirectives
+    : limitOrDirectives;
   const combined: Array<LiveTimelineEntry & { tieOrder: number; seqSort: number }> = [];
 
   for (const ev of sessionEvents) {
@@ -197,6 +214,24 @@ export function mergeLiveTimeline(
       detail: tr.headSha ? tr.headSha.slice(0, 12) : null,
       occurredAt: dt,
       tieOrder: 0,
+      seqSort: 0,
+    });
+  }
+
+  for (const dir of steeringDirectives) {
+    const dt = toValidDate(dir.issuedAt);
+    if (!dt) continue;
+    combined.push({
+      id: `steering:${dir.id}`,
+      source: "steering",
+      kind: "steering_directive",
+      batch: dir.targetBatch,
+      feature: null,
+      fromValue: dir.kind,
+      toValue: dir.status,
+      detail: sanitizeLiveEventDetail(dir.reason),
+      occurredAt: dt,
+      tieOrder: 2,
       seqSort: 0,
     });
   }

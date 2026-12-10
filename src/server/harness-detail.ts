@@ -163,6 +163,25 @@ export function ownedHarnessProjectDetailQuery(id: string, userId: string) {
           detail: true,
           occurredAt: true
         }
+      },
+      steeringDirectives: {
+        where: { userId },
+        orderBy: { createdAt: "desc" as const },
+        take: 20,
+        select: {
+          id: true,
+          directiveId: true,
+          kind: true,
+          targetBatch: true,
+          reason: true,
+          status: true,
+          issuedBy: true,
+          issuedAt: true,
+          expiresAt: true,
+          deliveredAt: true,
+          revokedAt: true,
+          createdAt: true
+        }
       }
     }
   } satisfies Prisma.HarnessProjectFindFirstArgs;
