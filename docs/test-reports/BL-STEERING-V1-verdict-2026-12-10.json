@@ -1,0 +1,38 @@
+{
+  "batch_id": "BL-STEERING-V1",
+  "fix_round": 0,
+  "created_at": "2026-12-10T01:36:00Z",
+  "waiting": null,
+  "verdicts": [
+    {
+      "feature_id": "F001",
+      "result": "PASS",
+      "evidence": "Verified harness-template HEAD bd2c889 with local tag v1.11.0, VERSION=1.11.0, CHANGELOG.md and harness/framework-releases.json matching (0 commits pushed ahead of origin/main: 0 4). Verified byte-for-byte parity between harness-template templates/docs and tokenizer .claude/ + framework/ across all 10 synced files. Executed all harness-template suites: test-steering.py (7 OK), test-pending-gate.py (3 OK), test-mode-intent.py (71/71 ok), test-gate-arbiter.mjs (13/13 passed), validate-framework-release-contract.py (OK), test-framework-release-contract.py (12 OK), validate-contract-fixtures.py (OK), test-contract-fixtures.py (8 OK), test-consume-mode-intent-ledger.py (3 OK), test-vm-kimi-l2-probe.py (20 OK), and all 13 templates/claude/dispatch/test-*.py suites (all exit 0). Direct gate-arbiter.workflow.js probe confirmed pause->HALT (steering_pause, 0 dispatches), cancel->HALT (steering_cancel, 0 dispatches), note->ADVANCE with steering_note passthrough, and ignored expired/out-of-scope directives.",
+      "steps_to_reproduce": "In /Volumes/ORICO/project/harness-template: check VERSION, git tag -l v1.11.0, git rev-list --left-right --count origin/main...HEAD, and run test-steering.py, test-pending-gate.py, test-mode-intent.py, test-gate-arbiter.mjs, validate-framework-release-contract.py, test-framework-release-contract.py, validate-contract-fixtures.py, test-contract-fixtures.py, test-consume-mode-intent-ledger.py, test-vm-kimi-l2-probe.py, and templates/claude/dispatch/test-*.py."
+    },
+    {
+      "feature_id": "F002",
+      "result": "PASS",
+      "evidence": "Verified tokenizer framework/VERSION=1.11.0, bash .claude/harness.sh verify exit 0 (233 ok, 1 pre-existing local codex.json), .gitignore ignores .claude/console/steering.json, and 0 commits pushed ahead of origin/main (0 17). Ephemeral postgres:16-alpine container applied all 52 migrations including 20261210000000_add_harness_steering_directive cleanly, prisma migrate diff --exit-code returned 0 (No difference detected), and deleting HarnessProject cascade-deleted child HarnessSteeringDirective row (1 -> 0 rows) before container cleanup. Verified src/shared/harness-steering.ts, app/api/harness/steering/route.ts (GET/POST/DELETE), and app/api/harness/steering/relay/route.ts (GET/POST with withHarnessRelayIdentity). Both tests/contract/fixture-ingest.contract.test.ts (3/3) and tests/server/harness-steering-api.test.ts passed inside full vitest.",
+      "steps_to_reproduce": "Run bash .claude/harness.sh verify; spin up ephemeral postgres:16-alpine, run prisma migrate deploy and prisma migrate diff --exit-code, insert User/Device/HarnessProject/HarnessSteeringDirective and delete HarnessProject to verify cascade; run npx vitest run tests/contract/fixture-ingest.contract.ts tests/server/harness-steering-api.test.ts."
+    },
+    {
+      "feature_id": "F003",
+      "result": "PASS",
+      "evidence": "Verified src/shared/agent-feature-version.ts sets AGENT_FEATURE_VERSION=11, MIN_AGENT_FEATURE_VERSION=9, MIN_STEERING_AGENT_FEATURE_VERSION=11; src/shared/agent-releases.json includes 1.9.0 with agent_feature_version=11; src/shared/harness-health.ts includes 'steering' in HARNESS_SYNC_OPERATIONS; src/cli/harness.ts Step 5, harness-command.ts, and index.ts (--steering) wire src/cli/harness-steering.ts. Source audit and live tests in tests/evaluator/bl-steering-v1.test.ts + tests/cli/harness-steering.test.ts verified strict advisory-only isolation (only reads discoverHarnessRepos, writes only .claude/console/steering.json atomically with 0600 + fsync + O_NOFOLLOW, deletes on revoke, never modifies progress.json, features.json, autonomy-policy.json, or creates git commits).",
+      "steps_to_reproduce": "Inspect src/shared/agent-feature-version.ts, src/shared/agent-releases.json, and src/cli/harness-steering.ts; run npx vitest run tests/cli/harness-steering.test.ts tests/evaluator/bl-steering-v1.test.ts."
+    },
+    {
+      "feature_id": "F004",
+      "result": "PASS",
+      "evidence": "Verified src/server/harness-detail.ts queries steeringDirectives and device.agentFeatureVersion, src/shared/harness-live.ts mergeLiveTimeline accepts optional steeringDirectives with secret redaction and backward compatibility, app/harness/[id]/steering-panel.tsx gates issuance strictly on signingKeyReady and deviceFeatureVersion >= MIN_STEERING_AGENT_FEATURE_VERSION (11), and app/harness/[id]/{page,views}.tsx integrate SteeringPanel + Activity/Live steering entries. Verified 100% key symmetry between messages/en.json and messages/zh-CN.json (0 missing/extra keys) and pickClientMessages exposure of harness.steering. Production next build compiled /harness/[id] and steering API routes cleanly (7/7 static pages).",
+      "steps_to_reproduce": "Run key-symmetry check over messages/{en,zh-CN}.json; run npx vitest run tests/shared/harness-steering-ui.test.tsx tests/evaluator/bl-steering-v1.test.ts; run DATABASE_URL=... env -u AUTH_SECRET npm run build."
+    },
+    {
+      "feature_id": "F005",
+      "result": "PASS",
+      "evidence": "Independent Evaluator verified all 5 cross-repo dimensions: (a) repo parity & zero push; (b) ephemeral postgres:16-alpine 52-migration deploy, migrate diff exit 0, and HarnessProject->HarnessSteeringDirective CASCADE delete; (c) live Node signHarnessPayload x OpenSSL bash validate-steering.sh UTF-8 Chinese+emoji round-trip (exit 0) and fail-closed exit 2 on tampered reason, expired expires_at, wrong repo_key, missing console.pub, and symlinked steering.json, plus hook exit 0 on unrelated files; (d) live gate-arbiter.workflow.js steering probes (pause/cancel HALT 0 dispatches, note ADVANCE passthrough, expired/out-of-scope ignored); (e) created shallow-clone/CRLF-safe tests/evaluator/bl-steering-v1.test.ts (8/8 PASS) and re-verified all harness-template suites plus all 4 tokenizer L1 gates: npm run lint (0 warnings, 0 errors), npm run verify (exit 0), npm test (183 passed | 72 skipped files, 2093 passed | 215 skipped tests), and npm run build (exit 0, 7/7 static pages).",
+      "steps_to_reproduce": "Run npx vitest run tests/evaluator/bl-steering-v1.test.ts, execute all harness-template suites, and run all 4 tokenizer L1 gates (lint, verify, test with CONTRACT_FIXTURES_DIR set and scratch DB env vars unset, build with AUTH_SECRET unset)."
+    }
+  ]
+}

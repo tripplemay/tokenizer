@@ -39,7 +39,7 @@
       "title": "独立 Evaluator 跨仓实证（Postgres 16 迁移 + Node×OpenSSL 验签 + gate-arbiter 探针）并本地收口",
       "priority": "high",
       "executor": "evaluator",
-      "status": "pending",
+      "status": "completed",
       "acceptance": "独立 Evaluator 核查两仓红线（advisory-only、MIN=9、零 push），在临时 postgres:16-alpine 实测 20261210000000 迁移+diff+cascade，实测 Node signHarnessPayload 与 OpenSSL validate-steering.sh 跨语言往返验签，验证 gate-arbiter steering_pause/cancel/note 探针，新增 tests/evaluator/bl-steering-v1.test.ts，复验 harness-template 与 tokenizer 全量测试及 4 项 L1，产出 audit/verdict/signoff 后本地收口 done（零 push）。"
     }
   ]

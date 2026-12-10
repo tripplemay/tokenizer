@@ -1,23 +1,28 @@
 {
-  "status": "verifying",
+  "status": "done",
   "user_goal": "Batch 11 签名任务指令通道（pause/cancel/note）（BL-STEERING-V1，跨仓：harness-template v1.11.0 + tokenizer fv 10->11 / Agent v1.9.0）。",
   "total_features": 5,
-  "completed_features": 4,
+  "completed_features": 5,
   "fix_rounds": 0,
   "current_sprint": "BL-STEERING-V1",
   "dashboard_url": null,
-  "last_updated": "2026-12-10T01:30:00Z",
+  "last_updated": "2026-12-10T01:36:00Z",
   "reference_docs": [
     "docs/specs/BL-STEERING-V1-spec.md"
   ],
   "docs": {
     "spec": "docs/specs/BL-STEERING-V1-spec.md",
-    "test_cases": null,
-    "signoff": null,
+    "test_cases": "docs/test-cases/BL-STEERING-V1-audit.md",
+    "signoff": "docs/test-reports/BL-STEERING-V1-signoff-2026-12-10.md",
     "framework_reviewed": false
   },
   "role_assignments": null,
-  "evaluator_feedback": null,
+  "evaluator_feedback": {
+    "round_0_verdict": "PASS",
+    "verdict_artifact": "docs/test-reports/BL-STEERING-V1-verdict-2026-12-10.json",
+    "blocking_defects": [],
+    "resolution_status": "PASSED in round 0 with 0 blocking defects (F001-F005 5/5 PASS across harness-template v1.11.0/bd2c889 and tokenizer; ephemeral postgres:16-alpine applied all 52 migrations including 20261210000000_add_harness_steering_directive with prisma migrate diff exit 0 & cascade verified; Node x OpenSSL cross-language Ed25519 round-trip & fail-closed probes passed; live gate-arbiter steering_pause/cancel/note & expired/out-of-scope probes passed; tests/evaluator/bl-steering-v1.test.ts 8/8 PASS; harness-template full suites & tokenizer L1 vitest 183 passed files / 2093 passed tests + next build 7/7 static pages all green)"
+  },
   "generator_handoff": {
     "batch": "BL-STEERING-V1",
     "base_sha": "8a821a0a",
@@ -30,20 +35,22 @@
       "f05a00fb (spec lock, backlog cleanup & 5-feature ledger)",
       "258c65fa (F002: harness.sh sync v1.11.0, HarnessSteeringDirective migration, steering/relay APIs & fixture-ingest/API tests)",
       "19eadff4 (F003: CLI Step 5 harness-steering.ts, fv 10->11 with MIN=9, Agent v1.9.0 & CLI tests)",
-      "ad329b93 (F004: SteeringPanel UI, Activity/Live timeline merge, symmetric i18n & UI tests)"
+      "ad329b93 (F004: SteeringPanel UI, Activity/Live timeline merge, symmetric i18n & UI tests)",
+      "eb1bb7d6 (verifying handoff)"
     ],
     "l1_verification": {
-      "harness_template": "PASS (test-steering 7 OK, test-pending-gate 3 OK, test-mode-intent 71 OK, test-gate-arbiter 13 OK, release-contract 12 OK, contract-fixtures + test-contract-fixtures OK, test-consume-mode-intent-ledger OK, test-vm-kimi-l2-probe OK, all 13 dispatch test-*.py OK, test-local-state OK)",
+      "harness_template": "PASS (test-steering 7 OK, test-pending-gate 3 OK, test-mode-intent 71 OK, test-gate-arbiter 13 OK, release-contract 12 OK, contract-fixtures + test-contract-fixtures 8 OK, test-consume-mode-intent-ledger 3 OK, test-vm-kimi-l2-probe 20 OK, all 13 dispatch test-*.py OK)",
       "lint": "PASS (eslint app src --ext .ts,.tsx --max-warnings=0: 0 warnings, 0 errors)",
       "verify": "PASS (prisma generate && tsc --noEmit: 0 errors)",
-      "test": "PASS (vitest run with BACKEND_REVIEW_DB_URL & EVAL_PERF_INDEX_DB_URL unset & CONTRACT_FIXTURES_DIR set: 182 passed | 72 skipped (254) files, 2085 passed | 215 skipped (2300) tests)",
+      "test": "PASS (vitest run with BACKEND_REVIEW_DB_URL & EVAL_PERF_INDEX_DB_URL unset & CONTRACT_FIXTURES_DIR set: 183 passed | 72 skipped (255) files, 2093 passed | 215 skipped (2308) tests)",
       "build": "PASS (prisma generate && next build with AUTH_SECRET unset, 7/7 static pages)"
     },
-    "remaining_evaluator_feature": "F005 (independent Evaluator audit across both repos, ephemeral postgres:16-alpine migration + diff + cascade, Node x OpenSSL verify, gate-arbiter probe, bl-steering-v1.test.ts, full re-verify & local closeout)"
+    "remaining_evaluator_feature": "F005 completed (round 0 PASS)"
   },
   "session_notes": {
     "planning": "【BL-STEERING-V1 planning->building，2026-12-10，0/5】完成跨仓基线核查（harness-template v1.10.2 / 4e8bfd7；tokenizer 8a821a0a / fv=10 / Agent v1.8.0）：确定遵循 pending_gate/mode_intent 统一的 Ed25519 canonical JSON 签名体系与 advisory-only steering.json 契约；保持 MIN_AGENT_FEATURE_VERSION=9 并设独立 MIN_STEERING_AGENT_FEATURE_VERSION=11；先在 harness-template 落契约/校验/gate-arbiter 消费并本地发版 v1.11.0，再在 tokenizer 落库表/API/CLI Step 5/UI 与 Evaluator 全栈实证。用户确认后锁盘进 building。",
-    "building": "【BL-STEERING-V1 building->verifying，2026-12-10，4/5】完成 F001（harness-template bd2c889 / tag v1.11.0）、F002 (258c65fa)、F003 (19eadff4) 与 F004 (ad329b93)：落地 steering.schema.json、validate-steering.sh (hook/schema/guard fail-closed)、gate-arbiter governor 硬停/附注透传与 golden fixtures；tokenizer 完成 sync v1.11.0、HarnessSteeringDirective 增量迁移与签发/撤销/relay API；CLI 新增第 5 步 harness-steering.ts (0600 原子写入+撤销清理+advisory-only 隔离)、fv 10→11（MIN=9 不变，MIN_STEERING_AGENT_FEATURE_VERSION=11）与 Agent v1.9.0；Web UI 落地 SteeringPanel、Activity/Live 时间线融合与对称双语 i18n；两仓全量套件及 L1 四门禁全绿（vitest 182 passed files / 2085 passed tests），纯本地未推送，移交独立 Evaluator 验收 F005。"
+    "building": "【BL-STEERING-V1 building->verifying，2026-12-10，4/5】完成 F001（harness-template bd2c889 / tag v1.11.0）、F002 (258c65fa)、F003 (19eadff4) 与 F004 (ad329b93)：落地 steering.schema.json、validate-steering.sh (hook/schema/guard fail-closed)、gate-arbiter governor 硬停/附注透传与 golden fixtures；tokenizer 完成 sync v1.11.0、HarnessSteeringDirective 增量迁移与签发/撤销/relay API；CLI 新增第 5 步 harness-steering.ts (0600 原子写入+撤销清理+advisory-only 隔离)、fv 10→11（MIN=9 不变，MIN_STEERING_AGENT_FEATURE_VERSION=11）与 Agent v1.9.0；Web UI 落地 SteeringPanel、Activity/Live 时间线融合与对称双语 i18n；两仓全量套件及 L1 四门禁全绿（vitest 182 passed files / 2085 passed tests），纯本地未推送，移交独立 Evaluator 验收 F005。",
+    "verifying": "【BL-STEERING-V1 verifying->done，2026-12-10，5/5，fix_rounds=0】独立 Evaluator（f0727e2c）跨仓第 0 轮一次性 5/5 PASS、0 阻断：临时 postgres:16-alpine 实测 52 条迁移含 20261210000000_add_harness_steering_directive 且 prisma migrate diff 零漂移、HarnessProject 删除级联清除子类行；实测 Node signHarnessPayload × OpenSSL validate-steering.sh 跨语言往返验签与篡改/过期/repo 不匹配/缺 pub/符号链接 fail-closed exit 2；实测 gate-arbiter.workflow.js pause/cancel/note 及过期/越批忽略行为；新增探针 tests/evaluator/bl-steering-v1.test.ts (8/8 PASS) 并复验 harness-template 全量套件及 tokenizer L1 四门禁全绿（vitest 183 passed files / 2093 passed tests，next build 7/7 静态页）；双仓纯本地收口 status=done，零推送。"
   },
   "features": [],
   "pending_gate": null,
