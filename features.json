@@ -1,46 +1,46 @@
 {
-  "batch": "BL-BRIDGE-DIAGNOSTICS-ALIGN",
-  "spec": "docs/specs/BL-BRIDGE-DIAGNOSTICS-ALIGN-spec.md",
+  "batch": "BL-STEERING-V1",
+  "spec": "docs/specs/BL-STEERING-V1-spec.md",
   "features": [
     {
       "id": "F001",
-      "title": "harness-template 实现 vm-v1 保留退出码 10..25 封闭失败类别枚举回传与零泄露单测",
+      "title": "harness-template 落地签名任务指令契约、validate-steering、autodrive halt 消费与 golden fixtures 并本地发版 v1.11.0",
       "priority": "high",
       "executor": "generator",
-      "status": "completed",
-      "acceptance": "session_bridge_kimi.py、session-bridge.py、vm-bridge-worker.py、vm-bridge-provider.py 内联完全一致的 16 项 GUEST_FAILURE_EXIT_CODES (10..25) 与 FALLBACK_GUEST_FAILURE_CATEGORY='guest_unit_failed'；RUNNER_NAMES 保持 3 文件不变；_guest_restricted_unit 仅依据整数 returncode 映射 category（永不读取 guest stdout/stderr），ProviderError 包含 category 且单测验证全枚举、未知退出码回落与敏感串零泄露。"
+      "status": "pending",
+      "acceptance": "新增 templates/claude/console/steering.schema.json、validate-steering.sh (hook/schema/guard fail-closed)、test-steering.py 并接入 templates/claude/settings.json；更新 console-mode.md (§3.6/§4/§8.1)、autodrive/SKILL.md、gate-arbiter.workflow.js (pause->steering_pause, cancel->steering_cancel, note->non-halting steering_note passthrough) 与 test-gate-arbiter.mjs；扩展 make-contract-fixtures.py、validate-contract-fixtures.py、tests/test-contract-fixtures.py 增加 steering valid/invalid fixtures；更新 VERSION=1.11.0、framework-releases.json、CHANGELOG.md 并本地打 tag v1.11.0（零 push），harness-template 全套脚本绿灯。"
     },
     {
       "id": "F002",
-      "title": "harness-template 对齐 terminal-message D9 安全原子覆盖并澄清 registry/文档边界",
+      "title": "tokenizer sync 至 v1.11.0、新增 HarnessSteeringDirective 迁移与签发/撤销/relay API",
       "priority": "high",
       "executor": "generator",
-      "status": "completed",
-      "acceptance": "_materialize_terminal_message 使用同目录 0600 temp + fsync + os.replace 原子覆盖普通单链受托文件，并对 symlink/目录/st_nlink!=1 硬链接 fail-closed（category=terminal_message_write_failed）；session-bridge.md 修正过时 coder 映射描述并补全 D8/D9 与失败枚举契约；agents-registry.schema.json / example / external-bridge-provider.md 澄清 local_cli.sandbox 仅用于 local-cli 兜底；相关单测全绿。"
+      "status": "pending",
+      "acceptance": "运行 harness.sh sync 对齐 v1.11.0 且 verify 通过，.gitignore 忽略 .claude/console/steering.json；新增 prisma schema 与纯增量迁移 20261210000000_add_harness_steering_directive；新增 src/shared/harness-steering.ts、app/api/harness/steering/route.ts (GET/POST/DELETE) 与 app/api/harness/steering/relay/route.ts (GET/POST using withHarnessRelayIdentity)；扩展 fixture-ingest.contract.test.ts 与新增 tests/server/harness-steering-api.test.ts 并通过。"
     },
     {
       "id": "F003",
-      "title": "harness-template 本地发版 v1.10.2 并跑通全部契约与 dispatch/L2 探针套件",
+      "title": "Agent 同步第 5 步落地 steering.json、fv 10→11（保持 MIN=9）并发布 Agent v1.9.0",
       "priority": "high",
       "executor": "generator",
-      "status": "completed",
-      "acceptance": "VERSION 升至 1.10.2，framework-releases.json 与 CHANGELOG.md 同步记录 2026-12-09 v1.10.2；validate-framework-release-contract.py、test-framework-release-contract.py、validate-contract-fixtures.py、test-contract-fixtures.py、test-vm-kimi-l2-probe.py、dispatch 全部 unittest 与 test-local-state.sh 全绿；本地打 tag v1.10.2（零 push）。"
+      "status": "pending",
+      "acceptance": "AGENT_FEATURE_VERSION 升至 11，保持 MIN_AGENT_FEATURE_VERSION=9，新增 MIN_STEERING_AGENT_FEATURE_VERSION=11；agent-releases.json 新增 1.9.0；HARNESS_SYNC_OPERATIONS 追加 steering；新增 src/cli/harness-steering.ts（原子 0600 写入 steering.json 并对撤销/过期清理，绝不改 progress.json/features.json/commit）并接入 src/cli/harness.ts Step 5、harness-command.ts 与 index.ts；校准 5 个历史版本断言单测并新增 tests/cli/harness-steering.test.ts 全绿。"
     },
     {
       "id": "F004",
-      "title": "tokenizer sync 至 v1.10.2、澄清 .agents-registry.json 并在全量 L1 绿灯下移交 verifying",
+      "title": "Web UI 落地 SteeringPanel、Activity/Live 时间线融合、双语 i18n 并通过全量 L1 门禁",
       "priority": "high",
       "executor": "generator",
-      "status": "completed",
-      "acceptance": "harness.sh sync 与 verify 对齐 v1.10.2 无冲突；.agents-registry.json 保留 kimi.local_cli.sandbox.env_set.KIMI_CODE_HOME 并补充 kimi.notes 澄清边界；新增 tests/shared/bridge-diagnostics-align.test.ts 验证 sync 一致性、注册表校验、10..25 枚举与原子覆盖；tokenizer 全量 lint/verify/vitest/next build 全绿且零 prisma/cli/fv/agent-releases 改动。"
+      "status": "pending",
+      "acceptance": "harness-detail.ts 查询项目近期指令与活跃设备版本号，harness-live.ts mergeLiveTimeline 兼容可选第 3 参数融合 steering 时间线；新增 app/harness/[id]/steering-panel.tsx（按 MIN_STEERING_AGENT_FEATURE_VERSION=11 精准门控 UI 签发按钮）并接入 page.tsx 与 views.tsx；client-messages.ts 与 messages/{en,zh-CN}.json 100% 对称；新增 tests/shared/harness-steering-ui.test.ts；全量 lint/verify/vitest/next build 四项 L1 全绿，提交并移交 verifying。"
     },
     {
       "id": "F005",
-      "title": "独立 Evaluator 跨仓核查边界、零泄露与 D8/D9 覆盖探针并复验两仓全量测试后本地收口",
+      "title": "独立 Evaluator 跨仓实证（Postgres 16 迁移 + Node×OpenSSL 验签 + gate-arbiter 探针）并本地收口",
       "priority": "high",
       "executor": "evaluator",
-      "status": "completed",
-      "acceptance": "独立隔离 Evaluator 核查两仓硬边界（zero prisma/cli/fv/agent-releases, RUNNER_NAMES 3 文件），实测 10..25 枚举零 stdout/stderr 泄露与 symlink/hardlink/dir/regular D9 覆盖行为，编写 shallow-clone/CRLF 安全探针 tests/evaluator/bl-bridge-diagnostics-align.test.ts，复验 harness-template 与 tokenizer 全部测试与 4 项 L1 门禁，产出 audit/verdict/signoff 后本地收口 done。"
+      "status": "pending",
+      "acceptance": "独立 Evaluator 核查两仓红线（advisory-only、MIN=9、零 push），在临时 postgres:16-alpine 实测 20261210000000 迁移+diff+cascade，实测 Node signHarnessPayload 与 OpenSSL validate-steering.sh 跨语言往返验签，验证 gate-arbiter steering_pause/cancel/note 探针，新增 tests/evaluator/bl-steering-v1.test.ts，复验 harness-template 与 tokenizer 全量测试及 4 项 L1，产出 audit/verdict/signoff 后本地收口 done（零 push）。"
     }
   ]
 }

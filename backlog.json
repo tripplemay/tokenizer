@@ -1,12 +1,1 @@
-[
-  {
-    "id": "BL-STEERING-V1",
-    "title": "签名任务指令通道（pause/cancel/note）——第三种签名下行，跨仓批次",
-    "description": "按 2026-12-09 实仓校准版实施：先在 harness-template 仓落契约并发版 v1.11.0（steering.schema.json + validate-steering.sh + test-steering.py + console-mode.md §3.5/§8.1 + autodrive halt 消费）；再在 tokenizer 实现 HarnessSteeringDirective 表 + 签发/撤销/relay API + agent 同步第 5 步（steering.json 建议槽位，交互呈报人类/自主作 halt，永不直接改 status/features）+ Activity/Live 时间线。fv 10→11（沿用 Batch 7 策略：保持 MIN_AGENT_FEATURE_VERSION=9 并设独立 MIN_STEERING_AGENT_FEATURE_VERSION=11 精准门控 UI 签发按钮）+ Agent v1.9.0；F005 跨仓双向契约与端到端往返验收。详细方案见 batch-plans/BL-STEERING-V1.md。",
-    "decisions": [
-      "2026-08-09 确认三阶段路线图；2026-12-09 用户确认基于 v1.10.1 / fv=10 基线校准后置执行。"
-    ],
-    "confirmed_at": "2026-12-09T04:05:00Z",
-    "priority": "medium"
-  }
-]
+[]

@@ -1,56 +1,31 @@
 {
-  "status": "done",
-  "user_goal": "Batch 10 vm-v1 Bridge 失败类别回传、terminal-message 覆盖对齐与注册表边界澄清（BL-BRIDGE-DIAGNOSTICS-ALIGN，跨仓：harness-template v1.10.2 + tokenizer sync）。",
+  "status": "building",
+  "user_goal": "Batch 11 签名任务指令通道（pause/cancel/note）（BL-STEERING-V1，跨仓：harness-template v1.11.0 + tokenizer fv 10->11 / Agent v1.9.0）。",
   "total_features": 5,
-  "completed_features": 5,
+  "completed_features": 0,
   "fix_rounds": 0,
-  "current_sprint": "BL-BRIDGE-DIAGNOSTICS-ALIGN",
+  "current_sprint": "BL-STEERING-V1",
   "dashboard_url": null,
-  "last_updated": "2026-12-09T12:41:00Z",
+  "last_updated": "2026-12-10T01:15:00Z",
   "reference_docs": [
-    "docs/specs/BL-BRIDGE-DIAGNOSTICS-ALIGN-spec.md",
-    "docs/test-reports/BL-NATIVE-SUBAGENT-BRIDGES-reverify2-F003-2026-08-04.md"
+    "docs/specs/BL-STEERING-V1-spec.md"
   ],
   "docs": {
-    "spec": "docs/specs/BL-BRIDGE-DIAGNOSTICS-ALIGN-spec.md",
-    "test_cases": "docs/test-cases/BL-BRIDGE-DIAGNOSTICS-ALIGN-audit.md",
-    "signoff": "docs/test-reports/BL-BRIDGE-DIAGNOSTICS-ALIGN-signoff-2026-12-09.md",
+    "spec": "docs/specs/BL-STEERING-V1-spec.md",
+    "test_cases": null,
+    "signoff": null,
     "framework_reviewed": false
   },
   "role_assignments": null,
-  "evaluator_feedback": {
-    "round_0_verdict": "PASS",
-    "verdict_artifact": "docs/test-reports/BL-BRIDGE-DIAGNOSTICS-ALIGN-verdict-2026-12-09.json",
-    "blocking_defects": [],
-    "resolution_status": "PASSED in round 0 with 0 blocking defects (F001-F005 5/5 PASS across harness-template v1.10.2/4e8bfd7 and tokenizer; python3 -I live probes confirmed 10..25 zero-leak failure category propagation and D8/D9 safe atomic overwrite; harness-template release/fixtures/L2 20/20 + 13 dispatch suites & tokenizer L1 vitest 177 passed files / 2072 passed tests all green)"
-  },
+  "evaluator_feedback": null,
   "generator_handoff": {
-    "batch": "BL-BRIDGE-DIAGNOSTICS-ALIGN",
-    "base_sha": "ce94c256",
-    "harness_template_base_sha": "027c369",
-    "harness_template_release": "v1.10.2 (4e8bfd7)",
-    "harness_template_commits": [
-      "a62cdbb (F001: bounded 16-category guest failure enum via reserved exit codes 10..25)",
-      "6208ca1 (F002: atomic D8/D9 terminal-message overwrite + session/provider docs & registry schema/example)",
-      "4e8bfd7 (F003: local release v1.10.2 + fixtures.json + run-vm-kimi-l2-probe.py D8 alignment + tag v1.10.2)"
-    ],
-    "commits": [
-      "9ba723b5 (spec lock, backlog cleanup & 5-feature ledger)",
-      "bc3d0172 (F004: harness.sh sync v1.10.2, .agents-registry.json kimi.notes boundary & bridge-diagnostics-align.test.ts)"
-    ],
-    "l1_verification": {
-      "harness_template": "PASS (release-contract 12 OK, contract-fixtures 6 OK, test-vm-kimi-l2-probe 20 OK, test-consume-mode-intent-ledger 3 OK, all 13 dispatch test-*.py OK, test-local-state 4/4 ok)",
-      "lint": "PASS (eslint app src --ext .ts,.tsx --max-warnings=0: 0 warnings, 0 errors)",
-      "verify": "PASS (prisma generate && tsc --noEmit: 0 errors)",
-      "test": "PASS (vitest run with BACKEND_REVIEW_DB_URL & EVAL_PERF_INDEX_DB_URL unset: 177 passed | 75 skipped (252) files, 2072 passed | 221 skipped (2293) tests)",
-      "build": "PASS (prisma generate && next build with AUTH_SECRET unset, 7/7 static pages)"
-    },
-    "remaining_evaluator_feature": "F005 completed (round 0 PASS)"
+    "batch": "BL-STEERING-V1",
+    "base_sha": "8a821a0a",
+    "harness_template_base_sha": "4e8bfd7",
+    "harness_template_release": "v1.10.2 (4e8bfd7)"
   },
   "session_notes": {
-    "planning": "【BL-BRIDGE-DIAGNOSTICS-ALIGN planning->building，2026-12-09，0/5】完成跨仓实况核查（harness-template v1.10.1 / 027c369；tokenizer ce94c256）：确定采用 POSIX 保留退出码 10..25 封闭映射 16 类 guest failure_category 并严禁读取 guest stdout/stderr；确定 _materialize_terminal_message 改用同目录 0600 临时文件 + fsync + os.replace 原子覆盖普通单链文件并拒绝 symlink/hardlink/目录；保留 kimi.local_cli.sandbox.env_set.KIMI_CODE_HOME 并通过 schema/示例/文档/kimi.notes 澄清其仅用于 local-cli 兜底。用户确认后锁盘进 building。",
-    "building": "【BL-BRIDGE-DIAGNOSTICS-ALIGN building->verifying，2026-12-09，4/5】完成跨仓 F001 (a62cdbb)、F002 (6208ca1)、F003 (4e8bfd7 / tag v1.10.2) 及 tokenizer F004 (bc3d0172)：在 harness-template 4 个 transport 文件内联一致的 16 项 GUEST_FAILURE_EXIT_CODES (10..25) 与 guest_unit_failed 回落（保持 RUNNER_NAMES 3 文件），重构 _materialize_terminal_message 为安全原子覆盖（支持 D9 覆盖并阻断 symlink/硬链接/目录），修正过时 docs 与 schema/example 并顺带修复 run-vm-kimi-l2-probe.py 对 D8 deliverable_channels 的预存校验漂移；发版 v1.10.2 后 tokenizer 经 harness.sh sync 无冲突对齐、保留 KIMI_CODE_HOME 并补齐 kimi.notes 澄清，新增 bridge-diagnostics-align.test.ts，两仓及 4 项 L1 全绿，纯本地未推送，移交独立 Evaluator 验收 F005。",
-    "verifying": "【BL-BRIDGE-DIAGNOSTICS-ALIGN verifying->done，2026-12-09，5/5，fix_rounds=0】独立 Evaluator（1fca35de）跨仓第 0 轮一次性 5/5 PASS、0 阻断。python3 -I 实测覆盖全部 16 个保留退出码 10..25 与未知退出码回落 guest_unit_failed（注入敏感 stdout/stderr 零泄露），实测 D9 常规单链替换（0600/st_nlink=1/无残余 .tmp）以及 symlink/st_nlink==2 硬链接/目录/FIFO/symlink 父目录/空文本/超限全路径 fail-closed；验证 harness-template v1.10.2 (4e8bfd7) 全量契约/fixture/L2(20/20)/dispatch 13 套脚本与 tokenizer framework<->.claude/dispatch 55 文件逐字节一致、硬边界零越界（零 prisma/cli/fv/agent-releases 改动）；新增探针 tests/evaluator/bl-bridge-diagnostics-align.test.ts (4/4 PASS) 并复验全量 lint (0 告警) / verify / vitest (177 passed files, 2072 passed tests) / next build 全绿；双仓纯本地收口 status=done，零推送。"
+    "planning": "【BL-STEERING-V1 planning->building，2026-12-10，0/5】完成跨仓基线核查（harness-template v1.10.2 / 4e8bfd7；tokenizer 8a821a0a / fv=10 / Agent v1.8.0）：确定遵循 pending_gate/mode_intent 统一的 Ed25519 canonical JSON 签名体系与 advisory-only steering.json 契约；保持 MIN_AGENT_FEATURE_VERSION=9 并设独立 MIN_STEERING_AGENT_FEATURE_VERSION=11；先在 harness-template 落契约/校验/gate-arbiter 消费并本地发版 v1.11.0，再在 tokenizer 落库表/API/CLI Step 5/UI 与 Evaluator 全栈实证。用户确认后锁盘进 building。"
   },
   "features": [],
   "pending_gate": null,
