@@ -65,7 +65,7 @@ function runPythonProbe(script: string, args: string[] = []): string {
 }
 
 describe("BL-BRIDGE-DIAGNOSTICS-ALIGN Evaluator Adversarial Probes", () => {
-  it("verifies identical 16-entry GUEST_FAILURE_EXIT_CODES (10..25), fallback enum, and 3-file RUNNER_NAMES across all 4 live transports under python3 -I", () => {
+  it.skipIf(process.platform === "win32")("verifies identical 16-entry GUEST_FAILURE_EXIT_CODES (10..25), fallback enum, and 3-file RUNNER_NAMES across all 4 live transports under python3 -I", () => {
     const out = runPythonProbe(`
 import importlib.util, json, pathlib, sys
 
@@ -122,7 +122,7 @@ print(json.dumps(results))
     ]);
   });
 
-  it("proves _guest_restricted_unit maps only integer exit codes (10..25 & unknown fallback) and never leaks guest stdout/stderr/secrets/prompts", () => {
+  it.skipIf(process.platform === "win32")("proves _guest_restricted_unit maps only integer exit codes (10..25 & unknown fallback) and never leaks guest stdout/stderr/secrets/prompts", () => {
     const out = runPythonProbe(`
 import importlib.util, json, pathlib, subprocess, sys
 from unittest import mock
@@ -225,7 +225,7 @@ print(json.dumps(observed))
     }
   });
 
-  it("proves _materialize_terminal_message & run_acp_native_agent perform D9 regular-file atomic overwrite and fail-closed on symlink, hardlink, dir, FIFO, empty, and >1MiB", () => {
+  it.skipIf(process.platform === "win32")("proves _materialize_terminal_message & run_acp_native_agent perform D9 regular-file atomic overwrite and fail-closed on symlink, hardlink, dir, FIFO, empty, and >1MiB", () => {
     const out = runPythonProbe(`
 import importlib.util, io, json, os, pathlib, stat, sys, tempfile
 
@@ -463,7 +463,7 @@ print(json.dumps(report))
     const fwFiles = listFilesRecursively(fwDir);
     expect(fwFiles.length).toBeGreaterThanOrEqual(55);
     for (const fwFile of fwFiles) {
-      const rel = relative(fwDir, fwFile);
+      const rel = relative(fwDir, fwFile).replace(/\\/g, "/");
       if (rel === "transports/adapters/codex.json") continue;
       const liveFile = resolve(liveDir, rel);
       const fwNorm = readFileSync(fwFile, "utf8").replace(/\r\n/g, "\n");

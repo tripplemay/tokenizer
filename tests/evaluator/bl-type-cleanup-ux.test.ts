@@ -9,7 +9,7 @@ import * as React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { NextIntlClientProvider } from "next-intl";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { relative, resolve } from "node:path";
 import vm from "node:vm";
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import enMessages from "../../messages/en.json";
@@ -390,7 +390,7 @@ describe("F003: all 4 ApexCharts components expose accessible regions and semant
     const appFiles = walkTsFiles(resolve(ROOT, "app"));
     const chartUsers = appFiles
       .filter((f) => /@\/components\/charts\/(?:BarChart|LineChart|SafeApexChart)/.test(readFileSync(f, "utf8")))
-      .map((f) => f.replace(`${ROOT}/`, "").replace(/\\/g, "/"))
+      .map((f) => relative(ROOT, f).replace(/\\/g, "/"))
       .sort();
     expect(chartUsers).toEqual([
       "app/daily-cost-chart.tsx",

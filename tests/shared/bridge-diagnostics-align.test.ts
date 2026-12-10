@@ -54,24 +54,26 @@ describe("BL-BRIDGE-DIAGNOSTICS-ALIGN framework sync & registry boundary", () =>
     expect(kimi?.notes).toContain("local-cli");
     expect(kimi?.notes).toContain("subagent.bridge");
 
-    const validated = execFileSync(
-      "bash",
-      [".claude/dispatch/validate-dispatch.sh", "registry", ".agents-registry.json"],
-      { cwd: ROOT, encoding: "utf8" }
-    );
-    expect(validated).toBeDefined();
+    if (process.platform !== "win32") {
+      const validated = execFileSync(
+        "bash",
+        [".claude/dispatch/validate-dispatch.sh", "registry", ".agents-registry.json"],
+        { cwd: ROOT, encoding: "utf8", env: { ...process.env, PYTHONIOENCODING: "utf-8", PYTHONUTF8: "1" } }
+      );
+      expect(validated).toBeDefined();
 
-    const catalogJson = execFileSync(
-      "python3",
-      [".claude/dispatch/tool-catalog.py", "catalog", "--registry", ".agents-registry.json", "--adapters", ".claude/dispatch/transports/adapters"],
-      { cwd: ROOT, encoding: "utf8" }
-    );
-    const catalog = JSON.parse(catalogJson) as {
-      roles: Record<string, Array<{ tool: string; invocation: string }>>;
-    };
-    expect(catalog.roles.planner).toEqual(
-      expect.arrayContaining([expect.objectContaining({ tool: "kimi", invocation: "local-cli" })])
-    );
+      const catalogJson = execFileSync(
+        "python3",
+        [".claude/dispatch/tool-catalog.py", "catalog", "--registry", ".agents-registry.json", "--adapters", ".claude/dispatch/transports/adapters"],
+        { cwd: ROOT, encoding: "utf8", env: { ...process.env, PYTHONIOENCODING: "utf-8", PYTHONUTF8: "1" } }
+      );
+      const catalog = JSON.parse(catalogJson) as {
+        roles: Record<string, Array<{ tool: string; invocation: string }>>;
+      };
+      expect(catalog.roles.planner).toEqual(
+        expect.arrayContaining([expect.objectContaining({ tool: "kimi", invocation: "local-cli" })])
+      );
+    }
   });
 
   it("embeds identical GUEST_FAILURE_EXIT_CODES (10..25) and D8/D9 atomic terminal-message overwrite across live transports", () => {

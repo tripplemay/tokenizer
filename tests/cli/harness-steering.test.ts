@@ -136,7 +136,9 @@ describe("CLI Step 5 steering sync (applyHarnessSteeringDirectives)", () => {
     const steeringPath = join(repo, ".claude", "console", "steering.json");
     expect(existsSync(steeringPath)).toBe(true);
     expect(lstatSync(steeringPath).isSymbolicLink()).toBe(false);
-    expect(statSync(steeringPath).mode & 0o777).toBe(0o600);
+    if (process.platform !== "win32") {
+      expect(statSync(steeringPath).mode & 0o777).toBe(0o600);
+    }
     expect(JSON.parse(readFileSync(steeringPath, "utf8"))).toEqual(envelope);
 
     // Advisory-only guarantees: no edits to progress/features and zero new commits
