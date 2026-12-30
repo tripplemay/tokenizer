@@ -196,6 +196,23 @@
         ]
       },
       "commit": "fffe52168e2d98a34312ecb5d34d5325d80e094f"
+    },
+    {
+      "version": "1.9.2",
+      "released_on": "2026-12-30",
+      "agent_feature_version": 11,
+      "highlights": {
+        "zh-CN": [
+          "修正 diagnose grok-build 对 Cursor 融合 OIDC 会话（cursor::session / auth_mode=oidc）的状态识别，避免误报为 api_key only，同时保持 grokBuildProvider 继续拒绝非 xAI OAuth 凭据。",
+          "为 cursorProvider 新增 $GROK_HOME/auth.json cursor::session 只读兜底（优先级低于 ~/.cursor/auth.json 与 state.vscdb），在同 JWT sub 过期首选存在时沿用原 accountKey 与 planHint 避免配额卡分裂。",
+          "在 GetCurrentPeriodUsage 缺少套餐名时容错调用 GetPlanInfo 补齐 planInfo.planName 与 isMerged 标识，失败不影响主快照且不泄露凭据。"
+        ],
+        "en": [
+          "Updates diagnose grok-build to recognize merged Cursor OIDC sessions (cursor::session / auth_mode=oidc) instead of mislabeling them as api_key only, while keeping grokBuildProvider strictly rejecting non-xAI OAuth credentials.",
+          "Adds a read-only $GROK_HOME/auth.json cursor::session fallback in cursorProvider behind ~/.cursor/auth.json and state.vscdb, preserving accountKey and planHint on matching JWT sub to prevent duplicate quota cards.",
+          "Calls GetPlanInfo best-effort when GetCurrentPeriodUsage omits a plan name to enrich planInfo.planName and isMerged without affecting primary snapshots or leaking credentials on failure."
+        ]
+      }
     }
   ]
 }

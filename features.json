@@ -1,30 +1,38 @@
 {
-  "batch": "BL-GROK-AGENT-HOST-FIX",
+  "batch": "BL-GROK-OIDC-QUOTA-COMPAT",
   "spec": null,
   "features": [
     {
       "id": "F001",
-      "title": "扩展 Grok Build 解析器与诊断命令兼容 agent-host 2.x usage.json",
-      "priority": "high",
+      "title": "修正 diagnose grok-build 对 Cursor OIDC 会话的 auth.json 状态识别",
+      "priority": "medium",
       "executor": "generator",
       "status": "completed",
-      "acceptance": "src/parsers/grok-build.ts 在保留旧版 $GROK_HOME/sessions/**/updates.jsonl 解析的同时，新增扫描 $GROK_HOME/agent-host/sessions/*/usage.json（读取同目录 meta.json 获取 workspacePaths/sessionId，拒绝符号链接）；按快照文件使用 shouldSkipFile(mtimeMs+size) 增量跳过且不传 lineCount；读前/读后 stat 不一致或 JSON 损坏/缺少 turns 数组时记 warning 且不推进 cursor；严格以 turnId（含 subagent 的 usage:<id>:...）生成 sourceEventId 以免重复 turnNumber 覆盖，保持 inputTokens 含 cached/cacheCreation、outputTokens 含 reasoning 的不变式，可选解析 costUsdTicks 并写入紧凑无敏感文本 rawJson；endedAt/updatedAt 安全经 normalizeToUtcIso 归一化；diagnoseGrokBuild 同步报告 updates.jsonl 与 agent-host usage.json 数量。"
+      "acceptance": "src/parsers/grok-build.ts 的 summarizeGrokAuthStatus 识别 cursor::session 或 auth_mode=oidc + cursor oidc_issuer，返回 'cursor oidc session (quota tracked via cursor provider)'，不泄露 token/email，且保持 oauth 与 api_key 判定不变；src/quota/grok-build.ts 的 readGrokAuthFile 保持拒绝 cursor::session / auth_mode=oidc 不变。"
     },
     {
       "id": "F002",
-      "title": "补齐 agent-host 2.x 解析与诊断单元测试",
-      "priority": "high",
+      "title": "为 cursorProvider 增加 cursor::session 只读兜底与 GetPlanInfo 套餐名补齐",
+      "priority": "medium",
       "executor": "generator",
       "status": "completed",
-      "acceptance": "tests/parsers/grok-build.test.ts 新增用例覆盖 host-native/migrated-from-renderer-cas meta.json、重复 turnNumber 下的主会话与 subagent turnId 去重、grok-4.7-xhigh token 口径、快照覆写增量 cursor（含损坏 JSON 与 turns 缺失不推进 cursor）、非法的 endedAt 安全降级、GROK_HOME 覆盖、diagnoseGrokBuild 输出不含敏感信息，以及与旧 updates.jsonl 并存。"
+      "acceptance": "src/quota/cursor.ts 的 readCursorAuth 保持 ~/.cursor/auth.json 与 state.vscdb 优先，在其缺失或 JWT 已过期时只读兜底 $GROK_HOME/auth.json 的 cursor::session（不调用 refresh_token，不读取 xai- api key），且在同 JWT sub 的过期首选存在时沿用其 accountKey/planHint 避免卡片分裂；createCursorProvider 在 GetCurrentPeriodUsage 返回有效快照且缺少 plan 标签时容错调用 GetPlanInfo 补齐 planInfo.planName（及 isMerged:true），失败不影响主快照且不泄露 token。"
     },
     {
       "id": "F003",
+      "title": "补齐全部三项改动及 grok-build 拒绝回归的单元测试",
+      "priority": "medium",
+      "executor": "generator",
+      "status": "completed",
+      "acceptance": "tests/parsers/grok-build.test.ts、tests/quota/cursor.test.ts 与 tests/quota/grok-build.test.ts（或现有对应文件）新增测试覆盖：diagnoseGrokBuild cursor oidc 识别与脱敏、readGrokAuthFile 拒绝 cursor::session/oidc、readCursorAuth cursor::session 兜底（含 GROK_HOME、优先级、过期首选同 sub 保 accountKey、不同 sub 独立 accountKey、api key 忽略）、GetPlanInfo 补齐 planName+isMerged 以及失败降级。"
+    },
+    {
+      "id": "F004",
       "title": "独立 Evaluator 验收（零 push）",
-      "priority": "high",
+      "priority": "medium",
       "executor": "evaluator",
       "status": "completed",
-      "acceptance": "隔离上下文 Evaluator 复核 diff、实跑 verify/lint/相关测试与全量测试、用真实本机 ~/.grok/agent-host/sessions/ 只读解析核验 16711939-...（18 turns / 30,179,703 tokens）与 c0e8ec51-...（1 turn / 38,324 tokens）无双计且无敏感文本泄露，落盘 verdict 与报告后收口 done（零 push）。"
+      "acceptance": "隔离上下文 Evaluator 复核 diff、实跑 verify/lint/test、对本机 ~/.grok/auth.json 与 ~/.cursor/auth.json 做只读无泄露检查（不打印任何 token/email），落盘 verdict 与 signoff 后收口 done（零 push）。"
     }
   ]
 }

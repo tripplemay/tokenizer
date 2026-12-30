@@ -1,0 +1,56 @@
+{
+  "batch_id": "BL-GROK-OIDC-QUOTA-COMPAT",
+  "fix_round": 0,
+  "round": 1,
+  "created_at": "2026-12-30T14:54:00Z",
+  "waiting": null,
+  "overall_verdict": "PASS",
+  "verdicts": [
+    {
+      "feature_id": "F001",
+      "result": "PASS",
+      "evidence": "Diff audit of src/parsers/grok-build.ts (lines 598-606) confirms summarizeGrokAuthStatus detects cursor::session or auth_mode='oidc' with cursor oidc_issuer, returns 'cursor oidc session (quota tracked via cursor provider)', skips xai- prefixed tokens, and leaks zero token/email/user_id values. Temp-dir probes verified x.ai oauth entry, flat oauth entry, and xai::api_key classification remain unchanged, and non-cursor::session key with auth_mode='oidc' + oidc_issuer='https://authentication.cursor.sh' returns the expected message without leaking email. src/quota/grok-build.ts is untouched (not in git diff) and readGrokAuthFile strictly retains oauth-only filtering (lines 146-149, 159-160), rejecting cursor::session and auth_mode='oidc'. Live read-only redacted check confirmed diagnoseGrokBuild prints 'auth.json status: cursor oidc session (quota tracked via cursor provider)' and readGrokAuthFile(home) === null. Low-risk soft-watch S1 noted for missing mode !== 'api_key' on the k === 'cursor::session' branch.",
+      "steps_to_reproduce": "Inspect git -c core.fileMode=false diff -- src/parsers/grok-build.ts and src/quota/grok-build.ts:146-160; run PATH=\"/opt/homebrew/bin:/usr/local/bin:$PATH\" npx vitest run tests/parsers/grok-build.test.ts tests/quota/grok-build.test.ts."
+    },
+    {
+      "feature_id": "F002",
+      "result": "PASS",
+      "evidence": "Diff audit and static grep of src/quota/cursor.ts confirm zero child_process/exec/spawn/Keychain/writeFile calls and zero refresh_token invocation (comment only). readCursorAuth preserves ~/.cursor/auth.json and state.vscdb priority, falls back read-only to $GROK_HOME/auth.json cursor::session when missing or expired, rejects xai- prefixed tokens and auth_mode='api_key', preserves first expired candidate's accountKey/planHint when JWT sub matches, and isolates different subs. createCursorProvider fetches GetPlanInfo best-effort only when GetCurrentPeriodUsage yields >=1 snapshot and lacks planName/plan_name/planHint, adding rawJson.label and rawJson.isMerged:true only when body.isMerged === true; failures degrade cleanly without affecting primary snapshots or leaking tokens. Independent temp-dir probes verified: xai- rejection, auth_mode='api_key' rejection, expired ~/.cursor/auth.json + valid state.vscdb priority, expired state.vscdb same-sub accountKey+planHint retention, expired-first retention when both are expired, past explicit expires_at overriding future JWT exp, malformed base64/non-object JWT handling, GetPlanInfo non-200/missing planInfo/isMerged:false/thrown secret error safety, skipping GetPlanInfo on planName and plan_name and empty unavailable usage, auth_mode absent + access_token + GROK_HOME override, and win32 APPDATA lookup. Live read-only redacted check returned readCursorAuth={found:true, accountKey:'default', tokenLen:572, hasPlanHint:false} and createCursorProvider.fetch={errorCode:null, snapshotCount:3, plan.rawJson:{label:'Premium', isMerged:true}, plan_included.utilization:0.108776, plan_auto.utilization:0.108776, resetsAt:'2027-01-05T09:37:56.039Z', limit_window_seconds:604800}. Both auth.json files had unchanged mtimeMs.",
+      "steps_to_reproduce": "Inspect git -c core.fileMode=false diff -- src/quota/cursor.ts and run PATH=\"/opt/homebrew/bin:/usr/local/bin:$PATH\" npx vitest run tests/quota/cursor.test.ts tests/evaluator/bl-grok-support.test.ts."
+    },
+    {
+      "feature_id": "F003",
+      "result": "PASS",
+      "evidence": "tests/parsers/grok-build.test.ts (7/7 passing) adds diagnoseGrokBuild cursor::session oidc recognition and secret/user_id non-leakage coverage. tests/quota/cursor.test.ts (8/8 passing) adds readGrokAuthFile rejection for cursor::session/oidc, readCursorAuth GROK_HOME fallback, valid ~/.cursor/auth.json priority, expired same-sub accountKey/planHint retention, different-sub isolation, auth_mode='api_key' rejection, GetPlanInfo planName+isMerged enrichment, and thrown-error degradation. tests/quota/grok-build.test.ts (6/6) and tests/evaluator/bl-grok-support.test.ts (14/14) pass. All L1 gates passed independently: npm run verify (exit 0, Prisma Client v5.22.0 + tsc --noEmit), npm run lint (exit 0, --max-warnings=0), targeted vitest (4/4 files, 35/35 tests), and full npm run test (185 passed | 75 skipped (260) files; 2119 passed | 222 skipped (2341) tests, 14.77s). Minor test-assertion gap noted as low-risk soft-watch S4 (explicit xai- key with auth_mode='oidc' and non-200/missing-planInfo/skip GetPlanInfo unit cases were verified by evaluator probes rather than committed unit tests).",
+      "steps_to_reproduce": "Run PATH=\"/opt/homebrew/bin:/usr/local/bin:$PATH\" npm run verify && npm run lint && npx vitest run tests/parsers/grok-build.test.ts tests/quota/cursor.test.ts tests/quota/grok-build.test.ts tests/evaluator/bl-grok-support.test.ts && npm run test."
+    },
+    {
+      "feature_id": "F004",
+      "result": "PASS",
+      "evidence": "Independent Evaluator completed Round 1 acceptance in isolated context with zero product/test code edits, zero commits, zero pushes, and zero mutations to ~/.grok/, ~/.cursor/, or ~/.tokenizer/. Verified diff scope (only src/parsers/grok-build.ts, src/quota/cursor.ts, tests/parsers/grok-build.test.ts, tests/quota/cursor.test.ts plus state files), ran verify/lint/targeted/full tests, executed 13 temp-dir edge-case assertions + 1 diagnostic observation, executed strictly redacted read-only check against local ~/.grok/auth.json and ~/.cursor/auth.json confirming zero secret/email/user_id output and unchanged file mtimes, and persisted verdict JSON and signoff report under docs/test-reports/.",
+      "steps_to_reproduce": "Read docs/test-reports/BL-GROK-OIDC-QUOTA-COMPAT-signoff-2026-12-30.md."
+    }
+  ],
+  "soft_watch_status": [
+    {
+      "id": "S1",
+      "status": "open-low-risk",
+      "note": "src/parsers/grok-build.ts:598-605 summarizeGrokAuthStatus omits mode !== 'api_key' on the k === 'cursor::session' branch, so a synthetic cursor::session entry with auth_mode='api_key' and a non-xai- key reports 'cursor oidc session (quota tracked via cursor provider)' while readCursorAuth rejects it. Real Grok API keys use xai- and are already rejected. Disposition: add mode !== 'api_key' in the next batch touching src/parsers/grok-build.ts."
+    },
+    {
+      "id": "S2",
+      "status": "open-low-risk",
+      "note": "issuer?.includes('cursor') substring check in src/parsers/grok-build.ts:604 and src/quota/cursor.ts:246 would match arbitrary URLs containing 'cursor' in query/path (local auth.json only, low risk). Disposition: tighten to URL hostname check if oidc_issuer parsing is touched in a future auth-hardening batch."
+    },
+    {
+      "id": "S3",
+      "status": "open-low-risk",
+      "note": "In src/quota/cursor.ts:56-65, 259, 495-498, isTokenExpired trusts parseable explicitExpiresAt over JWT exp, and a same-sub expired preferred entry carrying planHint sets hasPlanName=true so GetPlanInfo is skipped (retaining prior planHint until primary auth refreshes). Disposition: accepted as designed; revisit only if stale expires_at or plan-upgrade lag appears in practice."
+    },
+    {
+      "id": "S4",
+      "status": "open-low-risk",
+      "note": "tests/quota/cursor.test.ts:104-115 comment mentions xai- API keys but asserts auth_mode='api_key' with grokJwt only, and lines 356-375 test thrown-error GetPlanInfo degradation only (not non-200 / missing planInfo / isMerged:false / skip-when-planName-present; all verified independently via evaluator probes). Disposition: expand unit assertions the next time tests/quota/cursor.test.ts is edited."
+    }
+  ]
+}

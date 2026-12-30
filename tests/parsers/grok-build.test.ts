@@ -320,6 +320,32 @@ describe("parseGrokBuildUsage", () => {
     expect(diagnoseGrokBuild(join(root, "missing-home"))).toEqual([]);
   });
 
+  it("diagnoses cursor::session oidc auth.json accurately without leaking tokens or user ids", () => {
+    const root = makeTempDir();
+    const grokDir = join(root, ".grok");
+    mkdirSync(grokDir, { recursive: true });
+    const secretJwt = "eyJhbGciOiJSUzI1NiJ9.cursor_oidc_secret_never_print";
+    writeFileSync(
+      join(grokDir, "auth.json"),
+      JSON.stringify({
+        "cursor::session": {
+          auth_mode: "oidc",
+          oidc_issuer: "https://cursor.com",
+          key: secretJwt,
+          refresh_token: "refresh-secret-never-print",
+          user_id: "user_secret_id_never_print",
+        },
+      })
+    );
+
+    const diag = diagnoseGrokBuild(root).join("\n");
+    expect(diag).toContain("auth.json status: cursor oidc session (quota tracked via cursor provider)");
+    expect(diag).not.toContain("api_key only");
+    expect(diag).not.toContain(secretJwt);
+    expect(diag).not.toContain("refresh-secret-never-print");
+    expect(diag).not.toContain("user_secret_id_never_print");
+  });
+
   it("parses agent-host 2.x usage.json with shared turnNumber parent+subagent turns and migrated meta.json", () => {
     const root = makeTempDir();
     const nomosDir = join(root, "ext", "nomos");

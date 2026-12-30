@@ -595,6 +595,15 @@ function summarizeGrokAuthStatus(authPath: string): string {
     if (hasOauth) return "oauth configured";
     const flatToken = cleanString(parsed.key) ?? cleanString(parsed.access_token);
     if (flatToken && cleanString(parsed.auth_mode) === "oauth") return "oauth configured";
+    const hasCursorOidc = entries.some(([k, v]) => {
+      if (!isPlainObject(v)) return false;
+      const token = cleanString(v.key) ?? cleanString(v.access_token);
+      if (!token || token.startsWith("xai-")) return false;
+      const mode = cleanString(v.auth_mode)?.toLowerCase();
+      const issuer = cleanString(v.oidc_issuer)?.toLowerCase();
+      return k === "cursor::session" || (mode === "oidc" && Boolean(issuer?.includes("cursor")));
+    });
+    if (hasCursorOidc) return "cursor oidc session (quota tracked via cursor provider)";
     return "present (no oauth session; api_key only)";
   } catch {
     return "unreadable";

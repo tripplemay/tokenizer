@@ -1,54 +1,56 @@
 {
   "status": "done",
-  "user_goal": "BL-GROK-AGENT-HOST-FIX：修复本机 Grok Build 升级到 agent-host 2.0.31 后不再写入 updates.jsonl，导致最近一小时及切换后 Grok Build 事件无法采集上报的问题。",
-  "total_features": 3,
-  "completed_features": 3,
-  "fix_rounds": 1,
-  "current_sprint": "BL-GROK-AGENT-HOST-FIX",
+  "user_goal": "BL-GROK-OIDC-QUOTA-COMPAT：修正 diagnose grok-build 对 Cursor OIDC 会话的误报，为 cursorProvider 增加 $GROK_HOME/auth.json cursor::session 只读兜底（防 accountKey 分裂）及容错 GetPlanInfo 套餐名补齐；保持 readGrokAuthFile 拒绝 cursor::session/oidc。",
+  "total_features": 4,
+  "completed_features": 4,
+  "fix_rounds": 0,
+  "current_sprint": "BL-GROK-OIDC-QUOTA-COMPAT",
   "dashboard_url": null,
-  "last_updated": "2026-12-30T14:05:30Z",
+  "last_updated": "2026-12-30T14:54:00Z",
   "reference_docs": [],
   "docs": {
     "spec": null,
     "test_cases": null,
-    "signoff": "docs/test-reports/BL-GROK-AGENT-HOST-FIX-signoff-2026-12-30.md",
+    "signoff": "docs/test-reports/BL-GROK-OIDC-QUOTA-COMPAT-signoff-2026-12-30.md",
     "framework_reviewed": false
   },
   "role_assignments": null,
   "evaluator_feedback": {
-    "round": 2,
-    "verdict": "PASS",
-    "verdict_file": "docs/test-reports/BL-GROK-AGENT-HOST-FIX-verdict-r2-2026-12-30.json",
+    "summary": "BL-GROK-OIDC-QUOTA-COMPAT 首轮独立 Evaluator 验收全 PASS（4/4，fix_rounds=0）；verify/lint/targeted(35/35)/full(185 files, 2119 tests)、13 项临时目录边缘断言与本机只读脱敏核验全部通过，4 项低风险 Soft-watch（S1-S4）已明文记账处置方案（零 commit / 零 push）。",
+    "pass_count": 4,
+    "partial_count": 0,
+    "fail_count": 0,
+    "issues": [],
+    "overall_verdict": "PASS",
+    "verdict_file": "docs/test-reports/BL-GROK-OIDC-QUOTA-COMPAT-verdict-2026-12-30.json",
     "blocking_defects": [],
-    "soft_watch": ["S2-residual", "S5"],
-    "resolved_from_r1": ["F001", "S1", "S3", "S4"]
+    "soft_watch": [
+      "S1: src/parsers/grok-build.ts:598-605 summarizeGrokAuthStatus omits mode !== 'api_key' on k === 'cursor::session' (add next time src/parsers/grok-build.ts is edited)",
+      "S2: issuer?.includes('cursor') substring match in src/parsers/grok-build.ts:604 and src/quota/cursor.ts:246 (tighten to hostname check on next auth hardening)",
+      "S3: isTokenExpired trusts parseable explicitExpiresAt over JWT exp and same-sub expired planHint skips GetPlanInfo (accepted as designed; revisit only if lag observed)",
+      "S4: tests/quota/cursor.test.ts lacks literal xai- key with auth_mode='oidc' and non-200/missing-planInfo/isMerged:false/skip-GetPlanInfo unit tests (verified by evaluator probes; expand next time file is touched)"
+    ]
   },
   "generator_handoff": {
-    "batch": "BL-GROK-AGENT-HOST-FIX",
-    "fix_round": 1,
-    "addressed_defects": [
-      "F001: src/parsers/grok-build.ts now evaluates statStable unconditionally (with or without config.cursor) using lstatSync preStat/postStat (isFile, !isSymbolicLink, mtimeMs, size, ino, dev) and pushes a warning while leaving cursor unadvanced on mismatch.",
-      "S1: Wrote config.cursor.files[pathCacheKey(file)] = { mtimeMs: preStat.mtimeMs, size: preStat.size } directly to remove the third statSync TOCTOU inside recordFile().",
-      "S2: Switched agent-host preStat/postStat to lstatSync and skipped non-regular/symlink files with a warning before reading.",
-      "S3: Restricted rawJson.costUsdTicks in buildCompactAgentHostRawJson to non-negative finite numbers (>= 0) matching resolveCostUsd.",
-      "S4: Added agent-host usage.json + negative costUsdTicks assertions to the GROK_HOME test in tests/parsers/grok-build.test.ts and created tests/parsers/grok-build-agent-host-race.test.ts for stat mismatch (with/without cursor) and post-discovery symlink swap."
-    ],
+    "batch": "BL-GROK-OIDC-QUOTA-COMPAT",
+    "fix_round": 0,
     "changed_files": [
       "src/parsers/grok-build.ts",
+      "src/quota/cursor.ts",
       "tests/parsers/grok-build.test.ts",
-      "tests/parsers/grok-build-agent-host-race.test.ts"
+      "tests/quota/cursor.test.ts"
     ],
     "commands_run": [
       "npm run verify -> exit 0 (Prisma Client v5.22.0, tsc --noEmit passed)",
       "npm run lint -> exit 0 (eslint app src --ext .ts,.tsx --max-warnings=0)",
-      "npm run test -> exit 0 (185 passed | 75 skipped (260) files; 2115 passed | 222 skipped (2337) tests)"
+      "npm run test -> exit 0 (185 passed | 75 skipped (260) files; 2119 passed | 222 skipped (2341) tests)",
+      "npx tsx read-only check -> diagnoseGrokBuild shows 'cursor oidc session (quota tracked via cursor provider)', readGrokAuthFile===null, readCursorAuth found default (tokenLen 572), createCursorProvider.fetch returned 3 snapshots (plan, plan_included 0.108776, plan_auto 0.108776, error undefined)"
     ]
   },
   "session_notes": {
-    "planning": "【BL-GROK-AGENT-HOST-FIX planning->building，2026-12-30】根因已核验：~/.local/bin/grok 指向 agent-host 2.0.31，实时用量写入 ~/.grok/agent-host/sessions/<sid>/usage.json（配套 meta.json），不再写 updates.jsonl 也不触发 Cursor stop hook；用户已确认修复方案。",
-    "building": "【BL-GROK-AGENT-HOST-FIX building->verifying，2026-12-30，2/3】已修改 src/parsers/grok-build.ts 与 tests/parsers/grok-build.test.ts；首轮 Evaluator 判定 PARTIAL（F001 stat 不一致未记 warning）。",
-    "fixing_r1": "【BL-GROK-AGENT-HOST-FIX fixing->reverifying，2026-12-30，fix_rounds=1】已修复 F001 及 S1-S4，185/185 test files / 2115 tests 全绿，送 fresh 独立 Evaluator 复验（零 push）。",
-    "reverifying_r2": "【BL-GROK-AGENT-HOST-FIX reverifying->done，2026-12-30，Round 2 PASS，3/3】fresh 独立 Evaluator 复验 F001/F002/F003 全 PASS；Round 1 缺陷（F001 stat-mismatch warning）与 S1/S3/S4 已关闭，S2-residual（preStat→readFileSync 微秒级 O_NOFOLLOW 窗口）与 S5（既有 collect.ts/index.ts 未传 env）留作低风险 soft-watch；verify/lint/targeted(25/25)/full(185 files, 2115 tests) 及本机 ~/.grok/agent-host/sessions/ 只读核验（19/19 唯一事件、30,179,703 + 38,324 tokens、0 泄露）全绿，signoff 与 verdict-r2 已落盘（零 commit / 零 push）。"
+    "planning": "【BL-GROK-OIDC-QUOTA-COMPAT planning->building，2026-12-30】已实测确认 cursor::session 对 cli-chat-proxy.grok.com 返回 401，对 api2.cursor.sh GetCurrentPeriodUsage 和 GetPlanInfo（planName=Premium, isMerged=true）返回 200；用户确认三项一起做。",
+    "building": "【BL-GROK-OIDC-QUOTA-COMPAT building->verifying，2026-12-30，3/4】完成 F001-F003，verify/lint/test（185 passed / 2119 tests）及本机只读脱敏核验通过，进入隔离 Evaluator 验收 F004（零 push）。",
+    "verifying": "【BL-GROK-OIDC-QUOTA-COMPAT verifying->done，2026-12-30，Round 1 PASS，4/4，fix_rounds=0】独立 Evaluator 验收 F001-F004 全 PASS；readGrokAuthFile 保持拒绝 cursor::session/oidc 未改动，verify/lint(--max-warnings=0)/targeted(4 files, 35 tests)/full(185 files, 2119 tests)/13 项边缘探针及本机只读脱敏核验（plan: Premium + isMerged: true, plan_included/plan_auto: 0.108776, auth.json mtimeMs 未变，0 泄露）全绿；S1-S4 低风险 soft-watch 已明文记账，verdict 与 signoff 已落盘（零 commit / 零 push）。"
   },
   "features": [],
   "pending_gate": null,

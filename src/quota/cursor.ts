@@ -3,9 +3,11 @@ import { existsSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { agentFetch } from "@/cli/fetch";
+import { resolveGrokHome } from "@/parsers/grok-build";
 import type { QuotaProvider, QuotaProviderResult, QuotaSnapshotInput } from "./types";
 
 const CURSOR_USAGE_URL = "https://api2.cursor.sh/aiserver.v1.DashboardService/GetCurrentPeriodUsage";
+const CURSOR_PLAN_INFO_URL = "https://api2.cursor.sh/aiserver.v1.DashboardService/GetPlanInfo";
 const REQUEST_TIMEOUT_MS = 10_000;
 const MAX_ACCOUNT_KEY_LENGTH = 128;
 
@@ -19,10 +21,49 @@ export type CursorProviderDeps = {
   homeDir?: string;
   env?: Record<string, string | undefined>;
   platform?: NodeJS.Platform;
+  nowMs?: number;
   exists?: (path: string) => boolean;
   readText?: (path: string) => string;
   fetchImpl?: typeof fetch;
 };
+
+type CursorPlanMeta = {
+  isMerged?: boolean;
+};
+
+type JwtMeta = {
+  expMs: number | null;
+  sub: string | null;
+};
+
+function decodeJwtMeta(token: string): JwtMeta {
+  const parts = token.split(".");
+  if (parts.length !== 3 || !parts[1]) return { expMs: null, sub: null };
+  try {
+    const padded = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const padLen = (4 - (padded.length % 4)) % 4;
+    const payload = JSON.parse(Buffer.from(padded + "=".repeat(padLen), "base64").toString("utf8")) as unknown;
+    if (!isPlainObject(payload)) return { expMs: null, sub: null };
+    const expSec = readNum(payload.exp);
+    return {
+      expMs: expSec != null && expSec > 0 ? expSec * 1000 : null,
+      sub: cleanString(payload.sub),
+    };
+  } catch {
+    return { expMs: null, sub: null };
+  }
+}
+
+function isTokenExpired(token: string, nowMs: number, explicitExpiresAt?: string | null): boolean {
+  if (explicitExpiresAt) {
+    const ms = Date.parse(explicitExpiresAt);
+    if (Number.isFinite(ms) && ms > 0) {
+      return ms <= nowMs;
+    }
+  }
+  const { expMs } = decodeJwtMeta(token);
+  return expMs != null && expMs <= nowMs;
+}
 
 function cleanString(value: unknown): string | null {
   if (typeof value !== "string") return null;
@@ -100,18 +141,32 @@ function candidateStateDbPaths(
   return [join(xdgConfig, "Cursor", "User", "globalStorage", "state.vscdb")];
 }
 
-// Read-only credential lookup across file auth.json and Cursor IDE state.vscdb.
+// Read-only credential lookup across file auth.json, Cursor IDE state.vscdb,
+// and $GROK_HOME/auth.json (cursor::session OIDC fallback for unified agent-host).
 // Never invokes OS Keychain / security CLI and never touches refresh_token.
 export function readCursorAuth(deps?: {
   homeDir?: string;
   env?: Record<string, string | undefined>;
   platform?: NodeJS.Platform;
+  nowMs?: number;
   exists?: (path: string) => boolean;
   readText?: (path: string) => string;
 }): CursorAuth | null {
   const homeDir = deps?.homeDir ?? homedir();
+  const nowMs = deps?.nowMs ?? Date.now();
   const exists = deps?.exists ?? existsSync;
   const readText = deps?.readText ?? ((p: string) => readFileSync(p, "utf8"));
+  const fallbackState: { entry: (CursorAuth & { sub: string | null }) | null } = { entry: null };
+
+  const considerCandidate = (candidate: CursorAuth, explicitExpiresAt?: string | null): CursorAuth | null => {
+    if (!isTokenExpired(candidate.accessToken, nowMs, explicitExpiresAt)) {
+      return candidate;
+    }
+    if (!fallbackState.entry) {
+      fallbackState.entry = { ...candidate, sub: decodeJwtMeta(candidate.accessToken).sub };
+    }
+    return null;
+  };
 
   for (const file of candidateAuthPaths(homeDir, deps?.env)) {
     if (!exists(file)) continue;
@@ -127,7 +182,8 @@ export function readCursorAuth(deps?: {
         "default"
       ).slice(0, MAX_ACCOUNT_KEY_LENGTH);
       const planHint = cleanString(parsed.plan) ?? cleanString(parsed.subscriptionTier) ?? undefined;
-      return { accessToken, accountKey, ...(planHint ? { planHint } : {}) };
+      const selected = considerCandidate({ accessToken, accountKey, ...(planHint ? { planHint } : {}) });
+      if (selected) return selected;
     } catch {
       // Try next file candidate.
     }
@@ -157,7 +213,8 @@ export function readCursorAuth(deps?: {
       if (!accessToken) continue;
       const accountKey = (kv.get("cursorAuth/cachedEmail") ?? "default").slice(0, MAX_ACCOUNT_KEY_LENGTH);
       const planHint = kv.get("cursorAuth/stripeMembershipType");
-      return { accessToken, accountKey, ...(planHint ? { planHint } : {}) };
+      const selected = considerCandidate({ accessToken, accountKey, ...(planHint ? { planHint } : {}) });
+      if (selected) return selected;
     } catch {
       // Locked or corrupted state.vscdb — fail quietly without blocking other providers.
     } finally {
@@ -169,13 +226,67 @@ export function readCursorAuth(deps?: {
     }
   }
 
+  // Fallback: $GROK_HOME/auth.json cursor::session written by unified agent-host.
+  // Reuses an earlier expired candidate's accountKey when JWT sub matches so
+  // switching from ~/.cursor/auth.json does not split an existing card.
+  const grokAuthPath = join(resolveGrokHome(homeDir, deps?.env), "auth.json");
+  if (exists(grokAuthPath)) {
+    try {
+      const parsed = JSON.parse(readText(grokAuthPath)) as unknown;
+      if (isPlainObject(parsed)) {
+        const entry = isPlainObject(parsed["cursor::session"]) ? parsed["cursor::session"] : null;
+        if (entry) {
+          const accessToken = cleanString(entry.key) ?? cleanString(entry.access_token);
+          const mode = cleanString(entry.auth_mode)?.toLowerCase();
+          const issuer = cleanString(entry.oidc_issuer)?.toLowerCase();
+          const isCursorOidc =
+            Boolean(accessToken) &&
+            !accessToken!.startsWith("xai-") &&
+            mode !== "api_key" &&
+            (mode === "oidc" || !mode || Boolean(issuer?.includes("cursor")));
+          if (accessToken && isCursorOidc) {
+            const candidateSub = decodeJwtMeta(accessToken).sub;
+            const priorExpired = fallbackState.entry;
+            const sameAccount =
+              priorExpired !== null &&
+              priorExpired.sub !== null &&
+              candidateSub !== null &&
+              priorExpired.sub === candidateSub;
+            const accountKey = (
+              sameAccount
+                ? priorExpired.accountKey
+                : cleanString(entry.email) ?? cleanString(entry.user_id) ?? cleanString(entry.userId) ?? "default"
+            ).slice(0, MAX_ACCOUNT_KEY_LENGTH);
+            const planHint = sameAccount ? priorExpired.planHint : undefined;
+            const selected = considerCandidate(
+              { accessToken, accountKey, ...(planHint ? { planHint } : {}) },
+              cleanString(entry.expires_at)
+            );
+            if (selected) return selected;
+          }
+        }
+      }
+    } catch {
+      // Malformed grok auth.json — ignore silently.
+    }
+  }
+
+  const finalExpired = fallbackState.entry;
+  if (finalExpired) {
+    return {
+      accessToken: finalExpired.accessToken,
+      accountKey: finalExpired.accountKey,
+      ...(finalExpired.planHint ? { planHint: finalExpired.planHint } : {}),
+    };
+  }
   return null;
 }
 
 export function mapCursorUsageToSnapshots(
   payload: unknown,
   accountKey: string,
-  planHint?: string
+  planHint?: string,
+  planMeta?: CursorPlanMeta
 ): QuotaSnapshotInput[] {
   if (!isPlainObject(payload)) return [];
   const data = payload as Record<string, unknown>;
@@ -191,7 +302,10 @@ export function mapCursorUsageToSnapshots(
       accountKey,
       windowKey: "plan",
       unit: "label",
-      rawJson: { label: planName },
+      rawJson: {
+        label: planName,
+        ...(planMeta?.isMerged === true ? { isMerged: true } : {}),
+      },
     });
   }
 
@@ -316,9 +430,38 @@ export function createCursorProvider(deps?: CursorProviderDeps): QuotaProvider {
       homeDir: deps?.homeDir,
       env: deps?.env,
       platform: deps?.platform,
+      nowMs: deps?.nowMs,
       exists: deps?.exists,
       readText: deps?.readText,
     });
+
+  const fetchPlanInfoBestEffort = async (accessToken: string): Promise<{ planName: string; isMerged?: boolean } | null> => {
+    try {
+      const response = await fetchFn(CURSOR_PLAN_INFO_URL, {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${accessToken}`,
+          "content-type": "application/json",
+          "connect-protocol-version": "1",
+          "user-agent": `tokenizer-cli/${process.env.TOKENIZER_VERSION ?? "dev"}`,
+        },
+        body: "{}",
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+      });
+      if (!response.ok) return null;
+      const body = (await response.json()) as unknown;
+      if (!isPlainObject(body)) return null;
+      const planInfo = isPlainObject(body.planInfo) ? body.planInfo : null;
+      const planName = cleanString(planInfo?.planName);
+      if (!planName) return null;
+      return {
+        planName,
+        ...(body.isMerged === true ? { isMerged: true } : {}),
+      };
+    } catch {
+      return null;
+    }
+  };
 
   return {
     id: "cursor",
@@ -358,8 +501,11 @@ export function createCursorProvider(deps?: CursorProviderDeps): QuotaProvider {
           };
         }
         const data = (await response.json()) as unknown;
-        const snapshots = mapCursorUsageToSnapshots(data, auth.accountKey, auth.planHint);
-        if (snapshots.length === 0) {
+        const hasPlanName =
+          Boolean(auth.planHint) ||
+          (isPlainObject(data) && Boolean(cleanString(data.planName) ?? cleanString(data.plan_name)));
+        const initialSnapshots = mapCursorUsageToSnapshots(data, auth.accountKey, auth.planHint);
+        if (initialSnapshots.length === 0) {
           const msg =
             isPlainObject(data) && typeof data.displayMessage === "string" && data.displayMessage.trim()
               ? data.displayMessage.trim()
@@ -369,6 +515,18 @@ export function createCursorProvider(deps?: CursorProviderDeps): QuotaProvider {
             accountKey: auth.accountKey,
             error: { code: "unavailable", message: msg },
           };
+        }
+        let snapshots = initialSnapshots;
+        if (!hasPlanName) {
+          const fetchedPlan = await fetchPlanInfoBestEffort(auth.accessToken);
+          if (fetchedPlan) {
+            snapshots = mapCursorUsageToSnapshots(
+              data,
+              auth.accountKey,
+              fetchedPlan.planName,
+              fetchedPlan.isMerged ? { isMerged: true } : undefined
+            );
+          }
         }
         return { snapshots, accountKey: auth.accountKey };
       } catch (err) {
