@@ -1,6 +1,6 @@
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join, relative, sep } from "node:path";
-import { appendStartOffset, recordFile, shouldSkipAppendOnlyFile } from "@/cli/cursor";
+import { appendStartOffset, recordFile, shouldSkipAppendOnlyFile, shouldSkipFile } from "@/cli/cursor";
 import { findWorkspaceFromPath, inferProjectName } from "@/cli/project";
 import { findLineStartOffset, forEachJsonlLineFrom } from "@/parsers/jsonl";
 import { pathCacheKey } from "@/shared/path";
@@ -39,6 +39,28 @@ type GrokUpdateTarget = {
   sessionDir: string;
   encodedCwd: string | null;
   sessionDirName: string;
+};
+
+type GrokAgentHostUsageTarget = {
+  file: string;
+  sessionDir: string;
+  sessionDirName: string;
+};
+
+type GrokAgentHostMeta = {
+  workspacePath: string | null;
+  sessionId: string | null;
+};
+
+type GrokAgentHostTurn = GrokModelUsageEntry & {
+  turnNumber?: unknown;
+  endedAt?: unknown;
+  turnId?: unknown;
+  turnCount?: unknown;
+  primaryModelId?: unknown;
+  costIsPartial?: unknown;
+  usageIsIncomplete?: unknown;
+  modelUsage?: Record<string, GrokModelUsageEntry>;
 };
 
 function cleanString(value: unknown): string | null {
@@ -138,6 +160,148 @@ function discoverSessionUpdates(sessionsRoot: string): GrokUpdateTarget[] {
   return targets;
 }
 
+function discoverAgentHostUsageFiles(agentHostSessionsRoot: string): GrokAgentHostUsageTarget[] {
+  if (!existsSync(agentHostSessionsRoot)) return [];
+  let entries;
+  try {
+    entries = readdirSync(agentHostSessionsRoot, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+  entries.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+
+  const targets: GrokAgentHostUsageTarget[] = [];
+  for (const entry of entries) {
+    if (entry.isSymbolicLink() || !entry.isDirectory()) continue;
+    const sessionDir = join(agentHostSessionsRoot, entry.name);
+    const usageFile = join(sessionDir, "usage.json");
+    try {
+      const st = lstatSync(usageFile);
+      if (!st.isFile() || st.isSymbolicLink()) continue;
+    } catch {
+      continue;
+    }
+    targets.push({ file: usageFile, sessionDir, sessionDirName: entry.name });
+  }
+  return targets;
+}
+
+function readAgentHostMeta(sessionDir: string): GrokAgentHostMeta {
+  const metaPath = join(sessionDir, "meta.json");
+  try {
+    const st = lstatSync(metaPath);
+    if (!st.isFile() || st.isSymbolicLink()) {
+      return { workspacePath: null, sessionId: null };
+    }
+    const parsed = JSON.parse(readFileSync(metaPath, "utf8")) as unknown;
+    if (!isPlainObject(parsed)) {
+      return { workspacePath: null, sessionId: null };
+    }
+    const workspacePaths = Array.isArray(parsed.workspacePaths) ? parsed.workspacePaths : [];
+    const firstWorkspace = workspacePaths.map(cleanString).find((v): v is string => v !== null) ?? null;
+    return {
+      workspacePath: firstWorkspace,
+      sessionId: cleanString(parsed.sessionId),
+    };
+  } catch {
+    return { workspacePath: null, sessionId: null };
+  }
+}
+
+function buildCompactAgentHostRawJson(
+  turn: GrokAgentHostTurn,
+  entry: GrokModelUsageEntry
+): Record<string, unknown> {
+  return {
+    sourceFormat: "agent-host-usage",
+    ...(typeof turn.turnNumber === "number" && Number.isFinite(turn.turnNumber)
+      ? { turnNumber: turn.turnNumber }
+      : {}),
+    ...(typeof entry.modelCalls === "number" && Number.isFinite(entry.modelCalls)
+      ? { modelCalls: entry.modelCalls }
+      : {}),
+    ...(typeof entry.apiDurationMs === "number" && Number.isFinite(entry.apiDurationMs)
+      ? { apiDurationMs: entry.apiDurationMs }
+      : {}),
+    ...(typeof turn.turnCount === "number" && Number.isFinite(turn.turnCount)
+      ? { numTurns: turn.turnCount }
+      : {}),
+    ...(typeof entry.costUsdTicks === "number" && Number.isFinite(entry.costUsdTicks) && entry.costUsdTicks >= 0
+      ? { costUsdTicks: entry.costUsdTicks }
+      : {}),
+    ...(typeof turn.costIsPartial === "boolean" ? { costIsPartial: turn.costIsPartial } : {}),
+    ...(typeof turn.usageIsIncomplete === "boolean" ? { usageIsIncomplete: turn.usageIsIncomplete } : {}),
+  };
+}
+
+function resolveIsoTimestamp(value: unknown): string | null {
+  if (typeof value === "string" && value.trim()) {
+    return normalizeToUtcIso(value.trim());
+  }
+  return null;
+}
+
+function normalizeModelUsageEntries(
+  rawModelUsage: unknown,
+  fallbackModel: string | null,
+  fallbackEntry: GrokModelUsageEntry
+): Array<[string | null, GrokModelUsageEntry]> {
+  const entries: Array<[string | null, GrokModelUsageEntry]> = isPlainObject(rawModelUsage)
+    ? Object.entries(rawModelUsage)
+        .filter(([, value]) => isPlainObject(value))
+        .map(([modelKey, value]) => [cleanString(modelKey), value as GrokModelUsageEntry])
+    : [];
+  if (entries.length === 0) {
+    entries.push([fallbackModel, fallbackEntry]);
+  }
+  return entries;
+}
+
+function buildUsageEventFromEntry(params: {
+  sourceEventId: string;
+  projectName: string | null;
+  sessionId: string;
+  workspacePath: string | null;
+  gitBranch: string | null;
+  model: string | null;
+  entry: GrokModelUsageEntry;
+  occurredAt: string;
+  rawJson: Record<string, unknown>;
+}): UsageEventInput | null {
+  // Verified Grok Build schema invariant (legacy updates.jsonl and agent-host
+  // 2.x usage.json): inputTokens already includes cachedReadTokens +
+  // cacheCreationTokens, and outputTokens already includes reasoningTokens.
+  const cachedInputTokens = normalizeTokenCount(params.entry.cachedReadTokens);
+  const cacheWriteTokens = normalizeTokenCount(params.entry.cacheCreationTokens);
+  const rawInput = normalizeTokenCount(params.entry.inputTokens);
+  const inputTokens = Math.max(rawInput, cachedInputTokens + cacheWriteTokens);
+  const outputTokens = normalizeTokenCount(params.entry.outputTokens);
+  const reasoningOutputTokens = normalizeTokenCount(params.entry.reasoningTokens);
+  const totalTokens = inputTokens + outputTokens;
+  if (totalTokens === 0) return null;
+
+  const costUsd = resolveCostUsd(params.entry.costUsdTicks);
+
+  return {
+    source: "grok-build",
+    sourceEventId: params.sourceEventId,
+    projectName: params.projectName,
+    sessionId: params.sessionId,
+    workspacePath: params.workspacePath,
+    gitBranch: params.gitBranch,
+    model: params.model,
+    inputTokens,
+    outputTokens,
+    cachedInputTokens,
+    cacheWriteTokens,
+    reasoningOutputTokens,
+    totalTokens,
+    ...(costUsd != null ? { costUsd } : {}),
+    occurredAt: params.occurredAt,
+    rawJson: params.rawJson,
+  };
+}
+
 function resolveTimestamp(row: Record<string, unknown>, meta: Record<string, unknown> | null, fallbackIso: string): string {
   const agentTs = meta?.agentTimestampMs;
   if (typeof agentTs === "number" && Number.isFinite(agentTs) && agentTs > 0) {
@@ -202,7 +366,7 @@ function buildCompactRawJson(
       ? { elapsedMs: update.elapsed_ms }
       : {}),
     ...(typeof numTurns === "number" && Number.isFinite(numTurns) ? { numTurns } : {}),
-    ...(typeof entry.costUsdTicks === "number" && Number.isFinite(entry.costUsdTicks)
+    ...(typeof entry.costUsdTicks === "number" && Number.isFinite(entry.costUsdTicks) && entry.costUsdTicks >= 0
       ? { costUsdTicks: entry.costUsdTicks }
       : {}),
   };
@@ -216,129 +380,200 @@ export function parseGrokBuildUsage(
   const events: UsageEventInput[] = [];
   const grokHome = resolveGrokHome(config.homeDir, env);
   const sessionsRoot = join(grokHome, "sessions");
-  if (!existsSync(sessionsRoot)) {
-    return { events, warnings };
+  const agentHostSessionsRoot = join(grokHome, "agent-host", "sessions");
+  const seenEventIds = new Set<string>();
+
+  if (existsSync(sessionsRoot)) {
+    const targets = discoverSessionUpdates(sessionsRoot);
+
+    for (const target of targets) {
+      const { file, sessionDir, encodedCwd, sessionDirName } = target;
+      if (config.cursor && shouldSkipAppendOnlyFile(file, config.cursor)) continue;
+      const emitAfter = config.cursor ? appendStartOffset(file, config.cursor) : 0;
+      const saved = config.cursor?.files[pathCacheKey(file)];
+
+      const summary = readSummaryMeta(sessionDir, sessionsRoot);
+      const decodedCwd = safeDecodeSegment(encodedCwd);
+      const cwdCandidate = summary.cwd ?? decodedCwd;
+      const workspacePath = cwdCandidate ? findWorkspaceFromPath(cwdCandidate, config.projectRoots) : null;
+      const projectName = inferProjectName(workspacePath);
+
+      let fallbackTime: string;
+      try {
+        fallbackTime = statSync(file).mtime.toISOString();
+      } catch {
+        fallbackTime = new Date().toISOString();
+      }
+
+      let streamResult: { byteLength: number; lineCount: number | undefined };
+      try {
+        const startLineNumber =
+          emitAfter > 0 && saved?.lineCount !== undefined && findLineStartOffset(file, emitAfter) === emitAfter
+            ? saved.lineCount + 1
+            : undefined;
+        streamResult = forEachJsonlLineFrom(
+          file,
+          emitAfter,
+          ({ text: line, endOffset, getLineNumber }) => {
+            if (endOffset <= emitAfter) return;
+            if (!line.trim()) return;
+
+            let row: Record<string, unknown>;
+            try {
+              row = JSON.parse(line) as Record<string, unknown>;
+            } catch (error) {
+              warnings.push(`Failed to parse Grok Build ${file}:${getLineNumber()}: ${(error as Error).message}`);
+              return;
+            }
+            if (!isPlainObject(row)) return;
+
+            const envelope = extractTurnEnvelope(row);
+            if (!envelope) return;
+
+            const { update, meta } = envelope;
+            const usage = isPlainObject(update.usage) ? (update.usage as GrokTurnUsage) : null;
+            if (!usage) return;
+
+            const sessionId = envelope.sessionId ?? summary.sessionId ?? sessionDirName;
+            const turnKey = cleanString(meta?.eventId) ?? cleanString(update.prompt_id) ?? `line-${getLineNumber()}`;
+            const occurredAt = resolveTimestamp(row, meta, fallbackTime);
+            const modelEntries = normalizeModelUsageEntries(usage.modelUsage, summary.fallbackModel, usage);
+
+            for (const [model, entry] of modelEntries) {
+              const sourceEventId = `grok-build:${sessionId}:${turnKey}:${model ?? "unknown"}`;
+              if (seenEventIds.has(sourceEventId)) continue;
+              const event = buildUsageEventFromEntry({
+                sourceEventId,
+                projectName,
+                sessionId,
+                workspacePath,
+                gitBranch: summary.gitBranch,
+                model,
+                entry,
+                occurredAt,
+                rawJson: buildCompactRawJson(update, entry, usage.numTurns),
+              });
+              if (!event) continue;
+              seenEventIds.add(sourceEventId);
+              events.push(event);
+            }
+          },
+          { startLineNumber }
+        );
+      } catch (error) {
+        warnings.push(`Failed to read Grok Build session ${file}: ${(error as Error).message}`);
+        continue;
+      }
+
+      if (config.cursor) {
+        recordFile(
+          file,
+          config.cursor,
+          streamResult.byteLength,
+          streamResult.lineCount !== undefined ? { lineCount: streamResult.lineCount } : undefined
+        );
+      }
+    }
   }
 
-  const seenEventIds = new Set<string>();
-  const targets = discoverSessionUpdates(sessionsRoot);
+  if (existsSync(agentHostSessionsRoot)) {
+    const agentHostTargets = discoverAgentHostUsageFiles(agentHostSessionsRoot);
 
-  for (const target of targets) {
-    const { file, sessionDir, encodedCwd, sessionDirName } = target;
-    if (config.cursor && shouldSkipAppendOnlyFile(file, config.cursor)) continue;
-    const emitAfter = config.cursor ? appendStartOffset(file, config.cursor) : 0;
-    const saved = config.cursor?.files[pathCacheKey(file)];
+    for (const target of agentHostTargets) {
+      const { file, sessionDir, sessionDirName } = target;
+      if (config.cursor && shouldSkipFile(file, config.cursor)) continue;
 
-    const summary = readSummaryMeta(sessionDir, sessionsRoot);
-    const decodedCwd = safeDecodeSegment(encodedCwd);
-    const cwdCandidate = summary.cwd ?? decodedCwd;
-    const workspacePath = cwdCandidate ? findWorkspaceFromPath(cwdCandidate, config.projectRoots) : null;
-    const projectName = inferProjectName(workspacePath);
+      let preStat;
+      let raw: string;
+      let postStat;
+      try {
+        preStat = lstatSync(file);
+        if (!preStat.isFile() || preStat.isSymbolicLink()) {
+          warnings.push(`Skipped non-regular Grok Build agent-host usage ${file}`);
+          continue;
+        }
+        raw = readFileSync(file, "utf8");
+        postStat = lstatSync(file);
+      } catch (error) {
+        warnings.push(`Failed to read Grok Build agent-host usage ${file}: ${(error as Error).message}`);
+        continue;
+      }
 
-    let fallbackTime: string;
-    try {
-      fallbackTime = statSync(file).mtime.toISOString();
-    } catch {
-      fallbackTime = new Date().toISOString();
-    }
+      const statStable =
+        postStat.isFile() &&
+        !postStat.isSymbolicLink() &&
+        postStat.mtimeMs === preStat.mtimeMs &&
+        postStat.size === preStat.size &&
+        postStat.ino === preStat.ino &&
+        postStat.dev === preStat.dev;
 
-    let streamResult: { byteLength: number; lineCount: number | undefined };
-    try {
-      const startLineNumber =
-        emitAfter > 0 && saved?.lineCount !== undefined && findLineStartOffset(file, emitAfter) === emitAfter
-          ? saved.lineCount + 1
-          : undefined;
-      streamResult = forEachJsonlLineFrom(
-        file,
-        emitAfter,
-        ({ text: line, endOffset, getLineNumber }) => {
-          if (endOffset <= emitAfter) return;
-          if (!line.trim()) return;
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(raw);
+      } catch (error) {
+        warnings.push(`Failed to parse Grok Build agent-host usage ${file}: ${(error as Error).message}`);
+        continue;
+      }
 
-          let row: Record<string, unknown>;
-          try {
-            row = JSON.parse(line) as Record<string, unknown>;
-          } catch (error) {
-            warnings.push(`Failed to parse Grok Build ${file}:${getLineNumber()}: ${(error as Error).message}`);
-            return;
-          }
-          if (!isPlainObject(row)) return;
+      if (!isPlainObject(parsed) || !Array.isArray(parsed.turns)) {
+        warnings.push(`Invalid Grok Build agent-host usage ${file}: expected object with turns array`);
+        continue;
+      }
 
-          const envelope = extractTurnEnvelope(row);
-          if (!envelope) return;
+      const meta = readAgentHostMeta(sessionDir);
+      const workspacePath = meta.workspacePath
+        ? findWorkspaceFromPath(meta.workspacePath, config.projectRoots)
+        : null;
+      const projectName = inferProjectName(workspacePath);
+      const sessionId = cleanString(parsed.sessionId) ?? meta.sessionId ?? sessionDirName;
+      const sessionSummary = isPlainObject(parsed.session) ? parsed.session : null;
+      const sessionFallbackModel = cleanString(sessionSummary?.primaryModelId);
+      const snapshotUpdatedAt = resolveIsoTimestamp(parsed.updatedAt);
+      const fallbackTime = snapshotUpdatedAt ?? preStat.mtime.toISOString();
 
-          const { update, meta } = envelope;
-          const usage = isPlainObject(update.usage) ? (update.usage as GrokTurnUsage) : null;
-          if (!usage) return;
+      for (let index = 0; index < parsed.turns.length; index += 1) {
+        const rawTurn = parsed.turns[index];
+        if (!isPlainObject(rawTurn)) continue;
+        const turn = rawTurn as GrokAgentHostTurn;
 
-          const sessionId = envelope.sessionId ?? summary.sessionId ?? sessionDirName;
-          const turnKey = cleanString(meta?.eventId) ?? cleanString(update.prompt_id) ?? `line-${getLineNumber()}`;
-          const occurredAt = resolveTimestamp(row, meta, fallbackTime);
+        // turnNumber is NOT unique in agent-host usage.json (parent and subagent
+        // turns share the same turnNumber); always key on turnId when present.
+        const turnId =
+          cleanString(turn.turnId) ??
+          `turn-${typeof turn.turnNumber === "number" && Number.isSafeInteger(turn.turnNumber) ? turn.turnNumber : index + 1}-${index}`;
+        const occurredAt = resolveIsoTimestamp(turn.endedAt) ?? fallbackTime;
+        const turnFallbackModel = cleanString(turn.primaryModelId) ?? sessionFallbackModel;
+        const modelEntries = normalizeModelUsageEntries(turn.modelUsage, turnFallbackModel, turn);
 
-          const rawModelUsage = isPlainObject(usage.modelUsage) ? usage.modelUsage : null;
-          const modelEntries: Array<[string | null, GrokModelUsageEntry]> = rawModelUsage
-            ? Object.entries(rawModelUsage)
-                .filter(([, value]) => isPlainObject(value))
-                .map(([modelKey, value]) => [cleanString(modelKey), value as GrokModelUsageEntry])
-            : [];
+        for (const [model, entry] of modelEntries) {
+          const sourceEventId = `grok-build:${sessionId}:${turnId}:${model ?? "unknown"}`;
+          if (seenEventIds.has(sourceEventId)) continue;
+          const event = buildUsageEventFromEntry({
+            sourceEventId,
+            projectName,
+            sessionId,
+            workspacePath,
+            gitBranch: null,
+            model,
+            entry,
+            occurredAt,
+            rawJson: buildCompactAgentHostRawJson(turn, entry),
+          });
+          if (!event) continue;
+          seenEventIds.add(sourceEventId);
+          events.push(event);
+        }
+      }
 
-          if (modelEntries.length === 0) {
-            modelEntries.push([summary.fallbackModel, usage]);
-          }
-
-          for (const [model, entry] of modelEntries) {
-            // Verified Grok Build schema invariant: inputTokens already includes
-            // cachedReadTokens + cacheCreationTokens, and outputTokens already includes
-            // reasoningTokens.
-            const cachedInputTokens = normalizeTokenCount(entry.cachedReadTokens);
-            const cacheWriteTokens = normalizeTokenCount(entry.cacheCreationTokens);
-            const rawInput = normalizeTokenCount(entry.inputTokens);
-            const inputTokens = Math.max(rawInput, cachedInputTokens + cacheWriteTokens);
-            const outputTokens = normalizeTokenCount(entry.outputTokens);
-            const reasoningOutputTokens = normalizeTokenCount(entry.reasoningTokens);
-            const totalTokens = inputTokens + outputTokens;
-            if (totalTokens === 0) continue;
-
-            const sourceEventId = `grok-build:${sessionId}:${turnKey}:${model ?? "unknown"}`;
-            if (seenEventIds.has(sourceEventId)) continue;
-            seenEventIds.add(sourceEventId);
-
-            const costUsd = resolveCostUsd(entry.costUsdTicks);
-
-            events.push({
-              source: "grok-build",
-              sourceEventId,
-              projectName,
-              sessionId,
-              workspacePath,
-              gitBranch: summary.gitBranch,
-              model,
-              inputTokens,
-              outputTokens,
-              cachedInputTokens,
-              cacheWriteTokens,
-              reasoningOutputTokens,
-              totalTokens,
-              ...(costUsd != null ? { costUsd } : {}),
-              occurredAt,
-              rawJson: buildCompactRawJson(update, entry, usage.numTurns),
-            });
-          }
-        },
-        { startLineNumber }
-      );
-    } catch (error) {
-      warnings.push(`Failed to read Grok Build session ${file}: ${(error as Error).message}`);
-      continue;
-    }
-
-    if (config.cursor) {
-      recordFile(
-        file,
-        config.cursor,
-        streamResult.byteLength,
-        streamResult.lineCount !== undefined ? { lineCount: streamResult.lineCount } : undefined
-      );
+      // On concurrent modification, emit the already-parsed valid snapshot
+      // (idempotent via server upsert) but warn and leave the cursor unadvanced
+      // so the next run re-reads the settled file. Store preStat directly to
+      // avoid a third statSync TOCTOU window inside recordFile().
+      if (!statStable) {
+        warnings.push(`Grok Build agent-host usage ${file} changed while reading; will retry next run`);
+      } else if (config.cursor) {
+        config.cursor.files[pathCacheKey(file)] = { mtimeMs: preStat.mtimeMs, size: preStat.size };
+      }
     }
   }
 
@@ -375,11 +610,14 @@ export function diagnoseGrokBuild(
 
   const sessionsRoot = join(grokHome, "sessions");
   const targets = discoverSessionUpdates(sessionsRoot);
+  const agentHostSessionsRoot = join(grokHome, "agent-host", "sessions");
+  const agentHostTargets = discoverAgentHostUsageFiles(agentHostSessionsRoot);
   const authStatus = summarizeGrokAuthStatus(join(grokHome, "auth.json"));
 
   const lines = [
     `Grok Build home: ${grokHome}`,
     `  sessions updates.jsonl files: ${targets.length}`,
+    `  agent-host sessions usage.json files: ${agentHostTargets.length}`,
     `  auth.json status: ${authStatus}`,
   ];
   for (const target of targets.slice(0, 10)) {
@@ -387,6 +625,12 @@ export function diagnoseGrokBuild(
   }
   if (targets.length > 10) {
     lines.push(`  ... and ${targets.length - 10} more session files`);
+  }
+  for (const target of agentHostTargets.slice(0, 10)) {
+    lines.push(`  - ${target.file}`);
+  }
+  if (agentHostTargets.length > 10) {
+    lines.push(`  ... and ${agentHostTargets.length - 10} more agent-host usage files`);
   }
   return lines;
 }

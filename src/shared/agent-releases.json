@@ -178,6 +178,23 @@
         ]
       },
       "commit": "049384dfbaea0c047dd66935f1add5aa893a8724"
+    },
+    {
+      "version": "1.9.1",
+      "released_on": "2026-12-30",
+      "agent_feature_version": 11,
+      "highlights": {
+        "zh-CN": [
+          "扩展 Grok Build 解析器兼容 agent-host 2.x 的 ~/.grok/agent-host/sessions/*/usage.json 与 meta.json（保留旧版 updates.jsonl 并存解析）。",
+          "严格以 turnId（含 subagent 的 usage:<id>:...）去重避免重复 turnNumber 覆盖，按 lstatSync 快照校验并发覆写与符号链接并保持游标安全。",
+          "更新 diagnose grok-build 同步汇报 updates.jsonl 与 agent-host usage.json 数量，并保持 AGENT_FEATURE_VERSION=11 与 MIN_AGENT_FEATURE_VERSION=9 不变。"
+        ],
+        "en": [
+          "Extends the Grok Build parser to collect agent-host 2.x ~/.grok/agent-host/sessions/*/usage.json and meta.json while preserving legacy updates.jsonl coexistence.",
+          "Deduplicates strictly by turnId (including subagent usage:<id>:... entries) to avoid duplicate turnNumber collisions, with lstatSync snapshot stability checks, symlink rejection, and safe cursor updates.",
+          "Updates diagnose grok-build to report both updates.jsonl and agent-host usage.json counts while keeping AGENT_FEATURE_VERSION=11 and MIN_AGENT_FEATURE_VERSION=9 unchanged."
+        ]
+      }
     }
   ]
 }

@@ -1,0 +1,55 @@
+{
+  "batch_id": "BL-GROK-AGENT-HOST-FIX",
+  "fix_round": 1,
+  "round": 2,
+  "created_at": "2026-12-30T14:05:30Z",
+  "waiting": null,
+  "overall_verdict": "PASS",
+  "verdicts": [
+    {
+      "feature_id": "F001",
+      "result": "PASS",
+      "evidence": "Round 1 blocking defect is resolved in src/parsers/grok-build.ts (lines 489-510, 567-575). statStable now runs unconditionally (with or without config.cursor) using lstatSync for preStat and postStat checking isFile(), !isSymbolicLink(), mtimeMs, size, ino, and dev. On !statStable, a warning ('changed while reading; will retry next run') is pushed and cursor is left unadvanced while emitting the already-parsed valid snapshot (explicitly documented as idempotent via server upsert). Direct cursor write config.cursor.files[pathCacheKey(file)] = { mtimeMs: preStat.mtimeMs, size: preStat.size } eliminates the third statSync TOCTOU (S1) and omits lineCount. Both buildCompactAgentHostRawJson (line 229) and buildCompactRawJson (line 365) enforce costUsdTicks >= 0 matching resolveCostUsd (S3). Non-regular/symlink usage.json at preStat skips reading with a warning and leaves cursor unadvanced (S2 mitigated). All other F001 acceptance clauses remain verified: legacy updates.jsonl preserved and coexisting, meta.json symlink-safe, shouldSkipFile(mtimeMs+size) snapshot skip, turnId-keyed sourceEventId, token invariants, UTC normalization via normalizeToUtcIso, compact allowlisted rawJson, and diagnoseGrokBuild reporting both formats. Checks passed: npm run verify (exit 0, Prisma Client v5.22.0 + tsc --noEmit), npm run lint (exit 0, 0 errors / 0 warnings), targeted vitest (4/4 files, 25/25 tests), npm run test (185 passed | 75 skipped (260) files; 2115 passed | 222 skipped (2337) tests). Temp edge probes confirmed negative costUsdTicks omission from both costUsd and rawJson, symlink meta.json/usage.json rejection, invalid calendar/tz-less timestamp fallback, floor clamping (100/80/30/50/20 -> 110/160), array-root warning without cursor write, empty-turns cursor write without lineCount, exact cursor mtimeMs/size match, and pass-2 skip.",
+      "steps_to_reproduce": "Inspect src/parsers/grok-build.ts lines 211-234, 480-577 and run PATH=\"/opt/homebrew/bin:/usr/local/bin:$PATH\" npm run verify && npm run lint && npx vitest run tests/parsers/grok-build.test.ts tests/parsers/grok-build-agent-host-race.test.ts tests/evaluator/bl-grok-support.test.ts tests/cli/config-grok-cursor.test.ts && npm run test."
+    },
+    {
+      "feature_id": "F002",
+      "result": "PASS",
+      "evidence": "tests/parsers/grok-build.test.ts (6/6 passing) and new tests/parsers/grok-build-agent-host-race.test.ts (2/2 passing) pass with zero warnings. F002 clauses remain fully covered and S4 is resolved: host-native and migrated-from-renderer-cas meta.json, duplicate turnNumber=4 parent+subagent turnId deduplication, grok-4.7-xhigh token invariant, mtime+size snapshot cursor with corrupt JSON and missing turns array not advancing cursor, invalid endedAt safe fallback, GROK_HOME override now covering BOTH legacy updates.jsonl and agent-host usage.json plus negative costUsdTicks (lines 266-318), diagnoseGrokBuild secret non-leakage and rawJson title exclusion, coexistence with legacy updates.jsonl, plus new race tests covering preStat/postStat mismatch (with and without config.cursor, warning emitted, cursor unadvanced, next stable tick settles) and post-discovery symlink swap (events empty, warning emitted, cursor unadvanced).",
+      "steps_to_reproduce": "Run PATH=\"/opt/homebrew/bin:/usr/local/bin:$PATH\" npx vitest run tests/parsers/grok-build.test.ts tests/parsers/grok-build-agent-host-race.test.ts."
+    },
+    {
+      "feature_id": "F003",
+      "result": "PASS",
+      "evidence": "Fresh independent Round 2 Evaluator reverification completed with zero product edits, zero commits, zero pushes, and zero mutations to ~/.grok/ or ~/.tokenizer/. Verified diff scope (src/parsers/grok-build.ts, tests/parsers/grok-build.test.ts, tests/parsers/grok-build-agent-host-race.test.ts), npm run verify (exit 0), npm run lint (exit 0, 0 errors / 0 warnings), targeted vitest (4/4 files, 25/25 passed), npm run test (185 passed | 75 skipped files, 2115 passed | 222 skipped tests), and read-only ~/.grok/agent-host/sessions/ check (13 dirs, 0 symlink dirs, 2 usage.json files): 16711939-73e9-42a7-9c3b-9e24187d07a8 (host-native, nomos, /Volumes/ORICO/project/nomos, 18 events, models [grok-4.7, grok-4.7-xhigh], input=29,942,566, output=237,137, cached=27,090,944, cacheWrite=0, reasoning=49,456, totalTokens=30,179,703, occurredAt 2026-12-30T13:11:12.279Z..2026-12-30T13:42:44.387Z, 6 duplicate turnNumber pairs [4,5,6,9,10,11] all with distinct sourceEventIds, exact match to raw session summary and turn sum) and c0e8ec51-3ae5-45b0-9b33-7b634020de5a (migrated-from-renderer-cas, pelecanus, /Volumes/ORICO/project/pelecanus, 1 event, model [grok-4.7], input=38,228, output=96, cached=2,560, cacheWrite=0, reasoning=86, totalTokens=38,324, occurredAt 2026-12-07T07:54:43.859Z, exact match to raw session summary and turn sum). Combined: warnings=[], 19/19 unique sourceEventIds, invViolations=0, secretHitsInEvents=0, real events with costUsd=0, rawJsonKeys=['modelCalls','numTurns','sourceFormat','turnNumber'], diagnoseGrokBuild reports updates.jsonl=0, agent-host usage.json=2, AUTH_SECRET_LEAKED_IN_DIAG=false, TITLE_LEAKED_IN_DIAG=false.",
+      "steps_to_reproduce": "Read docs/test-reports/BL-GROK-AGENT-HOST-FIX-signoff-2026-12-30.md."
+    }
+  ],
+  "soft_watch_status": [
+    {
+      "id": "S1",
+      "status": "resolved",
+      "note": "Direct cursor write from preStat at src/parsers/grok-build.ts:574 removes the third statSync TOCTOU inside recordFile()."
+    },
+    {
+      "id": "S2-residual",
+      "status": "open-low-risk",
+      "note": "preStat/postStat now use lstatSync with isFile/!isSymbolicLink/ino/dev checks and post-discovery symlink swap is tested and skipped with warning. A theoretical microsecond window remains between preStat = lstatSync(file) (line 492) and readFileSync(file, 'utf8') (line 497) without O_NOFOLLOW; postStat detects the swap and prevents cursor advancement. Accepted as low-risk soft-watch."
+    },
+    {
+      "id": "S3",
+      "status": "resolved",
+      "note": "Both buildCompactAgentHostRawJson (line 229) and buildCompactRawJson (line 365) enforce entry.costUsdTicks >= 0 matching resolveCostUsd."
+    },
+    {
+      "id": "S4",
+      "status": "resolved",
+      "note": "GROK_HOME override test in tests/parsers/grok-build.test.ts now includes agent-host usage.json + negative costUsdTicks assertions, and tests/parsers/grok-build-agent-host-race.test.ts covers stat mismatch (with/without cursor) and post-discovery symlink swap."
+    },
+    {
+      "id": "S5",
+      "status": "open-low-risk",
+      "note": "Pre-existing non-forwarding of process.env in src/cli/collect.ts:64 and src/cli/index.ts:174 (outside batch scope). Follow up only if CLI runtime GROK_HOME override is needed."
+    }
+  ]
+}

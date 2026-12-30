@@ -1,0 +1,26 @@
+{
+  "batch_id": "BL-GROK-AGENT-HOST-FIX",
+  "fix_round": 0,
+  "created_at": "2026-12-30T14:02:19Z",
+  "waiting": null,
+  "verdicts": [
+    {
+      "feature_id": "F001",
+      "result": "PARTIAL",
+      "evidence": "Core agent-host 2.x usage.json parsing works end-to-end and passes verify (exit 0), lint (exit 0), targeted tests (23/23), full suite (184 passed | 75 skipped files, 2113 passed | 222 skipped tests), symlink/edge probes, and real local ~/.grok/agent-host/sessions/ verification (19 unique events, 0 warnings, 0 invariant violations, 0 secret hits). However, one explicit F001 acceptance clause is unmet: acceptance requires '读前/读后 stat 不一致或 JSON 损坏/缺少 turns 数组时记 warning 且不推进 cursor'. Corrupt JSON and missing turns array both push a warning and skip recordFile, but in src/parsers/grok-build.ts lines 540-542, when postStat.mtimeMs !== preStat.mtimeMs || postStat.size !== preStat.size, recordFile is skipped silently with NO warning pushed to warnings (and when config.cursor is absent, the mismatch is not checked at all). Soft-watch items (non-blocking): recordFile re-stats internally (microsecond TOCTOU window if same-size rewrite occurs between postStat and recordFile), lstatSync-to-statSync/readFileSync symlink TOCTOU, negative finite costUsdTicks kept in rawJson while costUsd is omitted, and pre-existing non-forwarding of process.env in src/cli/collect.ts and src/cli/index.ts.",
+      "steps_to_reproduce": "Inspect src/parsers/grok-build.ts lines 489-499 and 540-542. If usage.json is modified between preStat = statSync(file) and postStat = statSync(file) (producing valid JSON), recordFile is skipped (cursor not advanced) but warnings stays [] instead of recording a warning as required by F001 acceptance."
+    },
+    {
+      "feature_id": "F002",
+      "result": "PASS",
+      "evidence": "tests/parsers/grok-build.test.ts (6/6 passing) covers all clauses explicitly enumerated in F002 acceptance: host-native and migrated-from-renderer-cas meta.json (lines 310-320, 412-421), duplicate turnNumber=4 with distinct parent UUID and subagent usage:sub-1:... turnId deduplication (lines 328-384), grok-4.7-xhigh token invariant without double-counting (lines 336-352, 456-468), snapshot overwrite mtime+size incremental cursor including corrupt JSON and missing turns array not advancing cursor (lines 500-595), invalid endedAt safe fallback to updatedAt (lines 387-394, 483), GROK_HOME override (lines 266-297, existing test verifying resolveGrokHome + parseGrokBuildUsage + diagnoseGrokBuild count=0), diagnoseGrokBuild secret non-leakage and rawJson title exclusion (lines 289-294, 470), and coexistence with legacy updates.jsonl (lines 501-599). Recommendation for next fix round (non-blocking for F002): add a regression test simulating preStat/postStat mismatch alongside the F001 fix and cover GROK_HOME override with an agent-host usage.json fixture.",
+      "steps_to_reproduce": "Run PATH=\"/opt/homebrew/bin:/usr/local/bin:$PATH\" npx vitest run tests/parsers/grok-build.test.ts tests/evaluator/bl-grok-support.test.ts tests/cli/config-grok-cursor.test.ts (23/23 passed)."
+    },
+    {
+      "feature_id": "F003",
+      "result": "PENDING",
+      "evidence": "First-round independent evaluation completed (diff review, npm run verify exit 0, npm run lint exit 0, targeted tests 23/23, full suite 184 passed | 75 skipped files / 2113 passed | 222 skipped tests, edge probes, and read-only ~/.grok/agent-host/sessions/ verification confirming 16711939-73e9-42a7-9c3b-9e24187d07a8 = 18 events / 30,179,703 tokens / nomos / models [grok-4.7, grok-4.7-xhigh] / 6 duplicate turnNumber pairs / 0 invariant violations / 0 secret hits, and c0e8ec51-3ae5-45b0-9b33-7b634020de5a = 1 event / 38,324 tokens / pelecanus / model [grok-4.7] / 0 invariant violations / 0 secret hits, diagnoseGrokBuild reports updates.jsonl=0, agent-host usage.json=2, auth secret leaked=false, title leaked=false). Cannot close F003 as completed/done until F001 PARTIAL is fixed and reverified (zero push preserved).",
+      "steps_to_reproduce": "Re-run independent Evaluator verification after F001 fix round 1."
+    }
+  ]
+}

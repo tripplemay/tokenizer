@@ -1,46 +1,30 @@
 {
-  "batch": "BL-TIMEZONE-UNIFY-V1",
-  "spec": "docs/specs/BL-TIMEZONE-UNIFY-V1-spec.md",
+  "batch": "BL-GROK-AGENT-HOST-FIX",
+  "spec": null,
   "features": [
     {
       "id": "F001",
-      "title": "共享时区/UTC 规范化核心、User.timezoneMode 迁移与服务端时区 API",
+      "title": "扩展 Grok Build 解析器与诊断命令兼容 agent-host 2.x usage.json",
       "priority": "high",
       "executor": "generator",
       "status": "completed",
-      "acceptance": "新增 src/shared/timezone.ts（DEFAULT_TIMEZONE、cookie 常量、alias 规范化与偏移拒绝、严格 UTC 与显式偏移解析、共享 DST 安全 wallClockToUtc/utcToWallClock）；prisma/schema.prisma 与纯增量迁移 20261230000000_add_user_timezone_mode；src/server/timezone.ts 支持 auto/manual 与 cookie 读优先（manual 永不被自动覆盖）；app/api/me/timezone/route.ts 新增 GET 与支持可选 mode 的 PATCH；fresh-cache.ts 保持 6 段格式且 CACHE_TAGS.timezone(userId) 与 getDashboardVersion 解耦（切换时由前端直接 router.refresh()）。"
+      "acceptance": "src/parsers/grok-build.ts 在保留旧版 $GROK_HOME/sessions/**/updates.jsonl 解析的同时，新增扫描 $GROK_HOME/agent-host/sessions/*/usage.json（读取同目录 meta.json 获取 workspacePaths/sessionId，拒绝符号链接）；按快照文件使用 shouldSkipFile(mtimeMs+size) 增量跳过且不传 lineCount；读前/读后 stat 不一致或 JSON 损坏/缺少 turns 数组时记 warning 且不推进 cursor；严格以 turnId（含 subagent 的 usage:<id>:...）生成 sourceEventId 以免重复 turnNumber 覆盖，保持 inputTokens 含 cached/cacheCreation、outputTokens 含 reasoning 的不变式，可选解析 costUsdTicks 并写入紧凑无敏感文本 rawJson；endedAt/updatedAt 安全经 normalizeToUtcIso 归一化；diagnoseGrokBuild 同步报告 updates.jsonl 与 agent-host usage.json 数量。"
     },
     {
       "id": "F002",
-      "title": "上报链路去覆盖与 UTC 归一化、SQL 会话无关化及容器 UTC 加固",
+      "title": "补齐 agent-host 2.x 解析与诊断单元测试",
       "priority": "high",
       "executor": "generator",
       "status": "completed",
-      "acceptance": "CLI sync 不再上报 timezone 且 usage/heartbeat 路由不再写入 User.timezone；ingest.ts 与 quota-batch.ts 拒收 naive/溢出时间戳；harness-steering.ts 拦日历溢出；各 parser/dispatch/modes 归一化 UTC ISO Z；subscription-equivalent.ts 四处 ::timestamptz 改为 (::timestamptz AT TIME ZONE 'UTC')；docker-compose.yml 与 Dockerfile 显式钉死 UTC。"
+      "acceptance": "tests/parsers/grok-build.test.ts 新增用例覆盖 host-native/migrated-from-renderer-cas meta.json、重复 turnNumber 下的主会话与 subagent turnId 去重、grok-4.7-xhigh token 口径、快照覆写增量 cursor（含损坏 JSON 与 turns 缺失不推进 cursor）、非法的 endedAt 安全降级、GROK_HOME 覆盖、diagnoseGrokBuild 输出不含敏感信息，以及与旧 updates.jsonl 并存。"
     },
     {
       "id": "F003",
-      "title": "前台桌面自适应时区与 Navbar 手工切换 UI（含对称双语 i18n）",
-      "priority": "high",
-      "executor": "generator",
-      "status": "completed",
-      "acceptance": "新增 TimezoneProvider/useTimezone 与 TimezoneSwitcher（支持跟随桌面自动模式及搜索/选择任意 IANA 时区切为手动）；更新 TimezoneReporter 尊重 manual 模式并写 cookie（兼容既有无 document 单测）；接入 layout.tsx/admin-shell.tsx/navbar；messages/{en,zh-CN}.json 新增对称 timezoneSwitcher 并接入 client-messages.ts。"
-    },
-    {
-      "id": "F004",
-      "title": "统计窗口对齐、显示/输入一致性收口、DST 边界修复与文档同步",
-      "priority": "high",
-      "executor": "generator",
-      "status": "completed",
-      "acceptance": "summaries.ts 收敛 12 处 DEFAULT_TIMEZONE 并对齐 7d/30d 汇总/WoW 到本地自然日午夜；budgets.ts getBudgetStatuses 缓存键纳入 timezone；time-buckets.ts 复用共享函数并跳过 DST 春跳空小时桶；format.ts 用 hourCycle:h23；mode-editor/harness-detail 按显示时区解析 datetime-local；steering-panel/ModeSummary/setup-form/Footer 全部统一走显示时区；相关页面补 timezone.note；harness-gate-notify 显式标注 UTC；CLAUDE.md 同步双层口径；新增与更新单测（含实际被 vitest 执行的 .test.ts UI 测试）并跑通 lint/verify/test/build。"
-    },
-    {
-      "id": "F005",
-      "title": "独立 Evaluator 全链路验收与本地收口",
+      "title": "独立 Evaluator 验收（零 push）",
       "priority": "high",
       "executor": "evaluator",
       "status": "completed",
-      "acceptance": "隔离上下文 Evaluator 复核 diff、迁移（含临时 postgres:16-alpine 验证）、非 UTC Postgres 会话下 subscription-equivalent 查询、Asia/Calcutta 别名归一化、auto/manual 切换与 CLI 不覆盖、汇总与日图同窗、L1 四门禁全绿，落盘 audit/verdict/signoff 后本地收口 done（零 push）。"
+      "acceptance": "隔离上下文 Evaluator 复核 diff、实跑 verify/lint/相关测试与全量测试、用真实本机 ~/.grok/agent-host/sessions/ 只读解析核验 16711939-...（18 turns / 30,179,703 tokens）与 c0e8ec51-...（1 turn / 38,324 tokens）无双计且无敏感文本泄露，落盘 verdict 与报告后收口 done（零 push）。"
     }
   ]
 }
