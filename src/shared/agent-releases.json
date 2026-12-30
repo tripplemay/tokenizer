@@ -212,7 +212,8 @@
           "Adds a read-only $GROK_HOME/auth.json cursor::session fallback in cursorProvider behind ~/.cursor/auth.json and state.vscdb, preserving accountKey and planHint on matching JWT sub to prevent duplicate quota cards.",
           "Calls GetPlanInfo best-effort when GetCurrentPeriodUsage omits a plan name to enrich planInfo.planName and isMerged without affecting primary snapshots or leaking credentials on failure."
         ]
-      }
+      },
+      "commit": "0d6fd78395559055dc30f8c6f241db30588123b7"
     }
   ]
 }
