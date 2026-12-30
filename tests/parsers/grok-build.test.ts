@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import { emptyCursor } from "@/cli/cursor";
+import { pathCacheKey } from "@/shared/path";
 import { diagnoseGrokBuild, parseGrokBuildUsage, resolveGrokHome } from "@/parsers/grok-build";
 
 const tempDirs: string[] = [];
@@ -577,8 +578,8 @@ describe("parseGrokBuildUsage", () => {
       "grok-build:s-live:t-1:grok-4.7",
     ]);
     expect(pass1.warnings).toHaveLength(1);
-    expect(cursor.files[liveFile]?.lineCount).toBeUndefined();
-    expect(cursor.files[badFile]).toBeUndefined();
+    expect(cursor.files[pathCacheKey(liveFile)]?.lineCount).toBeUndefined();
+    expect(cursor.files[pathCacheKey(badFile)]).toBeUndefined();
 
     // Unchanged snapshot skipped; corrupt file still warns (not cached)
     const pass2 = parseGrokBuildUsage({ homeDir: root, projectRoots: [root], cursor });
@@ -598,7 +599,7 @@ describe("parseGrokBuildUsage", () => {
     expect(pass3.events).toHaveLength(1);
     expect(pass3.events[0].outputTokens).toBe(15);
     expect(pass3.warnings).toHaveLength(1);
-    expect(cursor.files[badFile]).toBeUndefined();
+    expect(cursor.files[pathCacheKey(badFile)]).toBeUndefined();
 
     // Now grow live file with turn2 and repair bad file -> both emitted
     writeFileSync(liveFile, JSON.stringify({ sessionId: "s-live", turns: [sameSizeTurn, turn2] }));

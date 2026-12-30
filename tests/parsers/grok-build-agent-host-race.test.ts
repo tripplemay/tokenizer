@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { emptyCursor } from "@/cli/cursor";
+import { pathCacheKey } from "@/shared/path";
 
 const raceState = vi.hoisted(() => ({
   targetFile: "",
@@ -88,7 +89,7 @@ describe("parseGrokBuildUsage agent-host stat stability", () => {
     expect(withCursor.events).toHaveLength(1);
     expect(withCursor.warnings).toHaveLength(1);
     expect(withCursor.warnings[0]).toContain("changed while reading");
-    expect(cursor.files[usageFile]).toBeUndefined();
+    expect(cursor.files[pathCacheKey(usageFile)]).toBeUndefined();
 
     // Without cursor, instability still emits a warning.
     raceState.targetCalls = 0;
@@ -103,7 +104,7 @@ describe("parseGrokBuildUsage agent-host stat stability", () => {
     const settled = parseGrokBuildUsage({ homeDir: root, projectRoots: [root], cursor });
     expect(settled.warnings).toEqual([]);
     expect(settled.events).toHaveLength(1);
-    expect(cursor.files[usageFile]).toBeDefined();
+    expect(cursor.files[pathCacheKey(usageFile)]).toBeDefined();
   });
 
   it("warns, skips reading, and leaves cursor unadvanced if file is swapped to a symlink after discovery", () => {
@@ -116,6 +117,6 @@ describe("parseGrokBuildUsage agent-host stat stability", () => {
     expect(res.events).toEqual([]);
     expect(res.warnings).toHaveLength(1);
     expect(res.warnings[0]).toContain("Skipped non-regular");
-    expect(cursor.files[usageFile]).toBeUndefined();
+    expect(cursor.files[pathCacheKey(usageFile)]).toBeUndefined();
   });
 });
