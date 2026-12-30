@@ -7,6 +7,7 @@ import { findWorkspaceFromPath, inferProjectName } from "@/cli/project";
 import { findLineStartOffset, forEachJsonlLineFrom, scanRawLinesBackward } from "@/parsers/jsonl";
 import { isPathUnder, pathCacheKey } from "@/shared/path";
 import { normalizeTokenCount, UsageEventInput } from "@/shared/usage";
+import { parseExplicitOffsetTimestamp } from "@/shared/timezone";
 import { ParserConfig, ParserResult } from "./types";
 
 const ANTIGRAVITY_SURFACES = [
@@ -154,9 +155,9 @@ function discoverTranscripts(homeDir: string): TranscriptTarget[] {
 function parseOccurredAt(raw: unknown, fallbackIso: string): string {
   const s = cleanString(raw);
   if (!s) return fallbackIso;
-  const ms = Date.parse(s);
-  if (!Number.isFinite(ms)) return fallbackIso;
-  return s.endsWith("Z") || s.endsWith("z") ? s : new Date(ms).toISOString();
+  const parsed = parseExplicitOffsetTimestamp(s);
+  if (!parsed) return fallbackIso;
+  return s.endsWith("Z") ? s : s.endsWith("z") ? `${s.slice(0, -1)}Z` : parsed.toISOString();
 }
 
 function compactRawJson(

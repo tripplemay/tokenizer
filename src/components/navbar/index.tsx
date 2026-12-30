@@ -8,6 +8,7 @@ import { FiAlignJustify } from "react-icons/fi";
 import { RiMoonFill, RiSunFill } from "react-icons/ri";
 import { MdSettings, MdLogout, MdPriceCheck } from "react-icons/md";
 import { LocaleSwitcher } from "@/components/locale-switcher";
+import { TimezoneSwitcher } from "@/components/timezone-switcher";
 import { buildThemeCookieHeader, THEME_STORAGE_KEY } from "@/shared/theme";
 import { PendingGatesBadge } from "../../../app/_components/pending-gates-badge";
 
@@ -86,6 +87,8 @@ const Navbar = (props: {
         </button>
 
         <PendingGatesBadge />
+
+        <TimezoneSwitcher />
 
         <LocaleSwitcher />
 

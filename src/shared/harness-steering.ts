@@ -1,3 +1,5 @@
+import { parseStrictUtcTimestamp } from "./timezone";
+
 export const HARNESS_STEERING_KINDS = ["pause", "cancel", "note"] as const;
 export type HarnessSteeringKind = (typeof HARNESS_STEERING_KINDS)[number];
 
@@ -12,8 +14,6 @@ export const STEERING_TTL_MAX_MINUTES = 1440;
 export const STEERING_REASON_MAX_LENGTH = 500;
 export const STEERING_NONCE_MIN_LENGTH = 8;
 
-const UTC_TIMESTAMP_PATTERN =
-  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/;
 const BASE64_PATTERN = /^[A-Za-z0-9+/]+={0,2}$/;
 
 const PAYLOAD_KEYS = [
@@ -99,9 +99,7 @@ function nonBlankString(value: unknown): value is string {
 }
 
 function parseUtcDate(value: unknown): Date | null {
-  if (typeof value !== "string" || !UTC_TIMESTAMP_PATTERN.test(value)) return null;
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? null : parsed;
+  return parseStrictUtcTimestamp(value);
 }
 
 export function isHarnessSteeringKind(value: unknown): value is HarnessSteeringKind {

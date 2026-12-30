@@ -54,7 +54,10 @@ export async function HarnessAnalyticsContent({
   report: HarnessAnalyticsReport;
   timezone: string;
 }) {
-  const t = await getTranslations("harness.analytics");
+  const [t, rootT] = await Promise.all([
+    getTranslations("harness.analytics"),
+    getTranslations()
+  ]);
   const { summary, projects } = report;
   const showCost = summary.costAvailable;
   const showDuration = summary.durationAvailable;
@@ -89,6 +92,7 @@ export async function HarnessAnalyticsContent({
           {t("title")}
         </h1>
         <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{t("subtitle")}</p>
+        <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{rootT("timezone.note", { tz: timezone })}</p>
       </header>
 
       {report.truncated ? (

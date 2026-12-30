@@ -1,3 +1,5 @@
+import { parseExplicitOffsetTimestamp } from "./timezone";
+
 export const MAX_QUOTA_BATCH_SNAPSHOTS = 100;
 export const MAX_QUOTA_PROVIDER_LENGTH = 64;
 export const MAX_QUOTA_ACCOUNT_KEY_LENGTH = 128;
@@ -164,10 +166,8 @@ export function parseQuotaSnapshotBatchBody(raw: unknown): ParsedQuotaSnapshotBa
       if (typeof entry.resetsAt !== "string" || !entry.resetsAt.trim()) {
         return { error: `snapshots[${i}].resetsAt must be a valid date string`, snapshots: [] };
       }
-      const trimmedResets = entry.resetsAt.trim();
-      const parsedMs = Date.parse(trimmedResets);
-      const date = new Date(parsedMs);
-      if (!Number.isFinite(parsedMs) || !Number.isFinite(date.getTime())) {
+      const date = parseExplicitOffsetTimestamp(entry.resetsAt);
+      if (!date) {
         return { error: `snapshots[${i}].resetsAt must be a valid date string`, snapshots: [] };
       }
       resetsAt = date;

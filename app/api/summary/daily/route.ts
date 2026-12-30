@@ -15,5 +15,5 @@ export async function GET(request: NextRequest) {
   if (!session?.user?.id) return Response.json({ error: "unauthorized" }, { status: 401 });
   const range = parseRange(request.nextUrl.searchParams.get("range"));
   const tz = await getUserTimezone(session.user.id);
-  return Response.json({ daily: await getDailySummary(session.user.id, range, tz) });
+  return Response.json({ daily: await getDailySummary(session.user.id, range, tz), timezone: tz });
 }

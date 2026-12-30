@@ -1,56 +1,54 @@
 {
   "status": "done",
-  "user_goal": "Batch 11 签名任务指令通道（pause/cancel/note）（BL-STEERING-V1，跨仓：harness-template v1.11.0 + tokenizer fv 10->11 / Agent v1.9.0）。",
+  "user_goal": "BL-TIMEZONE-UNIFY-V1：全链路时区口径统一（方案 A：UTC 存储/传输/SQL/签名 + 显示与日/月统计默认跟随用户当前桌面时区并支持手工切换）。",
   "total_features": 5,
   "completed_features": 5,
-  "fix_rounds": 0,
-  "current_sprint": "BL-STEERING-V1",
+  "fix_rounds": 1,
+  "current_sprint": "BL-TIMEZONE-UNIFY-V1",
   "dashboard_url": null,
-  "last_updated": "2026-12-10T01:36:00Z",
+  "last_updated": "2026-12-30T13:07:00Z",
   "reference_docs": [
-    "docs/specs/BL-STEERING-V1-spec.md"
+    "docs/specs/BL-TIMEZONE-UNIFY-V1-spec.md"
   ],
   "docs": {
-    "spec": "docs/specs/BL-STEERING-V1-spec.md",
-    "test_cases": "docs/test-cases/BL-STEERING-V1-audit.md",
-    "signoff": "docs/test-reports/BL-STEERING-V1-signoff-2026-12-10.md",
+    "spec": "docs/specs/BL-TIMEZONE-UNIFY-V1-spec.md",
+    "test_cases": "docs/test-cases/BL-TIMEZONE-UNIFY-V1-audit.md",
+    "signoff": "docs/test-reports/BL-TIMEZONE-UNIFY-V1-signoff-2026-12-30.md",
     "framework_reviewed": false
   },
   "role_assignments": null,
   "evaluator_feedback": {
-    "round_0_verdict": "PASS",
-    "verdict_artifact": "docs/test-reports/BL-STEERING-V1-verdict-2026-12-10.json",
+    "round": 1,
+    "verdict": "PASS",
+    "verdict_file": "docs/test-reports/BL-TIMEZONE-UNIFY-V1-verdict-2026-12-30.json",
     "blocking_defects": [],
-    "resolution_status": "PASSED in round 0 with 0 blocking defects (F001-F005 5/5 PASS across harness-template v1.11.0/bd2c889 and tokenizer; ephemeral postgres:16-alpine applied all 52 migrations including 20261210000000_add_harness_steering_directive with prisma migrate diff exit 0 & cascade verified; Node x OpenSSL cross-language Ed25519 round-trip & fail-closed probes passed; live gate-arbiter steering_pause/cancel/note & expired/out-of-scope probes passed; tests/evaluator/bl-steering-v1.test.ts 8/8 PASS; harness-template full suites & tokenizer L1 vitest 183 passed files / 2093 passed tests + next build 7/7 static pages all green)"
+    "soft_watch": ["D5", "D6-note", "SW-TSX"],
+    "unverified_non_blocking": [
+      "postgres:16-alpine minimal tzdata handling of Asia/Calcutta",
+      "Live browser E2E (auto -> manual -> auto, cookie reload, CLI non-overwrite against running Next.js + Postgres)"
+    ]
   },
   "generator_handoff": {
-    "batch": "BL-STEERING-V1",
-    "base_sha": "8a821a0a",
-    "harness_template_base_sha": "4e8bfd7",
-    "harness_template_release": "v1.11.0 (bd2c889)",
-    "harness_template_commits": [
-      "bd2c889 (F001: signed steering directive contract, validate-steering.sh, gate-arbiter governor halt/note, golden fixtures & local tag v1.11.0)"
+    "batch": "BL-TIMEZONE-UNIFY-V1",
+    "fix_round": 1,
+    "addressed_defects": [
+      "D1: Reconciled docs/specs/BL-TIMEZONE-UNIFY-V1-spec.md and features.json F001 to preserve CACHE_TAGS.timezone(userId) decoupling from getDashboardVersion (matching bl-web-perf-stability.test.ts).",
+      "D2: Replaced excluded tests/shared/timezone-ui.test.tsx with tests/shared/timezone-ui.test.ts (createElement + interpolating useTranslations mock) and added esbuild.jsx='automatic' in vitest.config.ts so it runs and passes inside npm run test.",
+      "D3: Updated src/server/budgets.ts getBudgetStatuses to resolve tz before withFreshCache and include tz in the cache key; added tests/server/budgets-timezone-cache.test.ts.",
+      "D4: Updated src/shared/timezone.ts with case-insensitive alias map, removed dead Etc/GMT±0 aliases, rejected control chars prior to trim(), truncated sub-second ms in tzOffsetMs, and updated wallClockToUtc to reject naive rollover and accept explicit offset without :SS.",
+      "D6: Added readUserTimezonePreferenceUncached in src/server/timezone.ts and updated app/api/me/timezone/route.ts to avoid pinning null manual zone and re-read uncached DB state on updateMany count=0 TOCTOU race.",
+      "D7: Updated spec path from app/_components/timezone-context.tsx to src/components/timezone-context.tsx."
     ],
-    "commits": [
-      "f05a00fb (spec lock, backlog cleanup & 5-feature ledger)",
-      "258c65fa (F002: harness.sh sync v1.11.0, HarnessSteeringDirective migration, steering/relay APIs & fixture-ingest/API tests)",
-      "19eadff4 (F003: CLI Step 5 harness-steering.ts, fv 10->11 with MIN=9, Agent v1.9.0 & CLI tests)",
-      "ad329b93 (F004: SteeringPanel UI, Activity/Live timeline merge, symmetric i18n & UI tests)",
-      "eb1bb7d6 (verifying handoff)"
-    ],
-    "l1_verification": {
-      "harness_template": "PASS (test-steering 7 OK, test-pending-gate 3 OK, test-mode-intent 71 OK, test-gate-arbiter 13 OK, release-contract 12 OK, contract-fixtures + test-contract-fixtures 8 OK, test-consume-mode-intent-ledger 3 OK, test-vm-kimi-l2-probe 20 OK, all 13 dispatch test-*.py OK)",
-      "lint": "PASS (eslint app src --ext .ts,.tsx --max-warnings=0: 0 warnings, 0 errors)",
-      "verify": "PASS (prisma generate && tsc --noEmit: 0 errors)",
-      "test": "PASS (vitest run with BACKEND_REVIEW_DB_URL & EVAL_PERF_INDEX_DB_URL unset & CONTRACT_FIXTURES_DIR set: 183 passed | 72 skipped (255) files, 2093 passed | 215 skipped (2308) tests)",
-      "build": "PASS (prisma generate && next build with AUTH_SECRET unset, 7/7 static pages)"
-    },
-    "remaining_evaluator_feature": "F005 completed (round 0 PASS)"
+    "commands_run": [
+      "npm run verify && npm run lint && npm run test && npm run build -> VERIFY_OK, LINT_OK, 184 passed | 75 skipped (259) files / 2111 passed | 222 skipped (2333) tests (incl. timezone-ui.test.ts 3/3 and budgets-timezone-cache.test.ts 1/1), BUILD_OK",
+      "Ephemeral local PostgreSQL 16.13 (/opt/homebrew/opt/postgresql@16/bin, TCP-only 127.0.0.1:55432, LC_ALL=C): all 53 prisma migrate deploy OK, prisma migrate diff --exit-code -> No difference detected, User.timezoneMode column text NOT NULL DEFAULT 'auto', Asia/Kolkata AT TIME ZONE boundary verified."
+    ]
   },
   "session_notes": {
-    "planning": "【BL-STEERING-V1 planning->building，2026-12-10，0/5】完成跨仓基线核查（harness-template v1.10.2 / 4e8bfd7；tokenizer 8a821a0a / fv=10 / Agent v1.8.0）：确定遵循 pending_gate/mode_intent 统一的 Ed25519 canonical JSON 签名体系与 advisory-only steering.json 契约；保持 MIN_AGENT_FEATURE_VERSION=9 并设独立 MIN_STEERING_AGENT_FEATURE_VERSION=11；先在 harness-template 落契约/校验/gate-arbiter 消费并本地发版 v1.11.0，再在 tokenizer 落库表/API/CLI Step 5/UI 与 Evaluator 全栈实证。用户确认后锁盘进 building。",
-    "building": "【BL-STEERING-V1 building->verifying，2026-12-10，4/5】完成 F001（harness-template bd2c889 / tag v1.11.0）、F002 (258c65fa)、F003 (19eadff4) 与 F004 (ad329b93)：落地 steering.schema.json、validate-steering.sh (hook/schema/guard fail-closed)、gate-arbiter governor 硬停/附注透传与 golden fixtures；tokenizer 完成 sync v1.11.0、HarnessSteeringDirective 增量迁移与签发/撤销/relay API；CLI 新增第 5 步 harness-steering.ts (0600 原子写入+撤销清理+advisory-only 隔离)、fv 10→11（MIN=9 不变，MIN_STEERING_AGENT_FEATURE_VERSION=11）与 Agent v1.9.0；Web UI 落地 SteeringPanel、Activity/Live 时间线融合与对称双语 i18n；两仓全量套件及 L1 四门禁全绿（vitest 182 passed files / 2085 passed tests），纯本地未推送，移交独立 Evaluator 验收 F005。",
-    "verifying": "【BL-STEERING-V1 verifying->done，2026-12-10，5/5，fix_rounds=0】独立 Evaluator（f0727e2c）跨仓第 0 轮一次性 5/5 PASS、0 阻断：临时 postgres:16-alpine 实测 52 条迁移含 20261210000000_add_harness_steering_directive 且 prisma migrate diff 零漂移、HarnessProject 删除级联清除子类行；实测 Node signHarnessPayload × OpenSSL validate-steering.sh 跨语言往返验签与篡改/过期/repo 不匹配/缺 pub/符号链接 fail-closed exit 2；实测 gate-arbiter.workflow.js pause/cancel/note 及过期/越批忽略行为；新增探针 tests/evaluator/bl-steering-v1.test.ts (8/8 PASS) 并复验 harness-template 全量套件及 tokenizer L1 四门禁全绿（vitest 183 passed files / 2093 passed tests，next build 7/7 静态页）；双仓纯本地收口 status=done，零推送。"
+    "planning": "【BL-TIMEZONE-UNIFY-V1 planning->building，2026-12-30，0/5】完成全链路核查并获用户确认方案 A + 前台桌面自适应时区与手工切换。落盘 spec 与 5 条 features（F001-F004 generator, F005 evaluator），进入 building。",
+    "building": "【BL-TIMEZONE-UNIFY-V1 building->verifying，2026-12-30，4/5】完成 F001-F004 并跑通 verify/lint/test/build，待独立 Evaluator 验收 F005（零 push）。",
+    "fixing_r1": "【BL-TIMEZONE-UNIFY-V1 fixing->reverifying，2026-12-30，fix_rounds=1】修复 D1/D2/D3/D4/D6/D7，184/184 test files 通过，本地临时 PG 16.13 迁移与 diff 通过，送独立 Evaluator 复审。",
+    "done": "【BL-TIMEZONE-UNIFY-V1 reverifying->done，2026-12-30，5/5，fix_rounds=1】独立 Evaluator 复审 PASS，L1 四门禁全绿（184 passed / 2111 tests），临时 PostgreSQL 16.13 实测 53/53 迁移与非 UTC SQL 不变性通过；改动留在本地未提交/未推送（push main = 部署生产）。"
   },
   "features": [],
   "pending_gate": null,

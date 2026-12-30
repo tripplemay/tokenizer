@@ -67,7 +67,7 @@ npx vitest run tests/cli/harness.test.ts   # 单文件
   `harness.lock` / 根目录角色文件（`harness-rules.md` `planner.md` `generator.md` `evaluator.md`
   `orchestration-patterns.md` `CLAUDE.md` `AGENTS.md`）。**没有 `*.md` 全局豁免**——豁免清单外的
   任何改动（含根目录其他 md、`.github/**`、`tests/**`）push 即部署。
-- **时间戳全链路 UTC**：客户端 `occurredAt` 必须是 UTC ISO 8601；服务端、容器、Postgres 会话都跑 UTC。
+- **双层统一时间口径**：上报/存储/容器/Postgres 会话/SQL 比较/签名/邮件通知严格使用 UTC（ISO 8601 `Z`）；前台展示与日/月统计默认跟随用户桌面 IANA 时区，支持手工切换并锁定（`User.timezoneMode = "manual"`），CLI 上报永不覆盖。
 - **agent 能力版本**：`src/shared/agent-feature-version.ts` 的两个常量同步 bump 才会提示用户升级；
   纯 bug 修复不动它。
 - **闸门私钥**：`HARNESS_CONSOLE_SIGNING_KEY` 存 **PEM 的 base64**（`.env` 放不下多行 PEM）；

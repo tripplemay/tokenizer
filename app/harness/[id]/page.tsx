@@ -33,9 +33,10 @@ export default async function HarnessProjectDetailPage({
   const [{ id }, query] = await Promise.all([params, searchParams]);
   const session = await requireSession(buildReturnPath(`/harness/${encodeURIComponent(id)}`, query));
   const userId = session.user.id;
-  const [project, t, timezone] = await Promise.all([
+  const [project, t, rootT, timezone] = await Promise.all([
     prisma.harnessProject.findFirst(ownedHarnessProjectDetailQuery(id, userId)),
     getTranslations("harness.detail"),
+    getTranslations(),
     getUserTimezone(userId)
   ]);
   if (!project) notFound();
@@ -85,6 +86,7 @@ export default async function HarnessProjectDetailPage({
           <div className="min-w-0">
             <h1 className="break-words text-2xl font-bold text-navy-700 dark:text-white">{project.name}</h1>
             <p className="mt-1 break-all font-mono text-xs text-gray-500 dark:text-gray-400">{project.repoKey}</p>
+            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{rootT("timezone.note", { tz: timezone })}</p>
           </div>
           <p className="font-mono text-xs text-gray-400">{project.batch ?? t("notReported")}</p>
         </div>

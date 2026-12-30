@@ -1,46 +1,46 @@
 {
-  "batch": "BL-STEERING-V1",
-  "spec": "docs/specs/BL-STEERING-V1-spec.md",
+  "batch": "BL-TIMEZONE-UNIFY-V1",
+  "spec": "docs/specs/BL-TIMEZONE-UNIFY-V1-spec.md",
   "features": [
     {
       "id": "F001",
-      "title": "harness-template 落地签名任务指令契约、validate-steering、autodrive halt 消费与 golden fixtures 并本地发版 v1.11.0",
+      "title": "共享时区/UTC 规范化核心、User.timezoneMode 迁移与服务端时区 API",
       "priority": "high",
       "executor": "generator",
       "status": "completed",
-      "acceptance": "新增 templates/claude/console/steering.schema.json、validate-steering.sh (hook/schema/guard fail-closed)、test-steering.py 并接入 templates/claude/settings.json；更新 console-mode.md (§3.6/§4/§8.1)、autodrive/SKILL.md、gate-arbiter.workflow.js (pause->steering_pause, cancel->steering_cancel, note->non-halting steering_note passthrough) 与 test-gate-arbiter.mjs；扩展 make-contract-fixtures.py、validate-contract-fixtures.py、tests/test-contract-fixtures.py 增加 steering valid/invalid fixtures；更新 VERSION=1.11.0、framework-releases.json、CHANGELOG.md 并本地打 tag v1.11.0（零 push），harness-template 全套脚本绿灯。"
+      "acceptance": "新增 src/shared/timezone.ts（DEFAULT_TIMEZONE、cookie 常量、alias 规范化与偏移拒绝、严格 UTC 与显式偏移解析、共享 DST 安全 wallClockToUtc/utcToWallClock）；prisma/schema.prisma 与纯增量迁移 20261230000000_add_user_timezone_mode；src/server/timezone.ts 支持 auto/manual 与 cookie 读优先（manual 永不被自动覆盖）；app/api/me/timezone/route.ts 新增 GET 与支持可选 mode 的 PATCH；fresh-cache.ts 保持 6 段格式且 CACHE_TAGS.timezone(userId) 与 getDashboardVersion 解耦（切换时由前端直接 router.refresh()）。"
     },
     {
       "id": "F002",
-      "title": "tokenizer sync 至 v1.11.0、新增 HarnessSteeringDirective 迁移与签发/撤销/relay API",
+      "title": "上报链路去覆盖与 UTC 归一化、SQL 会话无关化及容器 UTC 加固",
       "priority": "high",
       "executor": "generator",
       "status": "completed",
-      "acceptance": "运行 harness.sh sync 对齐 v1.11.0 且 verify 通过，.gitignore 忽略 .claude/console/steering.json；新增 prisma schema 与纯增量迁移 20261210000000_add_harness_steering_directive；新增 src/shared/harness-steering.ts、app/api/harness/steering/route.ts (GET/POST/DELETE) 与 app/api/harness/steering/relay/route.ts (GET/POST using withHarnessRelayIdentity)；扩展 fixture-ingest.contract.test.ts 与新增 tests/server/harness-steering-api.test.ts 并通过。"
+      "acceptance": "CLI sync 不再上报 timezone 且 usage/heartbeat 路由不再写入 User.timezone；ingest.ts 与 quota-batch.ts 拒收 naive/溢出时间戳；harness-steering.ts 拦日历溢出；各 parser/dispatch/modes 归一化 UTC ISO Z；subscription-equivalent.ts 四处 ::timestamptz 改为 (::timestamptz AT TIME ZONE 'UTC')；docker-compose.yml 与 Dockerfile 显式钉死 UTC。"
     },
     {
       "id": "F003",
-      "title": "Agent 同步第 5 步落地 steering.json、fv 10→11（保持 MIN=9）并发布 Agent v1.9.0",
+      "title": "前台桌面自适应时区与 Navbar 手工切换 UI（含对称双语 i18n）",
       "priority": "high",
       "executor": "generator",
       "status": "completed",
-      "acceptance": "AGENT_FEATURE_VERSION 升至 11，保持 MIN_AGENT_FEATURE_VERSION=9，新增 MIN_STEERING_AGENT_FEATURE_VERSION=11；agent-releases.json 新增 1.9.0；HARNESS_SYNC_OPERATIONS 追加 steering；新增 src/cli/harness-steering.ts（原子 0600 写入 steering.json 并对撤销/过期清理，绝不改 progress.json/features.json/commit）并接入 src/cli/harness.ts Step 5、harness-command.ts 与 index.ts；校准 5 个历史版本断言单测并新增 tests/cli/harness-steering.test.ts 全绿。"
+      "acceptance": "新增 TimezoneProvider/useTimezone 与 TimezoneSwitcher（支持跟随桌面自动模式及搜索/选择任意 IANA 时区切为手动）；更新 TimezoneReporter 尊重 manual 模式并写 cookie（兼容既有无 document 单测）；接入 layout.tsx/admin-shell.tsx/navbar；messages/{en,zh-CN}.json 新增对称 timezoneSwitcher 并接入 client-messages.ts。"
     },
     {
       "id": "F004",
-      "title": "Web UI 落地 SteeringPanel、Activity/Live 时间线融合、双语 i18n 并通过全量 L1 门禁",
+      "title": "统计窗口对齐、显示/输入一致性收口、DST 边界修复与文档同步",
       "priority": "high",
       "executor": "generator",
       "status": "completed",
-      "acceptance": "harness-detail.ts 查询项目近期指令与活跃设备版本号，harness-live.ts mergeLiveTimeline 兼容可选第 3 参数融合 steering 时间线；新增 app/harness/[id]/steering-panel.tsx（按 MIN_STEERING_AGENT_FEATURE_VERSION=11 精准门控 UI 签发按钮）并接入 page.tsx 与 views.tsx；client-messages.ts 与 messages/{en,zh-CN}.json 100% 对称；新增 tests/shared/harness-steering-ui.test.ts；全量 lint/verify/vitest/next build 四项 L1 全绿，提交并移交 verifying。"
+      "acceptance": "summaries.ts 收敛 12 处 DEFAULT_TIMEZONE 并对齐 7d/30d 汇总/WoW 到本地自然日午夜；budgets.ts getBudgetStatuses 缓存键纳入 timezone；time-buckets.ts 复用共享函数并跳过 DST 春跳空小时桶；format.ts 用 hourCycle:h23；mode-editor/harness-detail 按显示时区解析 datetime-local；steering-panel/ModeSummary/setup-form/Footer 全部统一走显示时区；相关页面补 timezone.note；harness-gate-notify 显式标注 UTC；CLAUDE.md 同步双层口径；新增与更新单测（含实际被 vitest 执行的 .test.ts UI 测试）并跑通 lint/verify/test/build。"
     },
     {
       "id": "F005",
-      "title": "独立 Evaluator 跨仓实证（Postgres 16 迁移 + Node×OpenSSL 验签 + gate-arbiter 探针）并本地收口",
+      "title": "独立 Evaluator 全链路验收与本地收口",
       "priority": "high",
       "executor": "evaluator",
       "status": "completed",
-      "acceptance": "独立 Evaluator 核查两仓红线（advisory-only、MIN=9、零 push），在临时 postgres:16-alpine 实测 20261210000000 迁移+diff+cascade，实测 Node signHarnessPayload 与 OpenSSL validate-steering.sh 跨语言往返验签，验证 gate-arbiter steering_pause/cancel/note 探针，新增 tests/evaluator/bl-steering-v1.test.ts，复验 harness-template 与 tokenizer 全量测试及 4 项 L1，产出 audit/verdict/signoff 后本地收口 done（零 push）。"
+      "acceptance": "隔离上下文 Evaluator 复核 diff、迁移（含临时 postgres:16-alpine 验证）、非 UTC Postgres 会话下 subscription-equivalent 查询、Asia/Calcutta 别名归一化、auto/manual 切换与 CLI 不覆盖、汇总与日图同窗、L1 四门禁全绿，落盘 audit/verdict/signoff 后本地收口 done（零 push）。"
     }
   ]
 }

@@ -20,6 +20,7 @@ model User {
   role          String    @default("user")
   quotaTier     String    @default("free")
   timezone      String?
+  timezoneMode  String    @default("auto")
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 

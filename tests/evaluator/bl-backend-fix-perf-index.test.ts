@@ -217,11 +217,13 @@ describe("F-08, F-14, F-07 client & server governance contracts", () => {
     }
   });
 
-  it("uses getCachedAgentUpdateSummary + stored timezone in RootLayout and tag-invalidates on version changes", () => {
+  it("uses getCachedAgentUpdateSummary + timezone preference in RootLayout and tag-invalidates on version changes", () => {
     const layoutSrc = readFileSync(join(ROOT, "app", "layout.tsx"), "utf8");
     expect(layoutSrc).toContain("getCachedAgentUpdateSummary");
-    expect(layoutSrc).toContain("getStoredUserTimezone");
-    expect(layoutSrc).toContain("initialTimezone={storedTimezone}");
+    // BL-TIMEZONE-UNIFY-V1: RootLayout loads both preference (mode + stored tz) and effective display tz.
+    expect(layoutSrc).toContain("getUserTimezonePreference");
+    expect(layoutSrc).toContain("getUserTimezone");
+    expect(layoutSrc).toContain("initialTimezone={timezonePref.timezone}");
 
     const agentVerSrc = readFileSync(join(ROOT, "src", "server", "agent-version.ts"), "utf8");
     expect(agentVerSrc).toContain("AGENT_UPDATE_CACHE_TAG");

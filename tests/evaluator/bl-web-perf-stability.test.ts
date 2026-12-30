@@ -606,7 +606,8 @@ describe("BL-WEB-PERF-STABILITY Independent Evaluator Probes", () => {
       expect(homeSrc).toMatch(/href=\{`\/projects\/\$\{project\.projectId\}`\}\s+prefetch=\{false\}/);
       expect(homeSrc).toMatch(/href=\{`\/devices\/\$\{device\.deviceId\}`\}\s+prefetch=\{false\}/);
       expect(devicesSrc).toContain("void getDailyByDevice(tenantId, range, tz)");
-      expect(devicesSrc).toContain("void getDeviceSummary(tenantId, range)");
+      // BL-TIMEZONE-UNIFY-V1: devices summary aligns 7d/30d window to display timezone midnight.
+      expect(devicesSrc).toContain("void getDeviceSummary(tenantId, range, tz)");
     });
   });
 

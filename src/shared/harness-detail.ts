@@ -21,6 +21,7 @@ import {
   type HarnessToolIntegration
 } from "@/shared/harness-tool-catalog";
 import { isFreshHarnessProjectReport } from "@/shared/device-status";
+import { normalizeToUtcIso, wallClockToUtc } from "@/shared/timezone";
 import {
   MIN_MODE_INTENT_AGENT_FEATURE_VERSION,
   MIN_TOOL_BINDING_MODE_INTENT_AGENT_FEATURE_VERSION
@@ -654,10 +655,15 @@ function editorReject(code: string): never {
   throw new HarnessModeEditorValidationError(code);
 }
 
-function timestampInput(value: string): string {
-  if (value.endsWith("Z")) return value;
-  const epoch = new Date(value).getTime();
-  return Number.isFinite(epoch) ? new Date(epoch).toISOString() : value;
+function timestampInput(value: string, timezone?: string): string {
+  const trimmed = value.trim();
+  if (!trimmed) return value;
+  if (/[Zz]$|[+-]\d{2}:\d{2}$/.test(trimmed)) {
+    return normalizeToUtcIso(trimmed) ?? trimmed;
+  }
+  const date = timezone ? wallClockToUtc(trimmed, timezone) : new Date(trimmed);
+  const epoch = date.getTime();
+  return Number.isFinite(epoch) ? date.toISOString() : value;
 }
 
 function numericInput(value: string | number): number {
@@ -669,13 +675,13 @@ export function buildModeIntentRequest(
   draft: HarnessModeEditorDraft,
   tools: readonly HarnessDetailToolCapability[],
   now: Date,
-  options: { useToolBindings?: boolean } = {}
+  options: { useToolBindings?: boolean; timezone?: string } = {}
 ): { projectId: string; desired: HarnessModeIntentDesired; intentExpiresAt: string } {
   if (!projectId.trim()) return editorReject("invalid_project");
   const profile = executionProfile(draft.profile);
   if (!profile) return editorReject("invalid_profile");
 
-  const intentExpiresAt = timestampInput(draft.intentExpiresAt);
+  const intentExpiresAt = timestampInput(draft.intentExpiresAt, options.timezone);
   const plannerTool = draft.plannerTool.trim();
   const plannerInvocation = draft.plannerInvocation.trim();
   const desired: HarnessModeIntentDesired = {
@@ -696,7 +702,7 @@ export function buildModeIntentRequest(
     autonomy: draft.autonomyEnabled
       ? {
           enabled: true,
-          expires_at: timestampInput(draft.autonomyExpiresAt),
+          expires_at: timestampInput(draft.autonomyExpiresAt, options.timezone),
           auto_cross: draft.autoCross,
           budget: {
             max_tokens: numericInput(draft.maxTokens),

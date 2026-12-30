@@ -72,10 +72,10 @@ function newestFirst(events: UsageEventInput[]): UsageEventInput[] {
 async function postBatch(config: TokenizerConfig, events: UsageEventInput[], queueDepth?: number) {
   // Diagnostics carry agentFeatureVersion: the server only trusts in-place
   // row corrections (parser v2 re-parses) from agents that declare it.
+  // Display timezone is owned by the web UI (never overwritten by CLI hosts).
   const body: BatchUsageRequest = {
     device: deviceWithDiagnostics(queueDepth),
-    events,
-    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone
+    events
   };
   const credentials = readCredentials();
   const response = await agentFetch(`${config.serverUrl.replace(/\/+$/, "")}/api/usage/events/batch`, {
@@ -182,8 +182,7 @@ export async function heartbeat(config: TokenizerConfig) {
       authorization: `Bearer ${credentials.deviceToken}`
     },
     body: JSON.stringify({
-      device: deviceWithDiagnostics(),
-      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      device: deviceWithDiagnostics()
     }),
     signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
   });

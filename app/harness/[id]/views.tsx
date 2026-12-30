@@ -240,11 +240,13 @@ function ModeSummary({
   title,
   summary,
   empty,
+  timezone,
   t
 }: {
   title: string;
   summary: HarnessDesiredSummary | null;
   empty: string;
+  timezone: string;
   t: Translator;
 }) {
   return (
@@ -264,7 +266,11 @@ function ModeSummary({
           </Fact>
           <Fact label={t("modes.autonomy")}>
             {summary.autonomy.enabled ? t("modes.autonomyOn") : t("modes.autonomyOff")}
-            {summary.autonomy.expiresAt ? <span className="mt-1 block break-all font-mono text-xs text-gray-400">{summary.autonomy.expiresAt}</span> : null}
+            {summary.autonomy.expiresAt ? (
+              <span className="mt-1 block break-all font-mono text-xs text-gray-400">
+                {formatDateTimeSeconds(summary.autonomy.expiresAt, timezone)}
+              </span>
+            ) : null}
           </Fact>
         </dl>
       )}
@@ -330,8 +336,8 @@ export async function ModesAndAgentsView({
       <section className="space-y-3">
         <SectionTitle icon={MdDeviceHub}>{t("modes.compare")}</SectionTitle>
         <div className="grid min-w-0 gap-4 md:grid-cols-2">
-          <ModeSummary title={t("modes.current")} summary={currentHarnessModeSummary(modes)} empty={t("modes.noCurrent")} t={t} />
-          <ModeSummary title={t("modes.pendingNextPlan")} summary={pendingSummary} empty={t("modes.noPending")} t={t} />
+          <ModeSummary title={t("modes.current")} summary={currentHarnessModeSummary(modes)} empty={t("modes.noCurrent")} timezone={timezone} t={t} />
+          <ModeSummary title={t("modes.pendingNextPlan")} summary={pendingSummary} empty={t("modes.noPending")} timezone={timezone} t={t} />
         </div>
         {modes?.pendingDefaults ? (
           <p className="break-words text-xs text-gray-500 dark:text-gray-400">
@@ -393,6 +399,7 @@ export async function ModesAndAgentsView({
         selectedRole={selectedRole}
         currentRoleBinding={currentRoleBinding}
         pendingRoleBinding={pendingRoleBinding}
+        timezone={timezone}
         currentIntent={activeIntent ? {
           intentId: activeIntent.intentId,
           status: activeIntent.status,
@@ -589,6 +596,7 @@ export async function ActivityView({
         deviceFeatureVersion={project.device.agentFeatureVersion}
         signingKeyReady={canSign}
         directives={steeringDirectives}
+        timezone={timezone}
       />
 
       <section className="space-y-3">

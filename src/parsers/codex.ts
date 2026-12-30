@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { UsageEventInput } from "@/shared/usage";
+import { normalizeToUtcIso } from "@/shared/timezone";
 import {
   CodexUsageCounters,
   codexCanonicalSourceEventId,
@@ -119,7 +120,7 @@ export function parseCodexUsage(config: ParserConfig): ParserResult {
           const totalTokens = usage.totalTokens || usage.inputTokens + usage.outputTokens;
           if (!hasCodexUsage({ ...usage, totalTokens })) return;
           if (!totalUsage) {
-            const occurredAt = row.timestamp ?? fallbackTime;
+            const occurredAt = normalizeToUtcIso(row.timestamp) ?? fallbackTime;
             const fingerprint = `${occurredAt}:${model ?? ""}:${usage.inputTokens}:${usage.outputTokens}:${usage.cachedInputTokens}:${usage.cacheWriteTokens}:${usage.reasoningOutputTokens}:${totalTokens}`;
             seenFingerprints.add(fingerprint);
           }
@@ -166,7 +167,7 @@ export function parseCodexUsage(config: ParserConfig): ParserResult {
           const totalTokens = usage.totalTokens || usage.inputTokens + usage.outputTokens;
           if (!hasCodexUsage({ ...usage, totalTokens })) return;
 
-          const occurredAt = row.timestamp ?? fallbackTime;
+          const occurredAt = normalizeToUtcIso(row.timestamp) ?? fallbackTime;
           const canonicalId = codexCanonicalSourceEventId(sessionId, row, "");
           const sourceEventId = canonicalId || `codex:${file}:${getLineNumber()}:${occurredAt}`;
           if (!totalUsage) {
@@ -190,7 +191,7 @@ export function parseCodexUsage(config: ParserConfig): ParserResult {
             cacheWriteTokens: usage.cacheWriteTokens,
             reasoningOutputTokens: usage.reasoningOutputTokens,
             totalTokens,
-            occurredAt: row.timestamp ?? fallbackTime,
+            occurredAt,
             rawJson: row
           });
         } catch (error) {

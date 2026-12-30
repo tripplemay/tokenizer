@@ -2,7 +2,6 @@ import { NextRequest } from "next/server";
 import { authenticateDeviceToken, forbidden, unauthorized } from "@/server/auth";
 import { ingestUsageEvents } from "@/server/ingest";
 import { maybeTriggerPriceLookup } from "@/server/pricing/trigger";
-import { updateUserTimezoneIfValid } from "@/server/timezone";
 import { BatchUsageRequest } from "@/shared/usage";
 
 export const dynamic = "force-dynamic";
@@ -31,8 +30,8 @@ export async function POST(request: NextRequest) {
   }
   if (body.device.id !== token.deviceId) return forbidden("device token does not match device");
 
-  await updateUserTimezoneIfValid(token.userId, body.timezone);
-
+  // Display timezone is managed exclusively by the browser/user preference
+  // (BL-TIMEZONE-UNIFY-V1); ignore legacy body.timezone from older agents.
   const result = await ingestUsageEvents(body.events, body.device, token.id, token.userId);
 
   // Event-driven auto-pricing: kick off an out-of-band lookup for any brand-new

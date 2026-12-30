@@ -170,4 +170,40 @@ describe("usage batch hot-path input cleaning", () => {
 
     expect(mocks.detectAndTrackUnpricedModels).toHaveBeenCalledWith([null, "new-model"]);
   });
+
+  it("ignores legacy timezone field and rejects naive occurredAt without calling updateUserTimezoneIfValid", async () => {
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const req = new Request("http://localhost/api/usage/events/batch", {
+      method: "POST",
+      headers: { authorization: "Bearer token", "content-type": "application/json" },
+      body: JSON.stringify({
+        timezone: "America/Los_Angeles",
+        device: { id: "device-1", name: "My Mac" },
+        events: [
+          {
+            source: "claude-code",
+            sourceEventId: "evt-naive",
+            occurredAt: "2026-08-10T01:00:00",
+            inputTokens: 1,
+            outputTokens: 1
+          },
+          {
+            source: "claude-code",
+            sourceEventId: "evt-offset",
+            occurredAt: "2026-08-10T09:00:00+08:00",
+            inputTokens: 1,
+            outputTokens: 1
+          }
+        ]
+      })
+    }) as never;
+    const response = await POST(req);
+    warnSpy.mockRestore();
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({ inserted: 1, rejected: 1, received: 2 });
+    expect(mocks.updateTimezone).not.toHaveBeenCalled();
+    const rows = mocks.prisma.usageEvent.createMany.mock.calls[0][0].data;
+    expect(rows[0].occurredAt.toISOString()).toBe("2026-08-10T01:00:00.000Z");
+  });
 });

@@ -9,6 +9,7 @@ import {
   type HarnessModeRole,
   type HarnessTransport
 } from "@/shared/harness-mode-intent";
+import { parseExplicitOffsetTimestamp } from "@/shared/timezone";
 import { readPendingModeDefaults, type PendingModeDefaultsSummary } from "./harness-mode-intents";
 
 /**
@@ -391,7 +392,8 @@ export function buildModeSnapshot(repoPath: string, now: number = Date.now()): M
   }
 
   const policy = readJson<{ authorized_by?: string; expires_at?: string }>(join(repoPath, "autonomy-policy.json"));
-  const expired = policy?.expires_at ? new Date(policy.expires_at).getTime() < now : false;
+  const policyExpiry = policy?.expires_at ? parseExplicitOffsetTimestamp(policy.expires_at) : null;
+  const expired = policy?.expires_at ? policyExpiry === null || policyExpiry.getTime() < now : false;
 
   const pubInstalled = existsSync(join(repoPath, ".claude", "console", "console.pub"));
 

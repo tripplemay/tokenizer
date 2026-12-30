@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { MdCancel, MdPauseCircleOutline, MdSend } from "react-icons/md";
 import Card from "@/components/card";
+import { useTimezone } from "@/components/timezone-context";
+import { formatDateTimeSeconds } from "@/shared/format";
 import { MIN_STEERING_AGENT_FEATURE_VERSION } from "@/shared/agent-feature-version";
 import {
   HARNESS_STEERING_KINDS,
@@ -39,25 +41,25 @@ export function steeringIssuanceBlocker(input: {
   return null;
 }
 
-function isoString(value: Date | string): string {
-  return value instanceof Date ? value.toISOString() : value;
-}
-
 export function SteeringPanel({
   projectId,
   currentBatch,
   deviceFeatureVersion,
   signingKeyReady,
-  directives
+  directives,
+  timezone
 }: {
   projectId: string;
   currentBatch: string | null;
   deviceFeatureVersion: number | null | undefined;
   signingKeyReady: boolean;
   directives: SteeringDirectiveViewItem[];
+  timezone?: string;
 }) {
   const router = useRouter();
   const t = useTranslations("harness.steering");
+  const { timezone: contextTimezone } = useTimezone();
+  const effectiveTimezone = timezone ?? contextTimezone;
   const [kind, setKind] = useState<HarnessSteeringKind>("pause");
   const [targetBatch, setTargetBatch] = useState<string>(currentBatch ?? "");
   const [reason, setReason] = useState<string>("");
@@ -172,7 +174,7 @@ export function SteeringPanel({
           </div>
           <p className="mt-2 break-words text-xs text-navy-700 dark:text-gray-200">{activeDirective.reason}</p>
           <p className="mt-1 font-mono text-[11px] text-gray-500 dark:text-gray-400">
-            {t("expiresAt", { value: isoString(activeDirective.expiresAt) })}
+            {t("expiresAt", { value: formatDateTimeSeconds(activeDirective.expiresAt, effectiveTimezone) })}
           </p>
         </div>
       ) : (

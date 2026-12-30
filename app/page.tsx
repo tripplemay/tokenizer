@@ -93,7 +93,9 @@ export default async function HomePage({ searchParams }: { searchParams: Promise
   const [tz, t, overview] = await Promise.all([
     tzPromise,
     getTranslations(),
-    getHomepageOverviewBundle(tenantId, range)
+    range === "all"
+      ? getHomepageOverviewBundle(tenantId, range)
+      : tzPromise.then((resolvedTz) => getHomepageOverviewBundle(tenantId, range, resolvedTz))
   ]);
   const { summary } = overview;
 

@@ -2,7 +2,6 @@ import { Prisma } from "@prisma/client";
 import { NextRequest } from "next/server";
 import { authenticateDeviceToken, forbidden, unauthorized } from "@/server/auth";
 import { prisma } from "@/server/db";
-import { updateUserTimezoneIfValid } from "@/server/timezone";
 import { revalidateAgentUpdateCache } from "@/server/agent-version";
 import { invalidateUserDeviceNamesCache, invalidateUserDevicesCache } from "@/server/fresh-cache";
 import { sanitizeDeviceForIngest } from "@/shared/input-sanitization";
@@ -224,7 +223,6 @@ export async function POST(request: NextRequest) {
   invalidateUserDevicesCache(token.userId);
   if (heartbeat.nameChanged) invalidateUserDeviceNamesCache(token.userId);
   if (heartbeat.versionChanged) revalidateAgentUpdateCache(token.userId);
-  await updateUserTimezoneIfValid(token.userId, body.timezone);
 
   return Response.json({
     ok: true,

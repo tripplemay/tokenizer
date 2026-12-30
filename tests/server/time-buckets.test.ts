@@ -63,10 +63,34 @@ describe("wallClockToUtc / utcToWallClock", () => {
     expect(wallClockToUtc("2026-01-15T09:00", "America/New_York").toISOString()).toBe(
       "2026-01-15T14:00:00.000Z",
     );
+    // Explicit-offset ISO inputs are respected directly without appending Z.
+    expect(wallClockToUtc("2026-03-08T09:00:00Z", "America/New_York").toISOString()).toBe(
+      "2026-03-08T09:00:00.000Z",
+    );
   });
 });
 
 describe("bucketKeys", () => {
+  it("skips the nonexistent 02:00 bucket on DST spring-forward in America/New_York", () => {
+    const from = Date.UTC(2026, 2, 8, 5, 0, 0); // 00:00 EST
+    const to = Date.UTC(2026, 2, 8, 9, 0, 0);   // 05:00 EDT
+    expect(bucketKeys(from, to, "hour", "America/New_York")).toEqual([
+      "2026-03-08T00:00",
+      "2026-03-08T01:00",
+      "2026-03-08T03:00",
+      "2026-03-08T04:00",
+    ]);
+  });
+
+  it("keeps a single 01:00 bucket on DST fall-back in America/New_York", () => {
+    const from = Date.UTC(2026, 10, 1, 4, 0, 0); // 00:00 EDT
+    const to = Date.UTC(2026, 10, 1, 8, 0, 0);   // 03:00 EST
+    expect(bucketKeys(from, to, "hour", "America/New_York")).toEqual([
+      "2026-11-01T00:00",
+      "2026-11-01T01:00",
+      "2026-11-01T02:00",
+    ]);
+  });
   it("treats [fromMs, toMs) as half-open so exact boundaries do not add a trailing empty bucket", () => {
     const from = wallClockToUtc("2026-06-10T08:00", "Asia/Shanghai").getTime();
     const to = wallClockToUtc("2026-06-10T11:00", "Asia/Shanghai").getTime();

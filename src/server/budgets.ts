@@ -44,14 +44,14 @@ type GroupedUsageRow = {
   outputTokens: number;
 };
 
-async function computeBudgetStatuses(userId: string, includeDisabled: boolean): Promise<BudgetStatus[]> {
+async function computeBudgetStatuses(userId: string, includeDisabled: boolean, tz: string): Promise<BudgetStatus[]> {
   const rows = await prisma.budget.findMany({
     where: includeDisabled ? { userId } : { userId, enabled: true },
     orderBy: [{ scopeType: "asc" }, { createdAt: "asc" }]
   });
   if (rows.length === 0) return [];
 
-  const [tz, prices] = await Promise.all([getUserTimezone(userId), getEffectivePrices()]);
+  const prices = await getEffectivePrices();
   const { start, end } = monthWindowUtc(tz);
   const projectIds = [...new Set(rows.filter((r) => r.scopeType === "project" && r.scopeKey).map((r) => r.scopeKey))];
 
@@ -127,8 +127,11 @@ async function computeBudgetStatuses(userId: string, includeDisabled: boolean): 
 export const getBudgetStatuses = cache(
   async (userId: string, options?: { includeDisabled?: boolean }): Promise<BudgetStatus[]> => {
     const includeDisabled = Boolean(options?.includeDisabled);
+    // Include effective display timezone in the cache key so simultaneous desktops
+    // in auto mode (different tokenizer_tz cookies) never share a monthly window.
+    const tz = await getUserTimezone(userId);
     return withFreshCache({
-      key: `budgets:statuses:${userId}:${includeDisabled ? "all" : "enabled"}`,
+      key: `budgets:statuses:${userId}:${includeDisabled ? "all" : "enabled"}:${tz}`,
       ttlMs: BUDGET_STATUS_CACHE_TTL_MS,
       tags: [
         CACHE_TAGS.budgets(userId),
@@ -137,7 +140,7 @@ export const getBudgetStatuses = cache(
         CACHE_TAGS.modelPrices(),
         CACHE_TAGS.timezone(userId)
       ],
-      compute: () => computeBudgetStatuses(userId, includeDisabled)
+      compute: () => computeBudgetStatuses(userId, includeDisabled, tz)
     });
   }
 );

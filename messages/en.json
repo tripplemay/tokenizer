@@ -675,6 +675,16 @@
   "timezone": {
     "note": "All times shown in {tz}."
   },
+  "timezoneSwitcher": {
+    "title": "Display timezone",
+    "buttonAria": "Switch display timezone (current: {tz})",
+    "modeAuto": "Auto",
+    "modeManual": "Manual",
+    "followDesktop": "Follow desktop timezone",
+    "searchPlaceholder": "Search IANA timezone or UTC offset…",
+    "noMatches": "No matching timezones",
+    "saveError": "Failed to save timezone. Please retry."
+  },
   "chart": {
     "input": "Input",
     "output": "Output",

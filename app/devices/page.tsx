@@ -100,7 +100,7 @@ export default async function DevicesPage({ searchParams }: { searchParams: Prom
   const [tz, t] = await Promise.all([getUserTimezone(tenantId), getTranslations()]);
   // Warm both Suspense queries in parallel before returning the shell.
   void getDailyByDevice(tenantId, range, tz);
-  void getDeviceSummary(tenantId, range);
+  void getDeviceSummary(tenantId, range, tz);
 
   return (
     <div className="space-y-5">
@@ -187,7 +187,7 @@ async function DevicesTableSection({
   searchParams: Record<string, string | string[] | undefined>;
   tz: string;
 }) {
-  const [t, devices] = await Promise.all([getTranslations(), getDeviceSummary(tenantId, range)]);
+  const [t, devices] = await Promise.all([getTranslations(), getDeviceSummary(tenantId, range, tz)]);
   const tRelative = t as (key: string, values?: Record<string, string | number>) => string;
   const totalDevices = devices.length;
   const totalPages = Math.max(1, Math.ceil(totalDevices / DEVICES_PAGE_SIZE));

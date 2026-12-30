@@ -160,6 +160,20 @@ describe("device heartbeat Harness diagnostics", () => {
     });
   });
 
+  it("ignores legacy timezone field in heartbeat body without updating User.timezone", async () => {
+    const req = new Request("http://localhost/api/devices/heartbeat", {
+      method: "POST",
+      headers: { authorization: "Bearer token", "content-type": "application/json" },
+      body: JSON.stringify({
+        timezone: "America/New_York",
+        device: { id: "device-1", name: "Workstation" }
+      })
+    }) as never;
+    const response = await POST(req);
+    expect(response.status).toBe(200);
+    expect(mocks.updateTimezone).not.toHaveBeenCalled();
+  });
+
   it("does not let a stale reporter regress known versions or replace its diagnostics", async () => {
     mocks.tx.device.findUnique.mockResolvedValueOnce({ agentReleaseVersion: "1.2.0", agentFeatureVersion: 8 });
 

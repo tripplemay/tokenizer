@@ -10,7 +10,8 @@ import { AuthProvider } from "./session-provider";
 import { getRequestSession } from "@/server/auth-session";
 import { getCachedAgentUpdateSummary, INSTALL_COMMANDS } from "@/server/agent-version";
 import { getBudgetStatuses } from "@/server/budgets";
-import { getStoredUserTimezone } from "@/server/timezone";
+import { getUserTimezone, getUserTimezonePreference } from "@/server/timezone";
+import { DEFAULT_TIMEZONE, type TimezoneMode } from "@/shared/timezone";
 import { latestAgentReleaseHighlights } from "@/shared/agent-release-version";
 import { pickClientMessages } from "@/shared/client-messages";
 import { resolveInitialTheme, THEME_BOOTSTRAP_SCRIPT, THEME_COOKIE_NAME } from "@/shared/theme";
@@ -32,13 +33,14 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const initialTheme = resolveInitialTheme(cookieStore.get(THEME_COOKIE_NAME)?.value);
   const clientMessages = pickClientMessages(messages);
   const userId = session?.user?.id;
-  const [updateSummary, storedTimezone, budgetStatuses] = userId
+  const [updateSummary, timezonePref, effectiveTimezone, budgetStatuses] = userId
     ? await Promise.all([
         getCachedAgentUpdateSummary(userId),
-        getStoredUserTimezone(userId),
+        getUserTimezonePreference(userId),
+        getUserTimezone(userId),
         getBudgetStatuses(userId)
       ])
-    : [null, null, []];
+    : [null, { timezone: null, mode: "auto" as TimezoneMode }, DEFAULT_TIMEZONE, []];
   const showUpgrade = Boolean(
     updateSummary && shouldRenderUpgradeBanner(updateSummary.outdatedCount, updateSummary.unknownCount)
   );
@@ -71,7 +73,12 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <body id="root">
         <NextIntlClientProvider locale={locale} messages={clientMessages}>
           <AuthProvider session={session}>
-            <AdminShell banner={banner} initialTimezone={storedTimezone}>
+            <AdminShell
+              banner={banner}
+              initialTimezone={timezonePref.timezone}
+              initialEffectiveTimezone={effectiveTimezone}
+              initialTimezoneMode={timezonePref.mode}
+            >
               {children}
             </AdminShell>
           </AuthProvider>

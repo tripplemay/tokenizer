@@ -5,6 +5,7 @@ import { findWorkspaceFromPath, inferProjectName } from "@/cli/project";
 import { findLineStartOffset, forEachJsonlLineFrom } from "@/parsers/jsonl";
 import { pathCacheKey } from "@/shared/path";
 import { normalizeTokenCount, UsageEventInput } from "@/shared/usage";
+import { normalizeToUtcIso } from "@/shared/timezone";
 import { ParserConfig, ParserResult } from "./types";
 
 const NANODOLLARS_PER_USD = 1e10;
@@ -148,8 +149,8 @@ function resolveTimestamp(row: Record<string, unknown>, meta: Record<string, unk
     return new Date(ms).toISOString();
   }
   if (typeof ts === "string" && ts.trim()) {
-    const parsed = Date.parse(ts.trim());
-    if (Number.isFinite(parsed)) return new Date(parsed).toISOString();
+    const normalized = normalizeToUtcIso(ts.trim());
+    if (normalized) return normalized;
   }
   return fallbackIso;
 }

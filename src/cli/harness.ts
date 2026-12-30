@@ -4,6 +4,13 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { withFileLock, writeFileAtomic } from "@/cli/atomic-file";
 import { canonicalJson } from "@/server/harness-sign";
+import { normalizeToUtcIso, parseStrictUtcTimestamp } from "@/shared/timezone";
+
+function canonicalizeUtcField(value: string): string {
+  // Preserve already-canonical uppercase-Z timestamps verbatim (e.g. avoid adding .000Z).
+  if (value.endsWith("Z") && parseStrictUtcTimestamp(value)) return value;
+  return normalizeToUtcIso(value) ?? value;
+}
 import { normalizeHarnessRepoKey } from "@/shared/harness-mode-intent";
 import { normalizeWorkspacePath } from "@/shared/path";
 import { AGENT_FEATURE_VERSION } from "@/shared/agent-feature-version";
@@ -258,7 +265,7 @@ export function buildReport(repo: HarnessRepo) {
     typeof modeIntent.applied_at === "string"
       ? {
           intentId: modeIntent.intent_id,
-          appliedAt: modeIntent.applied_at,
+          appliedAt: canonicalizeUtcField(modeIntent.applied_at),
           appliedBatch: modeIntent.applied_batch
         }
       : null;
@@ -274,7 +281,7 @@ export function buildReport(repo: HarnessRepo) {
           to_status: gate.to_status,
           detail: gate.detail,
           evidence: gate.evidence,
-          raised_at: gate.raised_at,
+          raised_at: typeof gate.raised_at === "string" ? canonicalizeUtcField(gate.raised_at) : gate.raised_at,
           raised_by: gate.raised_by
         }
       : null;

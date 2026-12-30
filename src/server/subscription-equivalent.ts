@@ -390,14 +390,14 @@ export async function computeSubscriptionEquivalentMonthly(
           SELECT 1 FROM "QuotaSnapshot" q
           WHERE q."userId" = ${userId}
             AND q."provider" = p."provider"
-            AND q."capturedAt" <= p."cutoffAt"::timestamptz
+            AND q."capturedAt" <= (p."cutoffAt"::timestamptz AT TIME ZONE 'UTC')
           LIMIT 1
         )
         OR EXISTS (
           SELECT 1 FROM "UsageEvent" e
           WHERE e."userId" = ${userId}
             AND e."source" = p."source"
-            AND e."occurredAt" <= p."cutoffAt"::timestamptz
+            AND e."occurredAt" <= (p."cutoffAt"::timestamptz AT TIME ZONE 'UTC')
           LIMIT 1
         )
       ) AS "hasPrior"
@@ -485,8 +485,8 @@ export async function computeSubscriptionEquivalentMonthly(
          AND e."occurredAt" <= ${maxEnd}
          AND e."source" = ANY(${sources}::text[])
          AND e."source" = i."source"
-         AND e."occurredAt" >= i."startAt"::timestamptz
-         AND e."occurredAt" <= i."endAt"::timestamptz
+         AND e."occurredAt" >= (i."startAt"::timestamptz AT TIME ZONE 'UTC')
+         AND e."occurredAt" <= (i."endAt"::timestamptz AT TIME ZONE 'UTC')
          AND (
            i."deviceIds" IS NULL
            OR e."deviceId" IN (SELECT jsonb_array_elements_text(i."deviceIds"))

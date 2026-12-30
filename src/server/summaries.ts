@@ -5,6 +5,7 @@ import { computeSummaryMetrics } from "./summary-metrics";
 import { decomposeCost, estimateCost, getModelPrice, sumCostAcrossModels, type ModelPriceRow } from "@/shared/model-pricing";
 import { getEffectivePrices } from "./model-prices";
 import { CACHE_TAGS, withFreshCache } from "./fresh-cache";
+import { DEFAULT_TIMEZONE, normalizeIanaTimezone, resolveTimezone } from "@/shared/timezone";
 import { bucketKeys, granularityForSpan, sqlBucket, wallClockToUtc } from "./time-buckets";
 
 // Short-TTL in-memory cache with hard expiration (zero SWR) and immediate
@@ -18,26 +19,31 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export type RangeOption = "7d" | "30d" | "all";
 export type ProjectFilter = "all" | "gitOnly";
 
-// Range filter helpers. "all" returns undefined so a caller can spread it into
-// a where clause without leaking an unbounded `occurredAt`.
-function rangeStart(range: RangeOption): Date | null {
+// Range filter helpers. "all" returns null so a caller can spread it into
+// a where clause without leaking an unbounded `occurredAt`. For 7d/30d, align
+// the lower bound to local midnight of the first calendar day in `timezone`
+// so Hero KPIs, rankings, and daily charts cover the exact same window.
+function rangeStart(range: RangeOption, timezone: string = DEFAULT_TIMEZONE, now: Date = new Date()): Date | null {
   if (range === "all") return null;
-  const days = range === "7d" ? 7 : 30;
-  return new Date(Date.now() - days * DAY_MS);
+  const days = daysForRange(range);
+  const dates = localDateRange(timezone, days, now);
+  return localRangeStartUtc(dates, timezone, days, now);
 }
 
-function rangeWhere(range: RangeOption, tenantId: string): Record<string, unknown> {
-  const since = rangeStart(range);
+function rangeWhere(range: RangeOption, tenantId: string, timezone: string = DEFAULT_TIMEZONE): Record<string, unknown> {
+  const since = rangeStart(range, timezone);
   return since ? { userId: tenantId, occurredAt: { gte: since } } : { userId: tenantId };
 }
 
-// Equal-length prior window for WoW comparison. Returns null for "all" since
-// there is no natural "prior" baseline for an unbounded view.
-function priorWindow(range: RangeOption, now: Date): { gte: Date; lt: Date } | null {
+// Equal-length prior window in local calendar days for WoW comparison.
+// Returns null for "all" since there is no natural "prior" baseline.
+function priorWindow(range: RangeOption, now: Date, timezone: string = DEFAULT_TIMEZONE): { gte: Date; lt: Date } | null {
   if (range === "all") return null;
-  const days = range === "7d" ? 7 : 30;
-  const gte = new Date(now.getTime() - 2 * days * DAY_MS);
-  const lt = new Date(now.getTime() - days * DAY_MS);
+  const days = daysForRange(range);
+  const currentDates = localDateRange(timezone, days, now);
+  const priorDates = localDateRange(timezone, days * 2, now);
+  const lt = localRangeStartUtc(currentDates, timezone, days, now);
+  const gte = localRangeStartUtc(priorDates, timezone, days * 2, now);
   return { gte, lt };
 }
 
@@ -94,11 +100,12 @@ type SummaryGroupingRow = {
   unknownProjectCached: number | bigint | null;
 };
 
-async function getSummaryImpl(tenantId: string, range: RangeOption = "all") {
+async function getSummaryImpl(tenantId: string, range: RangeOption = "all", timezone: string = DEFAULT_TIMEZONE) {
   const prices = await getEffectivePrices();
   const now = new Date();
-  const since = rangeStart(range);
-  const prior = priorWindow(range, now);
+  const tz = resolveTimezone(timezone);
+  const since = rangeStart(range, tz, now);
+  const prior = priorWindow(range, now, tz);
 
   const unknownProjects = await prisma.project.findMany({
     where: { userId: tenantId, name: "Unknown Project" },
@@ -311,9 +318,13 @@ function mergeDevicesWithUsage(devices: CachedDeviceRecord[], usageRows: DeviceU
     .sort((a, b) => b.totalTokens - a.totalTokens || (b.lastSeenAt ?? "").localeCompare(a.lastSeenAt ?? "") || a.name.localeCompare(b.name));
 }
 
-async function getDeviceUsageAggImpl(tenantId: string, range: RangeOption = "all"): Promise<DeviceUsageAgg[]> {
+async function getDeviceUsageAggImpl(
+  tenantId: string,
+  range: RangeOption = "all",
+  timezone: string = DEFAULT_TIMEZONE,
+): Promise<DeviceUsageAgg[]> {
   const prices = await getEffectivePrices();
-  const where = rangeWhere(range, tenantId);
+  const where = rangeWhere(range, tenantId, resolveTimezone(timezone));
   const costRows = await prisma.usageEvent.groupBy({
     by: ["deviceId", "model"],
     where,
@@ -378,7 +389,12 @@ type DeviceDetailGroupingRow = {
 
 // Detail rollup for a single device. Mirrors getProjectDetail() in shape so
 // /devices/[id] can reuse the same table layouts.
-export async function getDeviceDetail(tenantId: string, deviceId: string, range: RangeOption = "all") {
+export async function getDeviceDetail(
+  tenantId: string,
+  deviceId: string,
+  range: RangeOption = "all",
+  timezone: string = DEFAULT_TIMEZONE,
+) {
   const device = await prisma.device.findFirst({
     where: { id: deviceId, userId: tenantId },
     include: { harnessSync: true }
@@ -406,8 +422,9 @@ export async function getDeviceDetail(tenantId: string, deviceId: string, range:
   }
 
   const prices = await getEffectivePrices();
-  const since = rangeStart(range);
-  const where = { deviceId, ...rangeWhere(range, tenantId) };
+  const tz = resolveTimezone(timezone);
+  const since = rangeStart(range, tz);
+  const where = { deviceId, ...(since ? { userId: tenantId, occurredAt: { gte: since } } : { userId: tenantId }) };
   const sinceFilter = since ? Prisma.sql`AND "occurredAt" >= ${since}` : Prisma.empty;
 
   const [events, groupingRows] = await Promise.all([
@@ -878,13 +895,14 @@ export async function getDailyForModel(
   model: string,
   fromMs: number,
   toMs: number,
-  timezone: string = "Asia/Shanghai",
+  timezone: string = DEFAULT_TIMEZONE,
 ) {
+  const tz = resolveTimezone(timezone);
   const granularity = granularityForSpan(fromMs, toMs);
   const { unit, format } = sqlBucket(granularity);
   const from = new Date(fromMs);
   const to = new Date(toMs);
-  const bucketExpr = utcBucketExpr(timezone);
+  const bucketExpr = utcBucketExpr(tz);
   const rows = await prisma.$queryRaw<DailyForModelRow[]>(Prisma.sql`
     WITH buckets AS (
       SELECT
@@ -899,7 +917,7 @@ export async function getDailyForModel(
       GROUP BY 1
     )
     SELECT
-      to_char(date_trunc(${unit}, ("bucket" AT TIME ZONE 'UTC') AT TIME ZONE ${timezone}), ${format}) AS bucket,
+      to_char(date_trunc(${unit}, ("bucket" AT TIME ZONE 'UTC') AT TIME ZONE ${tz}), ${format}) AS bucket,
       SUM("totalTokens")::bigint AS "totalTokens",
       SUM("inputTokens")::bigint AS "inputTokens",
       SUM("outputTokens")::bigint AS "outputTokens",
@@ -911,7 +929,7 @@ export async function getDailyForModel(
   const byBucket = new Map(rows.map((row) => [row.bucket, row]));
   return {
     granularity,
-    points: bucketKeys(fromMs, toMs, granularity, timezone).map((date) => {
+    points: bucketKeys(fromMs, toMs, granularity, tz).map((date) => {
       const row = byBucket.get(date);
       return {
         date,
@@ -938,12 +956,13 @@ export async function getDailyForDevice(
   tenantId: string,
   deviceId: string,
   range: RangeOption = "all",
-  timezone: string = "Asia/Shanghai",
+  timezone: string = DEFAULT_TIMEZONE,
 ) {
+  const tz = resolveTimezone(timezone);
   const days = daysForRange(range);
-  const dates = localDateRange(timezone, days);
-  const since = localRangeStartUtc(dates, timezone, days);
-  const bucketExpr = utcBucketExpr(timezone);
+  const dates = localDateRange(tz, days);
+  const since = localRangeStartUtc(dates, tz, days);
+  const bucketExpr = utcBucketExpr(tz);
   const rows = await prisma.$queryRaw<DailyForDeviceRow[]>(Prisma.sql`
     WITH buckets AS (
       SELECT
@@ -958,7 +977,7 @@ export async function getDailyForDevice(
       GROUP BY 1
     )
     SELECT
-      date_trunc('day', ("bucket" AT TIME ZONE 'UTC') AT TIME ZONE ${timezone})::date AS date,
+      date_trunc('day', ("bucket" AT TIME ZONE 'UTC') AT TIME ZONE ${tz})::date AS date,
       SUM("totalTokens")::bigint AS "totalTokens",
       SUM("inputTokens")::bigint AS "inputTokens",
       SUM("outputTokens")::bigint AS "outputTokens",
@@ -999,12 +1018,13 @@ type DailyByDeviceRow = {
 async function getDailyByDeviceImpl(
   tenantId: string,
   range: RangeOption = "all",
-  timezone: string = "Asia/Shanghai",
+  timezone: string = DEFAULT_TIMEZONE,
 ) {
+  const tz = resolveTimezone(timezone);
   const days = daysForRange(range);
-  const sortedDates = localDateRange(timezone, days);
-  const since = localRangeStartUtc(sortedDates, timezone, days);
-  const bucketExpr = utcBucketExpr(timezone);
+  const sortedDates = localDateRange(tz, days);
+  const since = localRangeStartUtc(sortedDates, tz, days);
+  const bucketExpr = utcBucketExpr(tz);
   const rows = await prisma.$queryRaw<DailyByDeviceRow[]>(Prisma.sql`
     WITH buckets AS (
       SELECT
@@ -1020,7 +1040,7 @@ async function getDailyByDeviceImpl(
       GROUP BY 1, 2, 3
     )
     SELECT
-      date_trunc('day', ("bucket" AT TIME ZONE 'UTC') AT TIME ZONE ${timezone})::date AS date,
+      date_trunc('day', ("bucket" AT TIME ZONE 'UTC') AT TIME ZONE ${tz})::date AS date,
       "deviceId",
       model,
       SUM(input)::bigint AS input,
@@ -1061,9 +1081,14 @@ async function getDailyByDeviceImpl(
   };
 }
 
-async function getProjectSummaryImpl(tenantId: string, range: RangeOption = "all", filter: ProjectFilter = "all") {
+async function getProjectSummaryImpl(
+  tenantId: string,
+  range: RangeOption = "all",
+  filter: ProjectFilter = "all",
+  timezone: string = DEFAULT_TIMEZONE,
+) {
   const prices = await getEffectivePrices();
-  const baseWhere = rangeWhere(range, tenantId);
+  const baseWhere = rangeWhere(range, tenantId, resolveTimezone(timezone));
   let gitProjectIds: string[] | null = null;
   if (filter === "gitOnly") {
     // Filter to Git-backed projects BEFORE Top-20 ranking so valid Git projects
@@ -1313,7 +1338,7 @@ export function isWholeHourTimezone(timezone: string): boolean {
   try {
     const fmt = new Intl.DateTimeFormat("en-US", {
       timeZone: timezone,
-      hour12: false,
+      hourCycle: "h23",
       hour: "2-digit",
       minute: "2-digit"
     });
@@ -1371,9 +1396,10 @@ export function localRangeStartUtc(
   now: Date = new Date(),
 ): Date {
   const firstDay = dates[0];
-  if (firstDay) {
+  const canonicalTz = normalizeIanaTimezone(timezone);
+  if (firstDay && canonicalTz) {
     try {
-      const start = wallClockToUtc(`${firstDay}T00:00`, timezone);
+      const start = wallClockToUtc(`${firstDay}T00:00`, canonicalTz);
       if (Number.isFinite(start.getTime())) return start;
     } catch {
       // Fall back to rolling lookback if Intl rejects the timezone string.
@@ -1385,12 +1411,13 @@ export function localRangeStartUtc(
 async function getDailySummaryImpl(
   tenantId: string,
   range: RangeOption = "all",
-  timezone: string = "Asia/Shanghai",
+  timezone: string = DEFAULT_TIMEZONE,
 ) {
+  const tz = resolveTimezone(timezone);
   const days = daysForRange(range);
-  const dates = localDateRange(timezone, days);
-  const since = localRangeStartUtc(dates, timezone, days);
-  const bucketExpr = utcBucketExpr(timezone);
+  const dates = localDateRange(tz, days);
+  const since = localRangeStartUtc(dates, tz, days);
+  const bucketExpr = utcBucketExpr(tz);
 
   const rows = await prisma.$queryRaw<DailySummaryRow[]>(Prisma.sql`
     WITH buckets AS (
@@ -1406,7 +1433,7 @@ async function getDailySummaryImpl(
       GROUP BY 1
     )
     SELECT
-      date_trunc('day', ("bucket" AT TIME ZONE 'UTC') AT TIME ZONE ${timezone})::date AS date,
+      date_trunc('day', ("bucket" AT TIME ZONE 'UTC') AT TIME ZONE ${tz})::date AS date,
       SUM("totalTokens")::bigint AS "totalTokens",
       SUM("inputTokens")::bigint AS "inputTokens",
       SUM("outputTokens")::bigint AS "outputTokens",
@@ -1448,12 +1475,13 @@ type DailyCostByModelRow = {
 async function getDailyCostImpl(
   tenantId: string,
   range: RangeOption = "all",
-  timezone: string = "Asia/Shanghai",
+  timezone: string = DEFAULT_TIMEZONE,
 ) {
+  const tz = resolveTimezone(timezone);
   const days = daysForRange(range);
-  const dates = localDateRange(timezone, days);
-  const since = localRangeStartUtc(dates, timezone, days);
-  const bucketExpr = utcBucketExpr(timezone);
+  const dates = localDateRange(tz, days);
+  const since = localRangeStartUtc(dates, tz, days);
+  const bucketExpr = utcBucketExpr(tz);
 
   const rows = await prisma.$queryRaw<DailyCostByModelRow[]>(Prisma.sql`
     WITH buckets AS (
@@ -1469,7 +1497,7 @@ async function getDailyCostImpl(
       GROUP BY 1, 2
     )
     SELECT
-      date_trunc('day', ("bucket" AT TIME ZONE 'UTC') AT TIME ZONE ${timezone})::date AS date,
+      date_trunc('day', ("bucket" AT TIME ZONE 'UTC') AT TIME ZONE ${tz})::date AS date,
       model,
       SUM(input)::bigint AS input,
       SUM(cached)::bigint AS cached,
@@ -1510,12 +1538,13 @@ type DailyBySourceRow = {
 async function getDailyBySourceImpl(
   tenantId: string,
   range: RangeOption = "all",
-  timezone: string = "Asia/Shanghai",
+  timezone: string = DEFAULT_TIMEZONE,
 ) {
+  const tz = resolveTimezone(timezone);
   const days = daysForRange(range);
-  const sortedDates = localDateRange(timezone, days);
-  const since = localRangeStartUtc(sortedDates, timezone, days);
-  const bucketExpr = utcBucketExpr(timezone);
+  const sortedDates = localDateRange(tz, days);
+  const since = localRangeStartUtc(sortedDates, tz, days);
+  const bucketExpr = utcBucketExpr(tz);
 
   const rows = await prisma.$queryRaw<DailyBySourceRow[]>(Prisma.sql`
     WITH buckets AS (
@@ -1528,7 +1557,7 @@ async function getDailyBySourceImpl(
       GROUP BY 1, 2
     )
     SELECT
-      date_trunc('day', ("bucket" AT TIME ZONE 'UTC') AT TIME ZONE ${timezone})::date AS date,
+      date_trunc('day', ("bucket" AT TIME ZONE 'UTC') AT TIME ZONE ${tz})::date AS date,
       source,
       SUM(input)::bigint AS input
     FROM buckets
@@ -1572,12 +1601,13 @@ type HomepageDailyBundleRow = {
 async function getHomepageDailyBundleImpl(
   tenantId: string,
   range: RangeOption = "all",
-  timezone: string = "Asia/Shanghai",
+  timezone: string = DEFAULT_TIMEZONE,
 ) {
+  const tz = resolveTimezone(timezone);
   const days = daysForRange(range);
-  const sortedDates = localDateRange(timezone, days);
-  const since = localRangeStartUtc(sortedDates, timezone, days);
-  const bucketExpr = utcBucketExpr(timezone);
+  const sortedDates = localDateRange(tz, days);
+  const since = localRangeStartUtc(sortedDates, tz, days);
+  const bucketExpr = utcBucketExpr(tz);
 
   const [rows, prices] = await Promise.all([
     prisma.$queryRaw<HomepageDailyBundleRow[]>(Prisma.sql`
@@ -1597,7 +1627,7 @@ async function getHomepageDailyBundleImpl(
         GROUP BY 1, 2, 3
       )
       SELECT
-        date_trunc('day', ("bucket" AT TIME ZONE 'UTC') AT TIME ZONE ${timezone})::date AS date,
+        date_trunc('day', ("bucket" AT TIME ZONE 'UTC') AT TIME ZONE ${tz})::date AS date,
         source,
         model,
         SUM("totalTokens")::bigint AS "totalTokens",
@@ -1714,8 +1744,13 @@ async function getHomepageDailyBundleImpl(
   };
 }
 
-async function getBreakdownImpl(tenantId: string, field: "source" | "model", range: RangeOption = "all") {
-  const where = rangeWhere(range, tenantId);
+async function getBreakdownImpl(
+  tenantId: string,
+  field: "source" | "model",
+  range: RangeOption = "all",
+  timezone: string = DEFAULT_TIMEZONE,
+) {
+  const where = rangeWhere(range, tenantId, resolveTimezone(timezone));
   const prices = await getEffectivePrices();
 
   if (field === "model") {
@@ -1856,11 +1891,16 @@ type HomepageOverviewGroupingRow = {
  * instead of 6+ independent queries, while Device list freshness stays
  * decoupled under devices:<userId>.
  */
-async function getHomepageUsageRollupImpl(tenantId: string, range: RangeOption = "all") {
+async function getHomepageUsageRollupImpl(
+  tenantId: string,
+  range: RangeOption = "all",
+  timezone: string = DEFAULT_TIMEZONE,
+) {
   const prices = await getEffectivePrices();
   const now = new Date();
-  const since = rangeStart(range);
-  const prior = priorWindow(range, now);
+  const tz = resolveTimezone(timezone);
+  const since = rangeStart(range, tz, now);
+  const prior = priorWindow(range, now, tz);
   const sinceFilter = since ? Prisma.sql`AND "occurredAt" >= ${since}` : Prisma.empty;
 
   const [projects, groupingRows, lastEvent, priorMetrics] = await Promise.all([
@@ -2194,20 +2234,24 @@ const getBreakdownTracked = instrument("getBreakdown", getBreakdownImpl);
 const getHomepageDailyBundleTracked = instrument("getHomepageDailyBundle", getHomepageDailyBundleImpl);
 const getHomepageUsageRollupTracked = instrument("getHomepageUsageRollup", getHomepageUsageRollupImpl);
 
-const getSummaryCached = (tenantId: string, range: RangeOption) =>
+const getSummaryCached = (tenantId: string, range: RangeOption, timezone: string) =>
   withFreshCache({
-    key: `summary:getSummary:${JSON.stringify([tenantId, range])}`,
+    key: `summary:getSummary:${JSON.stringify(range === "all" ? [tenantId, range] : [tenantId, range, timezone])}`,
     ttlMs: CACHE_TTL_MS,
-    tags: [CACHE_TAGS.usage(tenantId), CACHE_TAGS.usageAll(), CACHE_TAGS.modelPrices()],
-    compute: () => getSummaryTracked(tenantId, range)
+    tags: range === "all"
+      ? [CACHE_TAGS.usage(tenantId), CACHE_TAGS.usageAll(), CACHE_TAGS.modelPrices()]
+      : [CACHE_TAGS.usage(tenantId), CACHE_TAGS.usageAll(), CACHE_TAGS.modelPrices(), CACHE_TAGS.timezone(tenantId)],
+    compute: () => getSummaryTracked(tenantId, range, timezone)
   });
 
-const getDeviceUsageAggCached = (tenantId: string, range: RangeOption) =>
+const getDeviceUsageAggCached = (tenantId: string, range: RangeOption, timezone: string) =>
   withFreshCache({
-    key: `summary:getDeviceUsageAgg:${JSON.stringify([tenantId, range])}`,
+    key: `summary:getDeviceUsageAgg:${JSON.stringify(range === "all" ? [tenantId, range] : [tenantId, range, timezone])}`,
     ttlMs: CACHE_TTL_MS,
-    tags: [CACHE_TAGS.usage(tenantId), CACHE_TAGS.usageAll(), CACHE_TAGS.modelPrices()],
-    compute: () => getDeviceUsageAggTracked(tenantId, range)
+    tags: range === "all"
+      ? [CACHE_TAGS.usage(tenantId), CACHE_TAGS.usageAll(), CACHE_TAGS.modelPrices()]
+      : [CACHE_TAGS.usage(tenantId), CACHE_TAGS.usageAll(), CACHE_TAGS.modelPrices(), CACHE_TAGS.timezone(tenantId)],
+    compute: () => getDeviceUsageAggTracked(tenantId, range, timezone)
   });
 
 const getUserDevicesListCached = (tenantId: string) =>
@@ -2218,20 +2262,22 @@ const getUserDevicesListCached = (tenantId: string) =>
     compute: () => getUserDevicesListTracked(tenantId)
   });
 
-const getDeviceSummaryCached = async (tenantId: string, range: RangeOption) => {
+const getDeviceSummaryCached = async (tenantId: string, range: RangeOption, timezone: string) => {
   const [usageRows, devices] = await Promise.all([
-    getDeviceUsageAggCached(tenantId, range),
+    getDeviceUsageAggCached(tenantId, range, timezone),
     getUserDevicesListCached(tenantId)
   ]);
   return mergeDevicesWithUsage(devices, usageRows);
 };
 
-const getProjectSummaryCached = (tenantId: string, range: RangeOption, filter: ProjectFilter) =>
+const getProjectSummaryCached = (tenantId: string, range: RangeOption, filter: ProjectFilter, timezone: string) =>
   withFreshCache({
-    key: `summary:getProjectSummary:${JSON.stringify([tenantId, range, filter])}`,
+    key: `summary:getProjectSummary:${JSON.stringify(range === "all" ? [tenantId, range, filter] : [tenantId, range, filter, timezone])}`,
     ttlMs: CACHE_TTL_MS,
-    tags: [CACHE_TAGS.usage(tenantId), CACHE_TAGS.usageAll(), CACHE_TAGS.modelPrices()],
-    compute: () => getProjectSummaryTracked(tenantId, range, filter)
+    tags: range === "all"
+      ? [CACHE_TAGS.usage(tenantId), CACHE_TAGS.usageAll(), CACHE_TAGS.modelPrices()]
+      : [CACHE_TAGS.usage(tenantId), CACHE_TAGS.usageAll(), CACHE_TAGS.modelPrices(), CACHE_TAGS.timezone(tenantId)],
+    compute: () => getProjectSummaryTracked(tenantId, range, filter, timezone)
   });
 
 const getDailySummaryCached = (tenantId: string, range: RangeOption, timezone: string) =>
@@ -2272,12 +2318,14 @@ const getDailyByDeviceCached = (tenantId: string, range: RangeOption, timezone: 
     compute: () => getDailyByDeviceTracked(tenantId, range, timezone)
   });
 
-const getBreakdownCached = (tenantId: string, field: "source" | "model", range: RangeOption) =>
+const getBreakdownCached = (tenantId: string, field: "source" | "model", range: RangeOption, timezone: string) =>
   withFreshCache({
-    key: `summary:getBreakdown:${JSON.stringify([tenantId, field, range])}`,
+    key: `summary:getBreakdown:${JSON.stringify(range === "all" ? [tenantId, field, range] : [tenantId, field, range, timezone])}`,
     ttlMs: CACHE_TTL_MS,
-    tags: [CACHE_TAGS.usage(tenantId), CACHE_TAGS.usageAll(), CACHE_TAGS.modelPrices()],
-    compute: () => getBreakdownTracked(tenantId, field, range)
+    tags: range === "all"
+      ? [CACHE_TAGS.usage(tenantId), CACHE_TAGS.usageAll(), CACHE_TAGS.modelPrices()]
+      : [CACHE_TAGS.usage(tenantId), CACHE_TAGS.usageAll(), CACHE_TAGS.modelPrices(), CACHE_TAGS.timezone(tenantId)],
+    compute: () => getBreakdownTracked(tenantId, field, range, timezone)
   });
 
 const getHomepageDailyBundleCached = (tenantId: string, range: RangeOption, timezone: string) =>
@@ -2288,17 +2336,19 @@ const getHomepageDailyBundleCached = (tenantId: string, range: RangeOption, time
     compute: () => getHomepageDailyBundleTracked(tenantId, range, timezone)
   });
 
-const getHomepageUsageRollupCached = (tenantId: string, range: RangeOption) =>
+const getHomepageUsageRollupCached = (tenantId: string, range: RangeOption, timezone: string) =>
   withFreshCache({
-    key: `summary:getHomepageUsageRollup:${JSON.stringify([tenantId, range])}`,
+    key: `summary:getHomepageUsageRollup:${JSON.stringify(range === "all" ? [tenantId, range] : [tenantId, range, timezone])}`,
     ttlMs: CACHE_TTL_MS,
-    tags: [CACHE_TAGS.usage(tenantId), CACHE_TAGS.usageAll(), CACHE_TAGS.modelPrices()],
-    compute: () => getHomepageUsageRollupTracked(tenantId, range)
+    tags: range === "all"
+      ? [CACHE_TAGS.usage(tenantId), CACHE_TAGS.usageAll(), CACHE_TAGS.modelPrices()]
+      : [CACHE_TAGS.usage(tenantId), CACHE_TAGS.usageAll(), CACHE_TAGS.modelPrices(), CACHE_TAGS.timezone(tenantId)],
+    compute: () => getHomepageUsageRollupTracked(tenantId, range, timezone)
   });
 
-const getHomepageOverviewBundleCached = async (tenantId: string, range: RangeOption) => {
+const getHomepageOverviewBundleCached = async (tenantId: string, range: RangeOption, timezone: string) => {
   const [rollup, devices] = await Promise.all([
-    getHomepageUsageRollupCached(tenantId, range),
+    getHomepageUsageRollupCached(tenantId, range, timezone),
     getUserDevicesListCached(tenantId)
   ]);
   return {
@@ -2314,63 +2364,77 @@ const getHomepageOverviewBundleCached = async (tenantId: string, range: RangeOpt
 // Normalize default arguments BEFORE React.cache() and unstable_cache so
 // concurrent Suspense siblings and API callers with omitted defaults share one
 // in-flight request Promise and one unstable_cache key (B-64).
-const getSummaryDeduped = cache((tenantId: string, range: RangeOption) => getSummaryCached(tenantId, range));
-export function getSummary(tenantId: string, range: RangeOption = "all") {
-  return getSummaryDeduped(tenantId, range);
-}
-
-const getDeviceSummaryDeduped = cache((tenantId: string, range: RangeOption) => getDeviceSummaryCached(tenantId, range));
-export function getDeviceSummary(tenantId: string, range: RangeOption = "all") {
-  return getDeviceSummaryDeduped(tenantId, range);
-}
-
-const getProjectSummaryDeduped = cache((tenantId: string, range: RangeOption, filter: ProjectFilter) =>
-  getProjectSummaryCached(tenantId, range, filter)
+const getSummaryDeduped = cache((tenantId: string, range: RangeOption, timezone: string) =>
+  getSummaryCached(tenantId, range, timezone)
 );
-export function getProjectSummary(tenantId: string, range: RangeOption = "all", filter: ProjectFilter = "all") {
-  return getProjectSummaryDeduped(tenantId, range, filter);
+export function getSummary(tenantId: string, range: RangeOption = "all", timezone: string = DEFAULT_TIMEZONE) {
+  return getSummaryDeduped(tenantId, range, resolveTimezone(timezone));
+}
+
+const getDeviceSummaryDeduped = cache((tenantId: string, range: RangeOption, timezone: string) =>
+  getDeviceSummaryCached(tenantId, range, timezone)
+);
+export function getDeviceSummary(tenantId: string, range: RangeOption = "all", timezone: string = DEFAULT_TIMEZONE) {
+  return getDeviceSummaryDeduped(tenantId, range, resolveTimezone(timezone));
+}
+
+const getProjectSummaryDeduped = cache((tenantId: string, range: RangeOption, filter: ProjectFilter, timezone: string) =>
+  getProjectSummaryCached(tenantId, range, filter, timezone)
+);
+export function getProjectSummary(
+  tenantId: string,
+  range: RangeOption = "all",
+  filter: ProjectFilter = "all",
+  timezone: string = DEFAULT_TIMEZONE,
+) {
+  return getProjectSummaryDeduped(tenantId, range, filter, resolveTimezone(timezone));
 }
 
 const getDailySummaryDeduped = cache((tenantId: string, range: RangeOption, timezone: string) =>
   getDailySummaryCached(tenantId, range, timezone)
 );
-export function getDailySummary(tenantId: string, range: RangeOption = "all", timezone: string = "Asia/Shanghai") {
-  return getDailySummaryDeduped(tenantId, range, timezone);
+export function getDailySummary(tenantId: string, range: RangeOption = "all", timezone: string = DEFAULT_TIMEZONE) {
+  return getDailySummaryDeduped(tenantId, range, resolveTimezone(timezone));
 }
 
 const getDailyCostDeduped = cache((tenantId: string, range: RangeOption, timezone: string) =>
   getDailyCostCached(tenantId, range, timezone)
 );
-export function getDailyCost(tenantId: string, range: RangeOption = "all", timezone: string = "Asia/Shanghai") {
-  return getDailyCostDeduped(tenantId, range, timezone);
+export function getDailyCost(tenantId: string, range: RangeOption = "all", timezone: string = DEFAULT_TIMEZONE) {
+  return getDailyCostDeduped(tenantId, range, resolveTimezone(timezone));
 }
 
 const getDailyBySourceDeduped = cache((tenantId: string, range: RangeOption, timezone: string) =>
   getDailyBySourceCached(tenantId, range, timezone)
 );
-export function getDailyBySource(tenantId: string, range: RangeOption = "all", timezone: string = "Asia/Shanghai") {
-  return getDailyBySourceDeduped(tenantId, range, timezone);
+export function getDailyBySource(tenantId: string, range: RangeOption = "all", timezone: string = DEFAULT_TIMEZONE) {
+  return getDailyBySourceDeduped(tenantId, range, resolveTimezone(timezone));
 }
 
 const getDailyByDeviceDeduped = cache((tenantId: string, range: RangeOption, timezone: string) =>
   getDailyByDeviceCached(tenantId, range, timezone)
 );
-export function getDailyByDevice(tenantId: string, range: RangeOption = "all", timezone: string = "Asia/Shanghai") {
-  return getDailyByDeviceDeduped(tenantId, range, timezone);
+export function getDailyByDevice(tenantId: string, range: RangeOption = "all", timezone: string = DEFAULT_TIMEZONE) {
+  return getDailyByDeviceDeduped(tenantId, range, resolveTimezone(timezone));
 }
 
-const getBreakdownDeduped = cache((tenantId: string, field: "source" | "model", range: RangeOption) =>
-  getBreakdownCached(tenantId, field, range)
+const getBreakdownDeduped = cache((tenantId: string, field: "source" | "model", range: RangeOption, timezone: string) =>
+  getBreakdownCached(tenantId, field, range, timezone)
 );
-export function getBreakdown(tenantId: string, field: "source" | "model", range: RangeOption = "all") {
-  return getBreakdownDeduped(tenantId, field, range);
+export function getBreakdown(
+  tenantId: string,
+  field: "source" | "model",
+  range: RangeOption = "all",
+  timezone: string = DEFAULT_TIMEZONE,
+) {
+  return getBreakdownDeduped(tenantId, field, range, resolveTimezone(timezone));
 }
 
 const getHomepageDailyBundleDeduped = cache((tenantId: string, range: RangeOption, timezone: string) =>
   getHomepageDailyBundleCached(tenantId, range, timezone)
 );
-export function getHomepageDailyBundle(tenantId: string, range: RangeOption = "all", timezone: string = "Asia/Shanghai") {
-  return getHomepageDailyBundleDeduped(tenantId, range, timezone);
+export function getHomepageDailyBundle(tenantId: string, range: RangeOption = "all", timezone: string = DEFAULT_TIMEZONE) {
+  return getHomepageDailyBundleDeduped(tenantId, range, resolveTimezone(timezone));
 }
 
 export async function hasAnyUsageEvent(tenantId: string): Promise<boolean> {
@@ -2381,9 +2445,9 @@ export async function hasAnyUsageEvent(tenantId: string): Promise<boolean> {
   return row != null;
 }
 
-const getHomepageOverviewBundleDeduped = cache((tenantId: string, range: RangeOption) =>
-  getHomepageOverviewBundleCached(tenantId, range)
+const getHomepageOverviewBundleDeduped = cache((tenantId: string, range: RangeOption, timezone: string) =>
+  getHomepageOverviewBundleCached(tenantId, range, timezone)
 );
-export function getHomepageOverviewBundle(tenantId: string, range: RangeOption = "all") {
-  return getHomepageOverviewBundleDeduped(tenantId, range);
+export function getHomepageOverviewBundle(tenantId: string, range: RangeOption = "all", timezone: string = DEFAULT_TIMEZONE) {
+  return getHomepageOverviewBundleDeduped(tenantId, range, resolveTimezone(timezone));
 }

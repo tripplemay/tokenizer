@@ -675,6 +675,16 @@
   "timezone": {
     "note": "所有时间均按 {tz} 时区显示。"
   },
+  "timezoneSwitcher": {
+    "title": "显示时区",
+    "buttonAria": "切换显示时区（当前：{tz}）",
+    "modeAuto": "自动",
+    "modeManual": "手动",
+    "followDesktop": "跟随桌面时区",
+    "searchPlaceholder": "搜索 IANA 时区或 UTC 偏移…",
+    "noMatches": "无匹配时区",
+    "saveError": "保存时区失败，请重试。"
+  },
   "chart": {
     "input": "输入",
     "output": "输出",

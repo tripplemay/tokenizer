@@ -2,7 +2,10 @@ services:
   postgres:
     image: postgres:16-alpine
     restart: unless-stopped
+    command: ["postgres", "-c", "timezone=UTC"]
     environment:
+      TZ: UTC
+      PGTZ: UTC
       POSTGRES_DB: tokenizer
       POSTGRES_USER: tokenizer
       POSTGRES_PASSWORD: tokenizer
@@ -23,6 +26,8 @@ services:
       postgres:
         condition: service_healthy
     environment:
+      TZ: UTC
+      PGTZ: UTC
       DATABASE_URL: postgresql://tokenizer:tokenizer@postgres:5432/tokenizer
     command: ["npx", "prisma", "migrate", "deploy"]
 
@@ -35,6 +40,7 @@ services:
       postgres:
         condition: service_healthy
     environment:
+      TZ: UTC
       DATABASE_URL: postgresql://tokenizer:tokenizer@postgres:5432/tokenizer?connection_limit=20&pool_timeout=20
       ADMIN_TOKEN: ${ADMIN_TOKEN:-change-me}
       NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:-http://localhost:3000}

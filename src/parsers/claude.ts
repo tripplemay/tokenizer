@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { normalizeTokenCount, UsageEventInput } from "@/shared/usage";
+import { normalizeToUtcIso } from "@/shared/timezone";
 import { findWorkspaceFromPath, inferProjectName } from "@/cli/project";
 import { appendStartOffset, ClaudeOpenGroupMeta, recordFile, shouldSkipAppendOnlyFile, shouldSkipFile } from "@/cli/cursor";
 import { isPathUnder, pathCacheKey, pathSegments } from "@/shared/path";
@@ -77,7 +78,7 @@ function parseLegacySessionMeta(dir: string, config: ParserConfig, events: Usage
         inputTokens,
         outputTokens,
         totalTokens: inputTokens + outputTokens,
-        occurredAt: typeof json.updated_at === "string" ? json.updated_at : mtime,
+        occurredAt: normalizeToUtcIso(json.updated_at) ?? mtime,
         rawJson: json
       });
     } catch (error) {
@@ -194,7 +195,7 @@ function parseProjectJsonl(projectsDir: string, config: ParserConfig, events: Us
             const group: MessageGroup = {
               messageId,
               firstRef: String(row.uuid ?? lineNumber),
-              timestamp: typeof row.timestamp === "string" ? row.timestamp : null,
+              timestamp: normalizeToUtcIso(row.timestamp),
               cwd: typeof row.cwd === "string" ? row.cwd : null,
               sessionId: typeof row.sessionId === "string" ? row.sessionId : null,
               lastRow: row,
@@ -253,7 +254,7 @@ function parseProjectJsonl(projectsDir: string, config: ParserConfig, events: Us
             if (!meta) {
               meta = {
                 firstRef: String(row.uuid ?? 0),
-                timestamp: typeof row.timestamp === "string" ? row.timestamp : null,
+                timestamp: normalizeToUtcIso(row.timestamp),
                 cwd: typeof row.cwd === "string" ? row.cwd : null,
                 sessionId: typeof row.sessionId === "string" ? row.sessionId : null,
                 blockFallbackFrom: null,
@@ -320,7 +321,7 @@ function emitGroupEvents(group: MessageGroup, config: ParserConfig, events: Usag
   const usage = lastRow.message.usage as Record<string, unknown>;
   const finalNumbers = usageNumbers(usage);
   const finalModel = modelOf(lastRow);
-  const occurredAt = group.timestamp ?? fallbackTime;
+  const occurredAt = normalizeToUtcIso(group.timestamp) ?? fallbackTime;
   const workspacePath = findWorkspaceFromPath(group.cwd, config.projectRoots);
   const baseId = `claude-jsonl:${group.messageId}:${group.firstRef}`;
 

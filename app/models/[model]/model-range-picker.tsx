@@ -15,7 +15,7 @@ function wallClockInTz(d: Date, tz: string): string {
     day: "2-digit",
     hour: "2-digit",
     minute: "2-digit",
-    hour12: false,
+    hourCycle: "h23",
   }).formatToParts(d);
   const m: Record<string, string> = {};
   for (const p of parts) if (p.type !== "literal") m[p.type] = p.value;
@@ -64,8 +64,10 @@ export function ModelRangePicker({
       navigate(`${todayDate}T00:00`, wallClockInTz(now, tz));
       return;
     }
-    // yesterday: previous local day 00:00 -> today 00:00
-    const yesterdayDate = wallClockInTz(new Date(now.getTime() - DAY_MS), tz).slice(0, 10);
+    // yesterday: previous local calendar day 00:00 -> today 00:00
+    const prevDay = new Date(`${todayDate}T00:00:00Z`);
+    prevDay.setUTCDate(prevDay.getUTCDate() - 1);
+    const yesterdayDate = prevDay.toISOString().slice(0, 10);
     navigate(`${yesterdayDate}T00:00`, `${todayDate}T00:00`);
   };
 

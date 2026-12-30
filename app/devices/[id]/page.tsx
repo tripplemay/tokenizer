@@ -87,7 +87,7 @@ export default async function DeviceDetailPage({ params, searchParams }: { param
   const dashboardVersion = getDashboardVersion(tenantId);
   const tz = await getUserTimezone(tenantId);
   const t = await getTranslations();
-  const detail = await getDeviceDetail(tenantId, id, range);
+  const detail = await getDeviceDetail(tenantId, id, range, tz);
 
   const tRelative = t as (key: string, values?: Record<string, string | number>) => string;
 
@@ -154,6 +154,7 @@ export default async function DeviceDetailPage({ params, searchParams }: { param
             <span>{t("device.meta.lastSync", { value: formatRelativeTime(device.lastSyncAt?.toISOString() ?? null, tRelative, tz) })}</span>
           </div>
         }
+        note={<p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{t("timezone.note", { tz })}</p>}
         rightSlot={
           <DeviceRangeSelector
             deviceId={id}

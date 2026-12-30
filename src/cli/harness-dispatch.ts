@@ -12,6 +12,7 @@ import {
   type Stats
 } from "node:fs";
 import { basename, isAbsolute, join, posix, relative, resolve, win32 } from "node:path";
+import { parseStrictUtcTimestamp } from "@/shared/timezone";
 
 const MAX_RUN_META_FILES = 50;
 const MAX_RUN_META_BYTES = 64 * 1024;
@@ -20,7 +21,6 @@ const MAX_DURATION_SECONDS = 7 * 24 * 60 * 60;
 const FULL_SHA_PATTERN = /^[0-9a-fA-F]{40}$/;
 const SAFE_ID_PATTERN = /^[A-Za-z0-9._:-]{1,128}$/;
 const SAFE_PATH_PATTERN = /^[A-Za-z0-9._/-]{1,512}$/;
-const UTC_TIMESTAMP_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/;
 const KNOWN_OUTCOMES = new Set(["RETURNED", "FAILED", "TIMEOUT", "CANCELED", "ARTIFACT_MISSING"]);
 const KNOWN_ROLES = new Set(["planner", "generator", "evaluator"]);
 const KNOWN_TRANSPORTS = new Set(["subagent", "local-cli", "a2a"]);
@@ -239,9 +239,9 @@ function boundedExitCode(value: unknown): number | null {
 }
 
 function utcTimestamp(value: unknown): string | null {
-  if (typeof value !== "string" || value.length > 40 || !UTC_TIMESTAMP_PATTERN.test(value)) return null;
-  const epoch = Date.parse(value);
-  return Number.isFinite(epoch) ? new Date(epoch).toISOString() : null;
+  if (typeof value !== "string" || value.length > 40) return null;
+  const parsed = parseStrictUtcTimestamp(value);
+  return parsed ? parsed.toISOString() : null;
 }
 
 type StableFile = { bytes: Buffer; mtimeMs: number };

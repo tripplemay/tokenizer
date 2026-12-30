@@ -1,42 +1,44 @@
-const DEFAULT_TIMEZONE = "Asia/Shanghai";
+import { DEFAULT_TIMEZONE, resolveTimezone } from "@/shared/timezone";
 
-// Memoize Intl.DateTimeFormat per timezone. Pages call formatDateTime
+// Memoize Intl.DateTimeFormat per canonical timezone. Pages call formatDateTime
 // hundreds of times per render across event tables and device lists,
 // and constructing Intl formatters is non-trivial.
 const dateTimeCache = new Map<string, Intl.DateTimeFormat>();
 const dateTimeSecondsCache = new Map<string, Intl.DateTimeFormat>();
 
 function getDateTimeFmt(timezone: string): Intl.DateTimeFormat {
-  let fmt = dateTimeCache.get(timezone);
+  const canonical = resolveTimezone(timezone);
+  let fmt = dateTimeCache.get(canonical);
   if (!fmt) {
     fmt = new Intl.DateTimeFormat("sv-SE", {
-      timeZone: timezone,
+      timeZone: canonical,
       year: "numeric",
       month: "2-digit",
       day: "2-digit",
       hour: "2-digit",
       minute: "2-digit",
-      hour12: false,
+      hourCycle: "h23",
     });
-    dateTimeCache.set(timezone, fmt);
+    dateTimeCache.set(canonical, fmt);
   }
   return fmt;
 }
 
 function getDateTimeSecondsFmt(timezone: string): Intl.DateTimeFormat {
-  let fmt = dateTimeSecondsCache.get(timezone);
+  const canonical = resolveTimezone(timezone);
+  let fmt = dateTimeSecondsCache.get(canonical);
   if (!fmt) {
     fmt = new Intl.DateTimeFormat("sv-SE", {
-      timeZone: timezone,
+      timeZone: canonical,
       year: "numeric",
       month: "2-digit",
       day: "2-digit",
       hour: "2-digit",
       minute: "2-digit",
       second: "2-digit",
-      hour12: false,
+      hourCycle: "h23",
     });
-    dateTimeSecondsCache.set(timezone, fmt);
+    dateTimeSecondsCache.set(canonical, fmt);
   }
   return fmt;
 }

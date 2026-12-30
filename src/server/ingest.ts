@@ -2,6 +2,7 @@ import { Prisma } from "@prisma/client";
 import { PARSER_CORRECTION_FEATURE_VERSION } from "@/shared/agent-feature-version";
 import { codexCanonicalSourceEventId } from "@/shared/codex-usage";
 import { computeTotalTokens, DeviceInput, normalizeTokenCount, UsageEventInput } from "@/shared/usage";
+import { parseExplicitOffsetTimestamp } from "@/shared/timezone";
 import { pathSegments } from "@/shared/path";
 import {
   sanitizeDeviceForIngest,
@@ -14,10 +15,15 @@ import { invalidateUserDevicesCache, invalidateUserUsageCache } from "./fresh-ca
 import { detectAndTrackUnpricedModels } from "./pricing/detect";
 
 function parseValidOccurredAt(value: unknown): Date | null {
-  if (typeof value !== "string" && !(value instanceof Date)) return null;
-  if (typeof value === "string" && value.trim().length === 0) return null;
-  const date = value instanceof Date ? new Date(value.getTime()) : new Date(value);
-  if (!Number.isFinite(date.getTime())) return null;
+  let date: Date | null = null;
+  if (value instanceof Date) {
+    date = Number.isFinite(value.getTime()) ? new Date(value.getTime()) : null;
+  } else if (typeof value === "string") {
+    // Require explicit timezone offset (`Z` or `±HH:MM`) and valid calendar date
+    // so naive strings never drift into the server's OS timezone (BL-TIMEZONE-UNIFY-V1).
+    date = parseExplicitOffsetTimestamp(value);
+  }
+  if (!date || !Number.isFinite(date.getTime())) return null;
   const year = date.getUTCFullYear();
   if (year < 1970 || year > 9999) return null;
   return date;

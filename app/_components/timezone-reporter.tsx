@@ -2,8 +2,13 @@
 
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
+import {
+  buildTimezoneCookieHeader,
+  normalizeIanaTimezone,
+  type TimezoneMode
+} from "@/shared/timezone";
 
-const REPORTED_TZ_STORAGE_KEY = "tokenizer.tz.reported";
+export const REPORTED_TZ_STORAGE_KEY = "tokenizer.tz.reported";
 
 function readReportedTimezone(): string | null {
   try {
@@ -13,7 +18,7 @@ function readReportedTimezone(): string | null {
   }
 }
 
-function writeReportedTimezone(tz: string): void {
+export function writeReportedTimezone(tz: string): void {
   try {
     window.sessionStorage.setItem(REPORTED_TZ_STORAGE_KEY, tz);
   } catch {
@@ -21,16 +26,50 @@ function writeReportedTimezone(tz: string): void {
   }
 }
 
-// Reports the browser's IANA timezone to the server only when it differs from
-// the persisted DB value and hasn't already been reported in this tab session.
-export function TimezoneReporter({ initialTimezone = null }: { initialTimezone?: string | null }) {
+function writeTimezoneCookies(tz: string, mode: TimezoneMode): void {
+  if (typeof document === "undefined") return;
+  try {
+    for (const header of buildTimezoneCookieHeader(tz, mode)) {
+      document.cookie = header;
+    }
+  } catch {
+    // Ignore cookie unavailability.
+  }
+}
+
+// Automatically syncs the browser's desktop IANA timezone when `initialMode` is
+// "auto". Never overwrites a user's manually pinned timezone (`initialMode === "manual"`).
+export function TimezoneReporter({
+  initialTimezone = null,
+  initialMode = "auto"
+}: {
+  initialTimezone?: string | null;
+  initialMode?: TimezoneMode;
+}) {
   const router = useRouter();
 
   useEffect(() => {
     let cancelled = false;
-    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+    if (initialMode === "manual") {
+      const pinned = normalizeIanaTimezone(initialTimezone);
+      if (pinned) {
+        writeTimezoneCookies(pinned, "manual");
+      }
+      return;
+    }
+
+    const rawTz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    const tz = normalizeIanaTimezone(rawTz);
     if (!tz) return;
+
+    writeTimezoneCookies(tz, "auto");
+
     if (initialTimezone === tz) {
+      writeReportedTimezone(tz);
+      return;
+    }
+    if (normalizeIanaTimezone(initialTimezone) === tz) {
       writeReportedTimezone(tz);
       return;
     }
@@ -40,7 +79,7 @@ export function TimezoneReporter({ initialTimezone = null }: { initialTimezone?:
       method: "PATCH",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ timezone: tz }),
-      credentials: "same-origin",
+      credentials: "same-origin"
     })
       .then((res) => {
         if (res.ok) {
@@ -53,6 +92,7 @@ export function TimezoneReporter({ initialTimezone = null }: { initialTimezone?:
     return () => {
       cancelled = true;
     };
-  }, [initialTimezone, router]);
+  }, [initialTimezone, initialMode, router]);
+
   return null;
 }

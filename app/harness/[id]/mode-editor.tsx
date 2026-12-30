@@ -7,6 +7,7 @@ import { MdDeleteOutline, MdSend } from "react-icons/md";
 import Card from "@/components/card";
 import Checkbox from "@/components/checkbox";
 import Switch from "@/components/switch";
+import { useTimezone } from "@/components/timezone-context";
 import {
   HARNESS_AUTONOMY_LIMITS,
   HarnessModeEditorValidationError,
@@ -114,7 +115,8 @@ export function ModeEditor({
   selectedRole,
   currentRoleBinding,
   pendingRoleBinding,
-  currentIntent
+  currentIntent,
+  timezone
 }: {
   projectId: string;
   tools: HarnessDetailToolCapability[];
@@ -125,9 +127,12 @@ export function ModeEditor({
   currentRoleBinding: RoleBindingContext;
   pendingRoleBinding: RoleBindingContext;
   currentIntent: PendingIntent | null;
+  timezone?: string;
 }) {
   const t = useTranslations("harness.editor");
   const statusT = useTranslations("harness.status.intent");
+  const { timezone: contextTimezone } = useTimezone();
+  const effectiveTimezone = timezone ?? contextTimezone;
   const router = useRouter();
   const [refreshing, startTransition] = useTransition();
   const initialProfile = modeEditorInitialProfile(selectedRole);
@@ -262,7 +267,7 @@ export function ModeEditor({
         },
         tools,
         new Date(),
-        { useToolBindings: supportsToolBindings }
+        { useToolBindings: supportsToolBindings, timezone: effectiveTimezone }
       );
       const response = await fetch("/api/harness/mode-intents", {
         method: "POST",
@@ -441,6 +446,7 @@ export function ModeEditor({
 
             <label className="block text-sm font-medium text-navy-700 dark:text-white">
               {t("intentExpiresAt")}
+              <span className="ml-1 font-mono text-xs font-normal text-gray-400">({effectiveTimezone})</span>
               <input type="datetime-local" value={intentExpiresAt} onChange={(event) => setIntentExpiresAt(event.target.value)} className={`${INPUT} mt-1.5`} />
             </label>
 
@@ -462,6 +468,7 @@ export function ModeEditor({
               <div className="space-y-5">
                 <label className="block text-sm font-medium text-navy-700 dark:text-white">
                   {t("autonomyExpiresAt")}
+                  <span className="ml-1 font-mono text-xs font-normal text-gray-400">({effectiveTimezone})</span>
                   <input type="datetime-local" value={autonomyExpiresAt} onChange={(event) => setAutonomyExpiresAt(event.target.value)} className={`${INPUT} mt-1.5`} />
                 </label>
 

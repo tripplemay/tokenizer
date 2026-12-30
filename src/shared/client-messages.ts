@@ -11,7 +11,8 @@ export const CLIENT_MESSAGE_NAMESPACES = [
   "upgradeBanner",
   "budgets",
   "admin",
-  "enrollFlow"
+  "enrollFlow",
+  "timezoneSwitcher"
 ] as const;
 
 type MessageDict = Record<string, unknown>;

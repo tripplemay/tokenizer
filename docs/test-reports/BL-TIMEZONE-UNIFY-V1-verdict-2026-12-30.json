@@ -1,0 +1,103 @@
+{
+  "batch_id": "BL-TIMEZONE-UNIFY-V1",
+  "fix_round": 1,
+  "created_at": "2026-12-30T13:06:00Z",
+  "overall_verdict": "PASS",
+  "waiting": null,
+  "l1_results": {
+    "node_version": "v25.7.0",
+    "verify": "PASS (exit 0: prisma generate v5.22.0 + tsc --noEmit)",
+    "lint": "PASS (exit 0: 0 warnings, 0 errors)",
+    "test": "PASS (exit 0: 184 passed | 75 skipped (259) files, 2111 passed | 222 skipped (2333) tests, Duration 15.32s; tests/shared/timezone-ui.test.ts 3/3, tests/server/budgets-timezone-cache.test.ts 1/1, tests/server/timezone-route.test.ts 5/5, tests/cli/harness.test.ts 32/32)",
+    "build": "PASS (exit 0: next build compiled in 2.5s, 7/7 static pages)"
+  },
+  "ephemeral_pg16_results": {
+    "version": "PostgreSQL 16.13 (Homebrew) on aarch64-apple-darwin25.2.0",
+    "mode": "TCP-only 127.0.0.1:55433, LC_ALL=C, unix_socket_directories='', stopped and deleted via trap",
+    "migrate_deploy": "PASS (53 migrations applied cleanly incl. 20261230000000_add_user_timezone_mode)",
+    "migrate_diff": "PASS (No difference detected., exit 0)",
+    "user_timezone_mode_default": "PASS (text NOT NULL DEFAULT 'auto'; omitted insert returned 'auto')",
+    "at_time_zone_probes": "PASS (Asia/Kolkata=2026-08-10 05:30:00, Asia/Shanghai=2026-08-10 08:00:00, raw +08:00=2026-08-09 16:00:00 confirming sign inversion)",
+    "subscription_equivalent_sql": "PASS (UTC: old=1/new=1/quota=1; America/Los_Angeles: old=0/new=1/quota=1; Asia/Kolkata: old=0/new=1/quota=1)",
+    "dst_and_15m_buckets": "PASS (NY 2026-03-08 spring-forward returned 00:00,01:00,03:00,04:00; Kolkata 15m date_bin split 18:29:59->08-09 and 18:30:00->08-10)"
+  },
+  "closed_defects": [
+    "D1: spec & features.json F001 updated to preserve CACHE_TAGS.timezone(userId) decoupling from getDashboardVersion (matches bl-web-perf-stability.test.ts:319-326).",
+    "D2: tests/shared/timezone-ui.test.tsx replaced by tests/shared/timezone-ui.test.ts (createElement + interpolating useTranslations mock), vitest.config.ts adds esbuild.jsx='automatic'; 3/3 passed inside npm run test.",
+    "D3: src/server/budgets.ts resolves tz before withFreshCache and appends :${tz} to cache key; budgets-timezone-cache.test.ts 1/1 passed.",
+    "D4: src/shared/timezone.ts case-insensitive aliases, dead Etc/GMT±0 removed, control-char check before trim(), sub-second ms truncation in tzOffsetMs, naive rollover rejection & short explicit-offset support in wallClockToUtc — all adversarial probes passed.",
+    "D6: readUserTimezonePreferenceUncached exported and app/api/me/timezone/route.ts guards manual+timezone and re-reads uncached DB on TOCTOU updateMany count=0; timezone-route.test.ts 5/5 passed.",
+    "D7: spec path updated to src/components/timezone-context.tsx."
+  ],
+  "defects": [
+    {
+      "id": "D5",
+      "severity": "LOW",
+      "blocking": false,
+      "location": "src/parsers/aider.ts:160-161,175-176; src/parsers/antigravity.ts:160",
+      "summary": "aider.ts remains unmodified (outputs .toISOString() uppercase Z, parses naive '# aider chat started at' headers in host OS local timezone, locked by tests/parsers/aider.test.ts:82). antigravity.ts preserves Z-ending input verbatim instead of normalizing via .toISOString()."
+    },
+    {
+      "id": "D6-note",
+      "severity": "LOW",
+      "blocking": false,
+      "location": "app/api/me/timezone/route.ts:62,81,93",
+      "summary": "Practically unreachable edge case: if a DB row holds timezoneMode='manual' with timezone=null, auto PATCH updateMany matches 0 rows and line 93 echoes mode:'auto' because guards require latest.timezone."
+    },
+    {
+      "id": "SW-TSX",
+      "severity": "LOW",
+      "blocking": false,
+      "location": "tests/shared/harness-steering-ui.test.tsx; vitest.config.ts:14",
+      "summary": "Pre-existing BL-STEERING-V1 .test.tsx file remains excluded by vitest.config.ts (include: ['tests/**/*.test.ts']) and hits a hoisted vi.mock TDZ error when forced in (out of scope)."
+    }
+  ],
+  "unverified": [
+    "Linux Alpine (postgres:16-alpine) minimal tzdata behavior on legacy/lowercase aliases (Asia/Calcutta / asia/calcutta); on macOS Homebrew PG 16.13 both resolved via backward links, and app code canonicalizes to Asia/Kolkata before querying Postgres.",
+    "Live browser E2E (auto -> manual -> auto switching, cookie persistence across reload, CLI sync/heartbeat non-overwrite against a running Next.js + Postgres stack)."
+  ],
+  "superseded_test_audit": [
+    {
+      "file": "tests/evaluator/bl-backend-fix-perf-index.test.ts:220-226",
+      "verdict": "APPROVED_CONTRACT_ALIGNMENT",
+      "note": "Strictly reflects RootLayout moving from getStoredUserTimezone to getUserTimezonePreference + getUserTimezone; 12/12 passed."
+    },
+    {
+      "file": "tests/evaluator/bl-web-perf-stability.test.ts:609-610",
+      "verdict": "APPROVED_CONTRACT_ALIGNMENT",
+      "note": "Strictly reflects app/devices/page.tsx warming getDeviceSummary(tenantId, range, tz); lines 319-326 decoupling preserved; 14/14 passed."
+    }
+  ],
+  "verdicts": [
+    {
+      "feature_id": "F001",
+      "result": "PASS",
+      "evidence": "D1/D4/D6 closed. src/shared/timezone.ts passes all adversarial probes; prisma migration 20261230000000_add_user_timezone_mode verified on ephemeral PG 16.13 (53 migrations deployed, migrate diff exit 0, default 'auto'); src/server/timezone.ts and app/api/me/timezone/route.ts pass 15/15 and 5/5 (incl. TOCTOU uncached re-read); spec & features.json reconciled to preserve fresh-cache.ts decoupling (bl-web-perf-stability.test.ts 14/14).",
+      "steps_to_reproduce": "Run npm run test (timezone.test.ts, timezone-route.test.ts, bl-web-perf-stability.test.ts) and ephemeral PG 16.13 migration/diff probes."
+    },
+    {
+      "feature_id": "F002",
+      "result": "PASS",
+      "evidence": "CLI sync omits timezone; usage/events/batch and devices/heartbeat removed updateUserTimezoneIfValid; ingest/quota-batch/harness-steering/parsers/dispatch/modes/harness verified; docker-compose.yml and Dockerfile pin UTC. Ephemeral PG 16.13 confirmed subscription-equivalent.ts (x::timestamptz AT TIME ZONE 'UTC') returns 1/1/1 across UTC, America/Los_Angeles, and Asia/Kolkata session TimeZones (vs old ::timestamptz returning 1/0/0). Non-blocking soft-watch D5 (aider.ts/antigravity.ts).",
+      "steps_to_reproduce": "Run ephemeral PG 16.13 subscription-equivalent SQL probe under UTC, America/Los_Angeles, and Asia/Kolkata."
+    },
+    {
+      "feature_id": "F003",
+      "result": "PASS",
+      "evidence": "D2 and D7 closed. src/components/timezone-context.tsx, timezone-switcher.tsx, app/_components/timezone-reporter.tsx, layout.tsx, admin-shell.tsx, navbar, client-messages.ts, and symmetric messages/{en,zh-CN}.json (1043/1043 keys, zero Asia/Shanghai) verified. Replacement tests/shared/timezone-ui.test.ts executes and passes 3/3 inside npm run test (vitest.config.ts sets esbuild.jsx='automatic').",
+      "steps_to_reproduce": "Run npm run test (tests/shared/timezone-ui.test.ts 3/3) and npm run build."
+    },
+    {
+      "feature_id": "F004",
+      "result": "PASS",
+      "evidence": "D3 closed. summaries.ts aligns 7d/30d to local midnight with zero residual Asia/Shanghai/hour12; src/server/budgets.ts now keys getBudgetStatuses by tz (tests/server/budgets-timezone-cache.test.ts 1/1); time-buckets.ts matches PG 16.13 DST spring-forward hourly buckets (00:00,01:00,03:00,04:00) and Kolkata 15m date_bin midnight split; format.ts/mode-editor/steering-panel/ModeSummary/setup-form/Footer/timezone.note/harness-gate-notify/CLAUDE.md all verified.",
+      "steps_to_reproduce": "Run npm run test (budgets-timezone-cache.test.ts, time-buckets.test.ts) and ephemeral PG 16.13 DST/date_bin probes."
+    },
+    {
+      "feature_id": "F005",
+      "result": "PASS",
+      "evidence": "Round-1 independent re-verification passed all L1 gates (verify/lint/test/build exit 0; 184 passed | 75 skipped files, 2111 passed | 222 skipped tests), closed all blocking defects (D1/D2/D3) plus D4/D6/D7, and verified migration/diff/default/AT TIME ZONE/subscription-equivalent SQL/DST/15m buckets on ephemeral PostgreSQL 16.13 (stopped & removed via trap). Zero remote push (0 0 vs origin/main). Non-blocking soft-watch D5/D6-note/SW-TSX and 2 unverified items recorded explicitly.",
+      "steps_to_reproduce": "See docs/test-cases/BL-TIMEZONE-UNIFY-V1-audit.md."
+    }
+  ]
+}

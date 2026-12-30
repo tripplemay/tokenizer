@@ -6,6 +6,7 @@ import { findWorkspaceFromPath, inferProjectName } from "@/cli/project";
 import { findLineStartOffset, forEachJsonlLineFrom } from "@/parsers/jsonl";
 import { isPathUnder, pathCacheKey } from "@/shared/path";
 import { normalizeTokenCount, UsageEventInput } from "@/shared/usage";
+import { normalizeToUtcIso } from "@/shared/timezone";
 import { ParserConfig, ParserResult } from "./types";
 
 type CursorUsageRow = {
@@ -52,8 +53,7 @@ function resolveWorkspace(rootsRaw: unknown, projectRoots: string[]): string | n
 function parseTimestamp(raw: unknown, fallbackIso: string): string {
   const s = cleanString(raw);
   if (!s) return fallbackIso;
-  const ms = Date.parse(s);
-  return Number.isFinite(ms) ? new Date(ms).toISOString() : fallbackIso;
+  return normalizeToUtcIso(s) ?? fallbackIso;
 }
 
 export function parseCursorUsage(

@@ -40,7 +40,7 @@ export function renderGateEmail(input: GateEmailInput): { subject: string; text:
     `类型：${input.kind}`,
     input.batch ? `批次：${input.batch}` : null,
     transition ? `流转：${transition}` : null,
-    `举起时间：${input.raisedAt.toISOString()}`,
+    `举起时间：${input.raisedAt.toISOString()} (UTC)`,
     "",
     input.detail,
     "",
@@ -58,7 +58,7 @@ export function renderFailedModeIntentEmail(input: FailedModeIntentEmailInput): 
     input.profile ? `目标模式：${input.profile}` : null,
     `失败原因：${input.failureCode}`,
     input.failureDetail ? `失败详情：${input.failureDetail}` : null,
-    `失败时间：${input.failedAt.toISOString()}`,
+    `失败时间：${input.failedAt.toISOString()} (UTC)`,
     "",
     `查看详情：${input.consoleUrl}`
   ].filter((line): line is string => line !== null);

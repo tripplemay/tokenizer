@@ -153,6 +153,7 @@ export default async function HarnessPage() {
     <div className="mt-3 flex flex-col gap-5">
       <AutoRefresh intervalMs={30000} />
       <PendingGatesSync count={pendingCount} />
+      <p className="text-xs text-gray-500 dark:text-gray-400">{tRelative("timezone.note", { tz })}</p>
 
       {!canSign ? (
         <Card extra="!p-4 border border-amber-300 dark:border-amber-500/40">

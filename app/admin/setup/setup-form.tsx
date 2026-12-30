@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
+import { useTimezone } from "@/components/timezone-context";
+import { formatDateTimeSeconds } from "@/shared/format";
 
 export function SetupForm() {
   // Same reasoning as the enroll flow card: a Windows machine must not be
@@ -12,6 +14,7 @@ export function SetupForm() {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const t = useTranslations("admin.setup");
+  const { timezone } = useTimezone();
 
   async function generate() {
     setLoading(true);
@@ -50,7 +53,7 @@ export function SetupForm() {
       {error ? <div className="mt-3 text-sm text-red-500">{error}</div> : null}
       {activeCommand ? (
         <div className="mt-4 rounded-xl border border-gray-200 bg-gray-50 p-4 dark:border-white/10 dark:bg-navy-900">
-          <div className="text-xs text-gray-500">{t("expires", { time: expiresAt ? new Date(expiresAt).toLocaleString() : t("expiresUnknown") })}</div>
+          <div className="text-xs text-gray-500">{t("expires", { time: expiresAt ? formatDateTimeSeconds(expiresAt, timezone) : t("expiresUnknown") })}</div>
           <div className="mt-2 flex items-center gap-1">
             {commands.length > 1
               ? commands.map((entry) => (
