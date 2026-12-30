@@ -194,7 +194,8 @@
           "Deduplicates strictly by turnId (including subagent usage:<id>:... entries) to avoid duplicate turnNumber collisions, with lstatSync snapshot stability checks, symlink rejection, and safe cursor updates.",
           "Updates diagnose grok-build to report both updates.jsonl and agent-host usage.json counts while keeping AGENT_FEATURE_VERSION=11 and MIN_AGENT_FEATURE_VERSION=9 unchanged."
         ]
-      }
+      },
+      "commit": "fffe52168e2d98a34312ecb5d34d5325d80e094f"
     }
   ]
 }
